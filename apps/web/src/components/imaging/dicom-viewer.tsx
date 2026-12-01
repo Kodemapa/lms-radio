@@ -229,24 +229,42 @@ export function DicomViewer(props: Props) {
 
   // ---- Coordinate transforms (image pixels ↔ canvas CSS pixels) -------------------
 
+  // Image pixels use the DICOM convention: (0, 0) is the top-left corner of the first
+  // pixel, (columns, rows) the bottom-right corner of the last. We convert with the
+  // geometry the viewport actually renders with. Cornerstone's imageToWorldCoords /
+  // worldToImageCoords helpers divide x by the row spacing and y by the column spacing,
+  // so on images whose pixels aren't square (Pixel Spacing like 0.2\0.4) they stretch
+  // every point: shapes look right on screen but are saved outside the image.
+  const geometry = () => {
+    const data = engine.current?.viewport.getImageData();
+    if (!data) return null;
+    const { origin, direction, spacing } = data;
+    return { origin, i: [direction[0], direction[1], direction[2]], j: [direction[3], direction[4], direction[5]], sx: spacing[0], sy: spacing[1] };
+  };
+
   const toCanvas = (point: Point): Point | null => {
     const current = engine.current;
-    const imageId = current?.viewport.getCurrentImageId();
-    if (!current || !imageId) return null;
-    const world = current.cs.core.utilities.imageToWorldCoords(imageId, point);
-    if (!world) return null;
+    const g = geometry();
+    if (!current || !g) return null;
+    // The origin is the centre of the first pixel, half a pixel in from its corner.
+    const u = (point[0] - 0.5) * g.sx;
+    const v = (point[1] - 0.5) * g.sy;
+    const world = [0, 1, 2].map((k) => g.origin[k]! + g.i[k]! * u + g.j[k]! * v) as [number, number, number];
     const [x, y] = current.viewport.worldToCanvas(world);
     return [x, y];
   };
 
   const toImage = (event: { clientX: number; clientY: number }): Point | null => {
     const current = engine.current;
-    const imageId = current?.viewport.getCurrentImageId();
+    const g = geometry();
     const rect = svg.current?.getBoundingClientRect();
-    if (!current || !imageId || !rect) return null;
+    if (!current || !g || !rect) return null;
     const world = current.viewport.canvasToWorld([event.clientX - rect.left, event.clientY - rect.top]);
-    const [x, y] = current.cs.core.utilities.worldToImageCoords(imageId, world) ?? [];
-    return x === undefined || y === undefined ? null : [x, y];
+    const d = [0, 1, 2].map((k) => world[k]! - g.origin[k]!);
+    const dot = (axis: number[]) => d[0]! * axis[0]! + d[1]! * axis[1]! + d[2]! * axis[2]!;
+    const x = dot(g.i) / g.sx + 0.5;
+    const y = dot(g.j) / g.sy + 0.5;
+    return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
   };
 
   const screenDistance = (a: Point, b: Point) => {
