@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import request from 'supertest';
 import { AuditService } from '../src/audit/audit.service';
 import { JwtAuthGuard } from '../src/auth/jwt-auth.guard';
-import { LiveController } from '../src/live/live.controller';
+import { LiveController, PublicLiveController } from '../src/live/live.controller';
 import { LiveService } from '../src/live/live.service';
 import { ZoomWebhookController } from '../src/live/zoom-webhook.controller';
 import { ZoomClient } from '../src/live/zoom.client';
@@ -26,6 +26,14 @@ describe('Live classes API (e2e)', () => {
     submitQuiz: jest.fn().mockResolvedValue({ scorePercent: 100 }),
     heartbeat: jest.fn().mockResolvedValue({ status: 'LIVE', version: 3 }),
     handleZoomEvent: jest.fn().mockResolvedValue(undefined),
+    register: jest.fn().mockResolvedValue({ block: null }),
+    unregister: jest.fn().mockResolvedValue(undefined),
+    registrationInfo: jest.fn().mockResolvedValue({ block: null }),
+    openClassesForCourse: jest.fn().mockResolvedValue({ items: [] }),
+    registrations: jest.fn().mockResolvedValue({
+      fields: [{ key: 'hospital', label: 'Hospital', helpText: null, type: 'TEXT', options: [], required: true }],
+      rows: [{ displayName: 'Asha', email: 'as***@x.in', enrolled: false, registeredAt: '2026-12-01T10:00:00.000Z', answers: { hospital: '=cmd()' } }],
+    }),
     attendanceReport: jest.fn().mockResolvedValue({
       quizzes: [{ launchId: 'l1', title: 'Quiz', launchedAt: new Date().toISOString() }],
       rows: [{ displayName: '=HYPERLINK("x")', firstJoinAt: null, lastLeaveAt: null, durationSec: 600, percent: 50, quizScores: [80] }],
@@ -40,7 +48,7 @@ describe('Live classes API (e2e)', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      controllers: [LiveController, ZoomWebhookController],
+      controllers: [LiveController, PublicLiveController, ZoomWebhookController],
       providers: [
         { provide: LiveService, useValue: live },
         { provide: AuditService, useValue: { log: jest.fn().mockResolvedValue(undefined) } },
@@ -91,6 +99,51 @@ describe('Live classes API (e2e)', () => {
     const res = await request(app.getHttpServer()).get(`/instructor/live-classes/${CLASS}/attendance.csv`).expect(200);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.text).toContain(`"'=HYPERLINK(""x"")","","","10","50","80"`);
+  });
+
+  it('serves the attendance CSV on the proxy-safe route too', async () => {
+    const res = await request(app.getHttpServer()).get(`/instructor/live-classes/${CLASS}/attendance/export`).expect(200);
+    expect(res.headers['content-type']).toContain('text/csv');
+  });
+
+  describe('Registration (LMS-13)', () => {
+    it('accepts registration settings on the schedule form and refuses bad ones', async () => {
+      const server = app.getHttpServer();
+      const base = { title: 'Webinar', startsAt: '2026-12-01T10:00:00+05:30', durationMin: 60 };
+      await request(server).post(`/instructor/courses/${COURSE}/live-classes`).send({ ...base, registrationMode: 'MAYBE' }).expect(400);
+      await request(server).post(`/instructor/courses/${COURSE}/live-classes`).send({ ...base, registrationCapacity: 0 }).expect(400);
+      await request(server).post(`/instructor/courses/${COURSE}/live-classes`).send({ ...base, registrationClosesAt: 'soon' }).expect(400);
+      expect(live.create).not.toHaveBeenCalled();
+      const fields = [{ key: 'hospital', label: 'Hospital', type: 'TEXT', required: true }];
+      await request(server)
+        .post(`/instructor/courses/${COURSE}/live-classes`)
+        .send({ ...base, registrationMode: 'OPEN', registrationCapacity: 50, registrationClosesAt: null, registrationFields: fields })
+        .expect(201);
+      expect(live.create).toHaveBeenCalledWith(user, COURSE, expect.objectContaining({ registrationMode: 'OPEN', registrationCapacity: 50, registrationFields: fields }));
+    });
+
+    it('registers, updates and cancels through the learner routes', async () => {
+      const server = app.getHttpServer();
+      await request(server).put(`/learn/live-classes/${CLASS}/registration`).send({}).expect(400);
+      await request(server).put(`/learn/live-classes/${CLASS}/registration`).send({ answers: { hospital: 'KIMS' } }).expect(200);
+      expect(live.register).toHaveBeenCalledWith(user, CLASS, { hospital: 'KIMS' });
+      await request(server).get(`/learn/live-classes/${CLASS}/registration`).expect(200);
+      await request(server).delete(`/learn/live-classes/${CLASS}/registration`).expect(204);
+      expect(live.unregister).toHaveBeenCalledWith(user, CLASS);
+      await request(server).put(`/learn/live-classes/not-a-uuid/registration`).send({ answers: {} }).expect(400);
+    });
+
+    it('exports registrations as CSV with formula injection neutralised', async () => {
+      const res = await request(app.getHttpServer()).get(`/instructor/live-classes/${CLASS}/registrations/export`).expect(200);
+      expect(res.headers['content-type']).toContain('text/csv');
+      expect(res.text).toContain('Hospital');
+      expect(res.text).toContain(`"'=cmd()"`);
+    });
+
+    it('lists a course\'s open classes publicly', async () => {
+      await request(app.getHttpServer()).get('/courses/fetal-medicine/live-classes').expect(200);
+      expect(live.openClassesForCourse).toHaveBeenCalledWith('fetal-medicine');
+    });
   });
 
   describe('Zoom webhook', () => {

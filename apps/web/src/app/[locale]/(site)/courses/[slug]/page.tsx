@@ -31,10 +31,11 @@ import { RatingStars } from '@/components/course/rating-stars';
 import { ReviewsSection } from '@/components/course/reviews-section';
 import { WishlistButton } from '@/components/course/wishlist-button';
 import { Link } from '@/i18n/navigation';
-import { getCategories, getCourse, getEnrollment, getMe, getWishlistIds } from '@/lib/catalog';
+import { getCategories, getCourse, getEnrollmentStatus, getMe, getWishlistIds } from '@/lib/catalog';
 import { categoryHref } from '@/lib/categories';
 import { apiGet } from '@/lib/server-api';
-import { EntranceStatusSchema, ReviewListSchema } from '@obgyn/types';
+import { effectivePricePaise, EntranceStatusSchema, LiveClassListSchema, PaymentConfigSchema, ReviewListSchema } from '@obgyn/types';
+import { LiveClassList } from '@/components/live/live-class-list';
 import { formatClock, formatDuration } from '@/lib/format';
 import { AvatarContent } from '@/components/account/avatar';
 
@@ -55,16 +56,23 @@ export default async function CoursePage({ params }: Props) {
   setRequestLocale(locale);
   const [course, me] = await Promise.all([getCourse(slug), getMe()]);
   if (!course) notFound();
-  const [t, tCommon, tReviews, format, enrolled, wishlist, reviews, categories] = await Promise.all([
+  const [t, tCommon, tReviews, format, enrollment, wishlist, reviews, categories, openClasses, payments] = await Promise.all([
     getTranslations('CourseDetail'),
     getTranslations('Common'),
     getTranslations('Reviews'),
     getFormatter(),
-    me ? getEnrollment(slug) : Promise.resolve(false),
+    me ? getEnrollmentStatus(slug) : Promise.resolve({ enrolled: false, paymentRequired: false }),
     getWishlistIds(),
     apiGet(`/courses/${encodeURIComponent(slug)}/reviews`, ReviewListSchema, { auth: !!me, trace: true }).catch(() => null),
     getCategories(true),
+    // Open live classes anyone signed in may register for (LMS-13); the page works without them.
+    apiGet(`/courses/${encodeURIComponent(slug)}/live-classes`, LiveClassListSchema, { trace: true })
+      .then((list) => list.items)
+      .catch(() => []),
+    // Paid checkout on/off (Razorpay keys configured). Off if the API can't say.
+    apiGet('/payments/config', PaymentConfigSchema).catch(() => ({ enabled: false })),
   ]);
+  const enrolled = enrollment.enrolled;
   const tEntrance = await getTranslations('Entrance');
   const entrance =
     course.entranceTest && me
@@ -172,6 +180,9 @@ export default async function CoursePage({ params }: Props) {
               signedIn={!!me}
               enrolled={enrolled}
               locale={locale}
+              pricePaise={effectivePricePaise(course.price)}
+              paymentsEnabled={payments.enabled}
+              paymentRequired={enrollment.paymentRequired}
             />
             )}
             {wishlist ? (
@@ -208,6 +219,13 @@ export default async function CoursePage({ params }: Props) {
         {/* Overview first, always visible; the tabs below hold the rest. */}
         <div className="flex min-w-0 flex-col gap-10">
           <div className="flex flex-col gap-8">
+            {openClasses.length > 0 ? (
+              <section aria-labelledby="open-live" className="flex flex-col gap-3">
+                <h2 id="open-live" className="text-xl font-semibold">{t('openLiveClasses')}</h2>
+                <p className="text-sm text-muted-foreground">{t('openLiveClassesHint')}</p>
+                <LiveClassList items={openClasses} showCourse={false} />
+              </section>
+            ) : null}
             {course.learnings.length > 0 ? (
               <section aria-labelledby="learn" className="surface p-6 md:p-8">
                 <h2 id="learn" className="mb-4 text-xl font-semibold">{t('whatYoullLearn')}</h2>

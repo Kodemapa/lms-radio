@@ -495,7 +495,7 @@ export class LearningService {
         select: { id: true, courseId: true },
       }),
     ]);
-    return enrollments.map(({ course, createdAt }) => {
+    return enrollments.map(({ course, createdAt, source }) => {
       const mine = progress.filter((p) => p.courseId === course.id);
       const ordered = lessonOrder.filter((l) => l.courseId === course.id);
       // Only live lessons count (trashed ones keep their progress rows).
@@ -512,6 +512,7 @@ export class LearningService {
         resumeLessonId: recent?.lessonId ?? ordered.find((l) => !done.has(l.id))?.id ?? ordered[0]?.id ?? null,
         enrolledAt: createdAt.toISOString(),
         certificateSerial: certificates.find((c) => c.courseId === course.id)?.serial ?? null,
+        paymentRequired: source === 'FREE' && !course.isFree,
       };
     });
   }

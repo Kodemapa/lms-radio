@@ -17,6 +17,7 @@ import {
   type ProctorEventKind,
 } from '@obgyn/types';
 import { type ExamSession, type Lesson, type Prisma, type ProctorEvent } from '@prisma/client';
+import { ACTIVE_ENROLLMENT } from '../common/enrollment';
 import { AuditService } from '../audit/audit.service';
 import { type AuthUser } from '../auth/auth-user';
 import { AppConfigService } from '../config/app-config.service';
@@ -131,7 +132,7 @@ export class ExamsService {
 
   /** My exams across every course I'm enrolled in (dashboard): live first, then upcoming, then past. */
   async myExams(user: AuthUser): Promise<MyExams> {
-    const enrollments = await this.prisma.enrollment.findMany({ where: { userId: user.userId }, select: { courseId: true } });
+    const enrollments = await this.prisma.enrollment.findMany({ where: { userId: user.userId, ...ACTIVE_ENROLLMENT }, select: { courseId: true } });
     const courseIds = enrollments.map((e) => e.courseId);
     const now = new Date();
     if (courseIds.length === 0) return { serverNow: now.toISOString(), exams: [] };
@@ -357,7 +358,7 @@ export class ExamsService {
     const sessions = await Promise.all(rows.map(async (row) => ({ ...row, ...(await this.settle(row)) })));
     const ids = sessions.map((s) => s.id);
     const [enrolledCount, kindCounts, events, attempts, warningRows, questionCount] = await Promise.all([
-      this.prisma.enrollment.count({ where: { courseId: lesson.courseId } }),
+      this.prisma.enrollment.count({ where: { courseId: lesson.courseId, ...ACTIVE_ENROLLMENT } }),
       this.prisma.proctorEvent.groupBy({
         by: ['sessionId', 'kind'],
         where: { sessionId: { in: ids } },

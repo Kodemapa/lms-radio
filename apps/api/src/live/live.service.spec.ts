@@ -42,6 +42,10 @@ function makeDb() {
     zoomMeetingId: null as string | null,
     zoomPassword: null,
     completionPercent: 50,
+    registrationMode: 'OFF' as 'OFF' | 'ENROLLED' | 'OPEN',
+    registrationFields: [] as unknown[],
+    registrationCapacity: null as number | null,
+    registrationClosesAt: null as Date | null,
     startedAt: new Date(Date.now() - 5 * MIN) as Date | null,
     endedAt: null as Date | null,
     cancelledAt: null,
@@ -59,6 +63,7 @@ function makeDb() {
   const attempts: Record<string, unknown>[] = [];
   const questions: Record<string, unknown>[] = [];
   const launches: Record<string, unknown>[] = [];
+  const registrations: { id: string; liveClassId: string; userId: string; answers: Record<string, unknown>; createdAt: Date }[] = [];
   let enrolled = true;
   let seq = 0;
 
@@ -153,6 +158,33 @@ function makeDb() {
         ] },
       ]),
     },
+    liveRegistration: {
+      count: jest.fn(async ({ where }: { where: { liveClassId: string; userId?: string } }) =>
+        registrations.filter((r) => r.liveClassId === where.liveClassId && (!where.userId || r.userId === where.userId)).length,
+      ),
+      findUnique: jest.fn(async ({ where }: { where: { liveClassId_userId: { liveClassId: string; userId: string } } }) =>
+        registrations.find((r) => r.liveClassId === where.liveClassId_userId.liveClassId && r.userId === where.liveClassId_userId.userId) ?? null,
+      ),
+      findMany: jest.fn(async ({ where }: { where: { liveClassId: string } }) =>
+        registrations
+          .filter((r) => r.liveClassId === where.liveClassId)
+          .map((r) => ({ ...r, user: { id: r.userId, email: null, displayName: r.userId === learner.userId ? 'Asha' : 'Guest' } })),
+      ),
+      create: jest.fn(async ({ data }: { data: { liveClassId: string; userId: string; answers: Record<string, unknown> } }) => {
+        const row = { id: `reg-${++seq}`, createdAt: new Date(), ...data };
+        registrations.push(row);
+        return row;
+      }),
+      update: jest.fn(async ({ where, data }: { where: { id: string }; data: { answers: Record<string, unknown> } }) =>
+        Object.assign(registrations.find((r) => r.id === where.id)!, data),
+      ),
+      deleteMany: jest.fn(async ({ where }: { where: { liveClassId: string; userId: string } }) => {
+        const before = registrations.length;
+        registrations.splice(0, registrations.length, ...registrations.filter((r) => !(r.liveClassId === where.liveClassId && r.userId === where.userId)));
+        return { count: before - registrations.length };
+      }),
+    },
+    $queryRaw: jest.fn(async () => []),
     quizAttempt: {
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
         if (attempts.some((a) => a.liveQuizLaunchId === data.liveQuizLaunchId && a.userId === data.userId)) throw Object.assign(new Error('unique'), { code: 'P2002' });
@@ -165,9 +197,13 @@ function makeDb() {
     },
   };
 
+  // Transactions run on the same in-memory tables.
+  const withTx = Object.assign(prisma, { $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)) });
+
   return {
-    prisma: prisma as unknown as PrismaService,
+    prisma: withTx as unknown as PrismaService,
     raw: prisma,
+    registrations,
     cls,
     segments,
     attendance,
@@ -369,5 +405,111 @@ describe('Zoom webhooks', () => {
     const { db, service } = setup();
     await service.handleZoomEvent('meeting.ended', { object: { id: '12345' } });
     expect(db.cls.status).toBe('LIVE');
+  });
+});
+
+describe('LiveService: registration (LMS-13)', () => {
+  const guest: AuthUser = { userId: '66666666-6666-4666-8666-666666666666', sessionId: 'sess-guest', role: 'LEARNER' };
+  const fields = [
+    { key: 'hospital', label: 'Hospital', helpText: null, type: 'TEXT', options: [], required: true },
+    { key: 'level', label: 'Training level', helpText: null, type: 'SELECT', options: ['Resident', 'Consultant'], required: false },
+  ];
+  const code = async (p: Promise<unknown>) => {
+    try {
+      await p;
+      return 'OK';
+    } catch (error) {
+      return ((error as { response?: { code?: string } }).response?.code ?? String(error)) as string;
+    }
+  };
+
+  it('ENROLLED: an enrolled learner must register before entering the classroom', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'ENROLLED', registrationFields: fields, status: 'SCHEDULED' });
+    expect(await code(service.classroom(learner, CLASS_ID))).toBe('REGISTRATION_REQUIRED');
+    const info = await service.register(learner, CLASS_ID, { hospital: 'KIMS', level: 'Resident' });
+    expect(info.registration?.answers).toEqual({ hospital: 'KIMS', level: 'Resident' });
+    expect((await service.classroom(learner, CLASS_ID)).role).toBe('ATTENDEE');
+  });
+
+  it('ENROLLED: learners who are not enrolled cannot register', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'ENROLLED', status: 'SCHEDULED' });
+    db.setEnrolled(false);
+    expect(await code(service.register(learner, CLASS_ID, {}))).toBe('NOT_ENROLLED');
+    expect(await code(service.registrationInfo(learner, CLASS_ID))).toBe('NOT_ENROLLED');
+  });
+
+  it('OPEN: anyone signed in may register and join without enrolling', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'OPEN', status: 'SCHEDULED' });
+    db.setEnrolled(false);
+    expect(await code(service.classroom(guest, CLASS_ID))).toBe('REGISTRATION_REQUIRED');
+    expect((await service.registrationInfo(guest, CLASS_ID)).block).toBeNull();
+    await service.register(guest, CLASS_ID, {});
+    expect((await service.classroom(guest, CLASS_ID)).role).toBe('ATTENDEE');
+  });
+
+  it('OFF: no registration, enrolled learners go straight in', async () => {
+    const { service } = setup();
+    expect((await service.classroom(learner, CLASS_ID)).role).toBe('ATTENDEE');
+    expect(await code(service.register(learner, CLASS_ID, {}))).toBe('NOT_REQUIRED');
+  });
+
+  it('checks answers: required fields, choices and PC-PNDT', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'ENROLLED', registrationFields: fields, status: 'SCHEDULED' });
+    await expect(service.register(learner, CLASS_ID, { level: 'Resident' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.register(learner, CLASS_ID, { hospital: 'KIMS', level: 'Professor' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.register(learner, CLASS_ID, { hospital: 'Can you tell the sex of the baby?' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.registrations).toHaveLength(0);
+  });
+
+  it('enforces the seat limit, but registrants may still edit their answers', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'OPEN', registrationFields: fields, registrationCapacity: 1, status: 'SCHEDULED' });
+    await service.register(learner, CLASS_ID, { hospital: 'KIMS' });
+    expect(await code(service.register(guest, CLASS_ID, { hospital: 'AIIMS' }))).toBe('FULL');
+    expect((await service.registrationInfo(guest, CLASS_ID)).seatsLeft).toBe(0);
+    const edited = await service.register(learner, CLASS_ID, { hospital: 'NIMHANS' });
+    expect(edited.registration?.answers).toEqual({ hospital: 'NIMHANS' });
+    expect(db.registrations).toHaveLength(1);
+  });
+
+  it('closes registration at the deadline', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'OPEN', status: 'SCHEDULED', registrationClosesAt: new Date(Date.now() - MIN) });
+    expect(await code(service.register(guest, CLASS_ID, {}))).toBe('REGISTRATION_CLOSED');
+  });
+
+  it('cancelling frees the seat, but only before the class starts', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'OPEN', status: 'SCHEDULED' });
+    await service.register(guest, CLASS_ID, {});
+    await service.unregister(guest, CLASS_ID);
+    expect(db.registrations).toHaveLength(0);
+    await service.register(guest, CLASS_ID, {});
+    db.cls.status = 'LIVE';
+    expect(await code(service.unregister(guest, CLASS_ID))).toBe('CLASS_LIVE');
+    expect(db.registrations).toHaveLength(1);
+  });
+
+  it('with registration on, class updates go to registrants, not every enrolled learner', async () => {
+    const { db, service, notifications } = setup();
+    Object.assign(db.cls, { registrationMode: 'OPEN', status: 'SCHEDULED' });
+    await service.register(guest, CLASS_ID, {});
+    await service.start(teacher, CLASS_ID);
+    const notified = (notifications.notify as jest.Mock).mock.calls.flat().map((n: { userId: string }) => n.userId);
+    expect(notified).toEqual([guest.userId]);
+  });
+
+  it('staff see registrants with masked emails and whether they are enrolled', async () => {
+    const { db, service } = setup();
+    Object.assign(db.cls, { registrationMode: 'OPEN', registrationFields: fields, status: 'SCHEDULED' });
+    db.setEnrolled(false);
+    await service.register(guest, CLASS_ID, { hospital: 'KIMS' });
+    const report = await service.registrations(teacher, CLASS_ID);
+    expect(report.rows).toEqual([expect.objectContaining({ userId: guest.userId, enrolled: false, answers: { hospital: 'KIMS' } })]);
+    await expect(service.registrations(learner, CLASS_ID)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

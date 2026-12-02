@@ -273,20 +273,20 @@
     "mockNote": "Example",
     "journey": {
       "title": "Learn the concept, then prove it on a real scan.",
-      "subtitle": "Every module moves from faculty teaching to hands-on measurement, instant grading and a clear plan for what to revise next.",
-      "watch": {
+      "subtitle": "Every module moves from faculty teaching to hands-on measurement, instant grading and a clear plan for what to revise next.",
+      "watch": {
         "title": "Learn from faculty",
         "body": "Short video classes with built-in questions confirm each concept before you move on. Every video streams protected and watermarked, and is never downloadable."
       },
-      "measure": {
+      "measure": {
         "title": "Measure on real scans",
         "body": "Open de-identified ultrasound cases in the browser viewer. Place calipers and ellipses, mark landmarks and outline structures with the same tools you use at the machine."
       },
-      "graded": {
+      "graded": {
         "title": "Get instant, reasoned feedback",
         "body": "Each measurement is checked against the faculty reference and its accepted tolerance, with a clear reason for every miss. Show your working, and faculty review it."
       },
-      "report": {
+      "report": {
         "title": "Track your progress",
         "body": "Your progress report records lessons, watch time and every attempt, then highlights your strong topics and the ones that need revision."
       },
@@ -452,7 +452,9 @@
     "students": "{count, plural, one {# student} other {# students}}",
     "lastUpdated": "Published {date}",
     "tags": "Tags",
-    "watchPreview": "Preview this course"
+    "watchPreview": "Preview this course",
+    "openLiveClasses": "Open live sessions",
+    "openLiveClassesHint": "Anyone with an account can register for these classes, even without enrolling in the course."
   },
   "Learn": {
     "backToCourse": "Back to {course}",
@@ -814,6 +816,7 @@
       "youtubeNote": "YouTube links aren't supported: every video must stream through protected, watermarked playback.",
       "isFree": "This course is free",
       "isFreeHint": "Learners can enroll without paying.",
+      "nowPaidWarning": "Learners who joined while this course was free will lose access until they buy it. They'll get a notification and an email when you save; their progress is kept.",
       "price": "Price (₹)",
       "discountPrice": "Discount price (₹, optional)",
       "discountHint": "Shown with the original price struck through.",
@@ -1082,11 +1085,11 @@
       "note": "Note",
       "instructor": "Instructor: {name}",
       "open": "Open review page for {title}",
-        "status": "Status",
-        "latest": "Latest action",
-        "history": "{count, plural, one {History (# step)} other {History (# steps)}}",
-        "historyFor": "Review history of {title}: {count, plural, one {# step} other {# steps}}",
-        "historyColumn": "Review history"
+      "status": "Status",
+      "latest": "Latest action",
+      "history": "{count, plural, one {History (# step)} other {History (# steps)}}",
+      "historyFor": "Review history of {title}: {count, plural, one {# step} other {# steps}}",
+      "historyColumn": "Review history"
     },
     "reviewPage": {
       "metaTitle": "Review status",
@@ -1942,7 +1945,8 @@
       "learning": "My learning",
       "wishlist": "Wishlist",
       "profile": "Edit profile",
-      "security": "Devices & security"
+      "security": "Devices & security",
+      "payments": "Payments"
     },
     "learningTitle": "My learning",
     "learningEmpty": "You haven't enrolled in any courses yet.",
@@ -2020,7 +2024,9 @@
       "removeTitle": "Remove your profile picture?",
       "removeBody": "Your initials will be shown instead.",
       "removed": "Profile picture removed."
-    }
+    },
+    "nowPaid": "This course is now paid. Buy it to continue; your progress is saved.",
+    "buyToContinue": "Buy to continue"
   },
   "Certificate": {
     "title": "Certificate of Completion",
@@ -2607,7 +2613,8 @@
       "LIVE_CLASS_SCHEDULED": "Live class “{classTitle}” scheduled for {when}",
       "LIVE_CLASS_RESCHEDULED": "Live class “{classTitle}” moved to {when}",
       "LIVE_CLASS_CANCELLED": "Live class “{classTitle}” was cancelled",
-      "LIVE_CLASS_STARTED": "“{classTitle}” is live now: join the class"
+      "LIVE_CLASS_STARTED": "“{classTitle}” is live now: join the class",
+      "COURSE_NOW_PAID": "“{courseTitle}” is now a paid course: buy it to continue"
     },
     "outcome": {
       "APPROVED": "Approved",
@@ -3279,6 +3286,140 @@
       "returnFailed": "Your live class is still open in another tab: switch back to it.",
       "openClassHere": "Or open the class in this tab",
       "meetingKeepsRunning": "Your live class keeps running in its own tab while you answer."
+    },
+    "registration": {
+      "manage": "Your registration",
+      "register": "Register",
+      "requiredHint": "Registration is required to join.",
+      "registeredBadge": "Registered",
+      "host": "With {name}",
+      "seatsLeft": "{count, plural, =0 {No seats left} one {# seat left} other {# seats left}}",
+      "closesAt": "Registration closes {when}",
+      "youAreRegistered": "You're registered",
+      "registeredHint": "Join from here, or from My learning → Live classes, once the instructor starts the class.",
+      "editAnswers": "Edit my answers",
+      "cancel": "Cancel registration",
+      "editTitle": "Edit your answers",
+      "formTitle": "Register for this class",
+      "registeringAs": "Registering as {name}",
+      "optional": "(optional)",
+      "choose": "Choose…",
+      "saving": "Saving…",
+      "saveAnswers": "Save answers",
+      "submit": "Register",
+      "registered": "You're registered.",
+      "updated": "Your answers were saved.",
+      "cancelled": "Your registration was cancelled.",
+      "cancelTitle": "Cancel your registration?",
+      "cancelBody": "You won't be able to join this class unless you register again. Your seat goes to someone else if the class is full.",
+      "cancelConfirm": "Cancel registration",
+      "viewCourse": "View the course",
+      "block": {
+        "NOT_REQUIRED": "This class doesn't need registration.",
+        "NOT_ENROLLED": "Only learners enrolled in this course can register for this class.",
+        "CLASS_CLOSED": "This class has ended or was cancelled, so registration is closed.",
+        "REGISTRATION_CLOSED": "Registration for this class has closed.",
+        "FULL": "This class is full."
+      },
+      "fieldErrors": {
+        "REQUIRED": "Please answer this question.",
+        "NUMBER": "Enter a number.",
+        "TOO_LONG": "This answer is too long.",
+        "OPTION": "Choose one of the options.",
+        "PCPNDT": "This answer can't mention determining the sex of a fetus.",
+        "INVALID": "Check this answer."
+      },
+      "fieldTypes": {
+        "TEXT": "Short answer",
+        "LONG_TEXT": "Paragraph",
+        "NUMBER": "Number",
+        "SELECT": "Choice"
+      },
+      "settings": {
+        "title": "Registration",
+        "mode": "Who can join",
+        "modes": {
+          "OFF": "Every enrolled learner (no registration)",
+          "ENROLLED": "Enrolled learners who register",
+          "OPEN": "Anyone signed in who registers"
+        },
+        "modeHints": {
+          "OFF": "All learners enrolled in the course are invited and can join.",
+          "ENROLLED": "Enrolled learners fill in a short form first. Only registrants get updates and can join.",
+          "OPEN": "Anyone with an account can register, without enrolling in the course, e.g. a public webinar. Share the registration link; the class is also listed on the course page."
+        },
+        "capacity": "Seat limit",
+        "unlimited": "Unlimited",
+        "closesAt": "Registration closes",
+        "closesAtHint": "Leave empty to keep registration open until the class ends.",
+        "questions": "Questions",
+        "questionsHint": "Learners' name and email come from their account. Add anything else you need, e.g. hospital or training level.",
+        "question": "Question {n}",
+        "type": "Answer type",
+        "options": "Choices",
+        "optionsHint": "One per line, at least two.",
+        "helpText": "Hint (optional)",
+        "required": "Required",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "remove": "Remove question",
+        "addQuestion": "Add question",
+        "invalid": "Check the registration settings: every question needs a label (at least 2 characters), choice questions need at least two different choices, and the seat limit must be a whole number."
+      },
+      "staff": {
+        "open": "Registrations",
+        "title": "Registrations · {title}",
+        "count": "{count, plural, =0 {No one registered yet} one {# registered} other {# registered}}",
+        "countWithCapacity": "{count} of {capacity} seats taken",
+        "mode": {
+          "OFF": "No registration",
+          "ENROLLED": "Registration: enrolled learners",
+          "OPEN": "Registration: open to anyone signed in"
+        },
+        "copyLink": "Copy registration link",
+        "linkCopied": "Registration link copied.",
+        "csv": "Download CSV",
+        "empty": "No one has registered yet.",
+        "caption": "Registrations for {title}",
+        "name": "Name",
+        "email": "Email",
+        "enrolled": "Enrolled in course",
+        "registeredAt": "Registered",
+        "yes": "Yes",
+        "no": "No"
+      }
     }
+  },
+  "Payments": {
+    "title": "Payments",
+    "intro": "Your course payments and receipt numbers. A receipt is also emailed after each payment.",
+    "empty": "You haven't made any payments yet.",
+    "receipt": "Receipt",
+    "gatewayId": "Razorpay payment ID",
+    "status": {
+      "PAID": "Paid",
+      "CREATED": "Not completed"
+    },
+    "help": "Questions about a payment? Contact us with the receipt number. This is a payment receipt, not a tax invoice.",
+    "buyNow": "Buy now · {price}",
+    "signInToBuy": "Sign in to buy",
+    "opening": "Opening payment…",
+    "verifying": "Confirming payment…",
+    "paid": "Payment received. You're enrolled.",
+    "failed": "The payment didn't go through. You can try again.",
+    "confirming": "We received your payment and are confirming it. You'll be enrolled within a few minutes; refresh this page or check",
+    "myPayments": "My payments",
+    "secureNote": "Pay securely with UPI, card, net banking or wallet through Razorpay.",
+    "unavailable": "Online payment isn't available yet, so this course can't be bought right now. Please check back soon.",
+    "errors": {
+      "PAYMENTS_OFF": "Online payment isn't available yet. Please try again later.",
+      "ENTRANCE_REQUIRED": "Pass the entrance test before buying this course.",
+      "COURSE_IS_FREE": "This course is free; refresh the page to enrol.",
+      "PRICE_INVALID": "This course can't be bought right now. Please contact us.",
+      "GATEWAY_UNAVAILABLE": "The payment service couldn't be reached. Please try again in a moment.",
+      "GATEWAY_ERROR": "The payment service had a problem. Please try again in a moment.",
+      "LOAD_FAILED": "The payment window couldn't open. Check your connection and try again."
+    },
+    "nowPaid": "You joined this course while it was free. It's now a paid course: buy it to continue. Your progress is saved."
   }
 }

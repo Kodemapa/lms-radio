@@ -1,8 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import {
   LIVE_LIMITS,
+  LIVE_REGISTRATION_MODES,
+  type LiveRegistrationField,
+  type LiveRegistrationInfo,
+  type LiveRegistrationMode,
+  type LiveRegistrationsReport,
   type LiveActiveQuiz,
   type LiveAttendanceReport,
   type LiveClassList,
@@ -16,7 +21,7 @@ import {
   type QuizResult,
 } from '@obgyn/types';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { type Response } from 'express';
 import { type AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -36,6 +41,11 @@ export class LiveClassDto {
   @IsInt() @Min(LIVE_LIMITS.durationMinMin) @Max(LIVE_LIMITS.durationMinMax) durationMin: number;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() lessonId?: string | null;
   @IsOptional() @IsInt() @Min(1) @Max(100) completionPercent?: number;
+  @IsOptional() @IsIn(LIVE_REGISTRATION_MODES) registrationMode?: LiveRegistrationMode;
+  /** Validated in the service with the shared zod schema (LiveRegistrationFieldsSchema). */
+  @IsOptional() @IsArray() @ArrayMaxSize(LIVE_LIMITS.registrationFieldsMax) registrationFields?: LiveRegistrationField[];
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(1) @Max(LIVE_LIMITS.registrationCapacityMax) registrationCapacity?: number | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsISO8601({ strict: true }) registrationClosesAt?: string | null;
 }
 
 export class UpdateLiveClassDto {
@@ -45,6 +55,16 @@ export class UpdateLiveClassDto {
   @IsOptional() @IsInt() @Min(LIVE_LIMITS.durationMinMin) @Max(LIVE_LIMITS.durationMinMax) durationMin?: number;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() lessonId?: string | null;
   @IsOptional() @IsInt() @Min(1) @Max(100) completionPercent?: number;
+  @IsOptional() @IsIn(LIVE_REGISTRATION_MODES) registrationMode?: LiveRegistrationMode;
+  /** Validated in the service with the shared zod schema (LiveRegistrationFieldsSchema). */
+  @IsOptional() @IsArray() @ArrayMaxSize(LIVE_LIMITS.registrationFieldsMax) registrationFields?: LiveRegistrationField[];
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(1) @Max(LIVE_LIMITS.registrationCapacityMax) registrationCapacity?: number | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsISO8601({ strict: true }) registrationClosesAt?: string | null;
+}
+
+export class RegisterDto {
+  /** Answers to the class's registration questions, keyed by field key. */
+  @IsObject() answers: Record<string, unknown>;
 }
 
 export class CancelDto {
@@ -149,7 +169,11 @@ export class LiveController {
     return this.live.attendanceReport(user, id);
   }
 
-  @Get('instructor/live-classes/:id/attendance.csv')
+  /**
+   * `attendance/export` is the route the web app uses: its API proxy only passes plain path
+   * segments, so `attendance.csv` (kept for direct API clients) was unreachable from the site.
+   */
+  @Get(['instructor/live-classes/:id/attendance/export', 'instructor/live-classes/:id/attendance.csv'])
   @ApiOperation({ summary: 'Attendance as CSV (staff export, audit-logged)' })
   async attendanceCsv(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Res() res: Response): Promise<void> {
     const report = await this.live.attendanceReport(user, id);
@@ -205,6 +229,47 @@ export class LiveController {
   @ApiOperation({ summary: 'Hide or show a question for the class' })
   hide(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: HideDto): Promise<void> {
     return this.live.hide(user, id, dto.hidden);
+  }
+
+  // ---- Registration (LMS-13) -----------------------------------------------------------------
+
+  @Get('instructor/live-classes/:id/registrations')
+  @ApiOperation({ summary: 'Registrants of a class and their answers (emails masked)' })
+  registrations(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveRegistrationsReport> {
+    return this.live.registrations(user, id);
+  }
+
+  @Get('instructor/live-classes/:id/registrations/export')
+  @ApiOperation({ summary: 'Registrants as CSV (staff export, audit-logged)' })
+  async registrationsCsv(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Res() res: Response): Promise<void> {
+    const report = await this.live.registrations(user, id);
+    const header = ['Name', 'Email (masked)', 'Enrolled in course', 'Registered at (UTC)', ...report.fields.map((f) => f.label)];
+    await this.audit.log({ actorId: user.userId, action: 'live.registrations.export', resource: 'live_class', resourceId: id });
+    startCsv(res, `live-class-registrations-${id.slice(0, 8)}.csv`, header);
+    for (const r of report.rows) {
+      res.write(csvLine([r.displayName, r.email ?? '', r.enrolled ? 'Yes' : 'No', r.registeredAt, ...report.fields.map((f) => r.answers[f.key] ?? '')]));
+    }
+    res.end();
+  }
+
+  @Get('learn/live-classes/:id/registration')
+  @ApiOperation({ summary: 'Registration form of a class, my registration and whether I can register' })
+  registrationInfo(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveRegistrationInfo> {
+    return this.live.registrationInfo(user, id);
+  }
+
+  @Put('learn/live-classes/:id/registration')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Register for a class, or update my answers' })
+  register(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: RegisterDto): Promise<LiveRegistrationInfo> {
+    return this.live.register(user, id, dto.answers);
+  }
+
+  @Delete('learn/live-classes/:id/registration')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Cancel my registration (before the class starts)' })
+  async unregister(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<void> {
+    await this.live.unregister(user, id);
   }
 
   // ---- Classroom (staff and enrolled learners) ------------------------------------------------
@@ -284,5 +349,18 @@ export class LiveController {
   @ApiOperation({ summary: 'Submit my answers to a live quiz (once; also called by the timer)' })
   submit(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: QuizSubmitDto): Promise<QuizResult> {
     return this.live.submitQuiz(user, id, dto.answers);
+  }
+}
+
+/** Public: open live classes (anyone may register) listed on a course page. */
+@ApiTags('live')
+@Controller()
+export class PublicLiveController {
+  constructor(private readonly live: LiveService) {}
+
+  @Get('courses/:slug/live-classes')
+  @ApiOperation({ summary: 'Upcoming OPEN live classes of a published course' })
+  openClasses(@Param('slug') slug: string): Promise<LiveClassList> {
+    return this.live.openClassesForCourse(slug.slice(0, 200));
   }
 }

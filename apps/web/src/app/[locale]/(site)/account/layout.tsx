@@ -45,6 +45,7 @@ export default async function AccountLayout({
                 // My learning and Wishlist are in the header's account menu.
                 { key: 'profile', label: t('nav.profile') },
                 { key: 'security', label: t('nav.security') },
+                { key: 'payments', label: t('nav.payments') },
               ]}
             />
           </aside>

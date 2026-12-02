@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { attendancePercent, attendanceWindow, attendedSeconds, LIVE_ATTENDANCE } from '@obgyn/types';
 import { type LiveClass } from '@prisma/client';
+import { ACTIVE_ENROLLMENT } from '../common/enrollment';
 import { PrismaService } from '../prisma/prisma.service';
 
 type ClassTiming = Pick<LiveClass, 'id' | 'startsAt' | 'durationMin' | 'startedAt' | 'endedAt' | 'status' | 'lessonId' | 'courseId' | 'completionPercent'>;
@@ -105,7 +106,7 @@ export class LiveAttendanceService {
     const enrolled = new Set(
       (
         await this.prisma.enrollment.findMany({
-          where: { courseId: cls.courseId, userId: { in: qualified.map((q) => q.userId) } },
+          where: { courseId: cls.courseId, userId: { in: qualified.map((q) => q.userId) }, ...ACTIVE_ENROLLMENT },
           select: { userId: true },
         })
       ).map((e) => e.userId),

@@ -1,9 +1,9 @@
 'use client';
 
-import { BookOpen, Bookmark, ShieldCheck, UserRound } from 'lucide-react';
+import { BookOpen, Bookmark, ShieldCheck, UserRound, Receipt } from 'lucide-react';
 import { Link, usePathname } from '@/i18n/navigation';
 
-const ICONS = { learning: BookOpen, wishlist: Bookmark, profile: UserRound, security: ShieldCheck };
+const ICONS = { learning: BookOpen, wishlist: Bookmark, profile: UserRound, security: ShieldCheck, payments: Receipt };
 
 export function AccountNav({ items, label }: { items: { key: keyof typeof ICONS; label: string }[]; label: string }) {
   const pathname = usePathname();

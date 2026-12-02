@@ -195,7 +195,7 @@ Still open from the old instructor area:
 - payout schedule
 - refund policy
 
-- [ ] **COM-1 Checkout** · L
+- [~] **COM-1 Checkout** · L — **2 Dec 2026: direct "Buy now" with Razorpay Checkout done** (server-priced orders, signature + gateway verification, capture, webhook, idempotent enrolment, receipt email, Account → Payments). Remaining: cart, coupons.
   - Cart (or direct "Buy"), Razorpay Orders API, payment-status page.
   - Webhook verification (signature), idempotent enrolment on capture.
 - [ ] **COM-2 Orders, invoices, transaction history** · M — GST invoice PDF (server-rendered), learner history page, admin orders list.
@@ -215,6 +215,9 @@ Still open from the old instructor area:
   - [ ] Configure the Zoom account and both apps on the server (`docs/ZOOM-SETUP.md`).
   - [ ] Map each instructor to their own licensed Zoom user so classes can overlap.
   - [ ] Native Zoom SDKs in the React Native apps; recordings through DRM (if wanted).
+  - [x] **Registration forms (LMS-13)** — 2 Dec 2026: per-class Off / enrolled / open registration,
+    custom questions, seat limit, deadline, confirmation email, registrant list + CSV, open classes
+    on the course page. Fixed the attendance CSV download (404 through the web proxy).
 - [ ] **COMM-1 Course Q&A / discussion** · L — Threads per course or lesson, replies, instructor badge, mark answered, report abuse.
 - [ ] **COMM-2 Moderation** · M — Report reasons, admin queue, hide/restore, ban.
 - [ ] **COMM-3 Help-desk / support groups** · M — Groups with join requests and approval, or tickets.

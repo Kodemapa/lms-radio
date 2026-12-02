@@ -157,3 +157,57 @@ export function liveClassEmail(
     ...(change === 'CANCELLED' ? {} : { action: { label: 'Open live class', href: classroomHref } }),
   };
 }
+
+/** Sent once when someone registers for a live class (LMS-13). */
+export function liveRegistrationEmail(
+  to: string,
+  name: string,
+  classTitle: string,
+  courseTitle: string,
+  when: string,
+  classroomHref: string,
+): MailMessage {
+  return {
+    to,
+    subject: `You're registered: "${classTitle}"`,
+    lines: [
+      greet(name),
+      `You're registered for the live class "${classTitle}" (${courseTitle}) on ${when}.`,
+      "Join it inside the LMS when the instructor starts the class; you don't need the Zoom app. If you can't attend, please cancel your registration so someone else can take the seat.",
+    ],
+    action: { label: 'Open live class', href: classroomHref },
+  };
+}
+
+/** Sent once when a course payment is confirmed (LMS-20). A payment receipt, not a tax invoice. */
+export function paymentReceiptEmail(
+  to: string,
+  name: string,
+  details: { courseTitle: string; amount: string; receiptNumber: string; providerPaymentId: string; paidAt: string; learnHref: string },
+): MailMessage {
+  return {
+    to,
+    subject: `Payment received: "${details.courseTitle}"`,
+    lines: [
+      greet(name),
+      `Thank you. We received ${details.amount} for "${details.courseTitle}" and you're now enrolled.`,
+      `Receipt: ${details.receiptNumber} · Razorpay payment ID: ${details.providerPaymentId} · Paid: ${details.paidAt}.`,
+      'Keep this email for your records. Your payments are also listed under Account → Payments.',
+    ],
+    action: { label: 'Start learning', href: details.learnHref },
+  };
+}
+
+/** A free course the learner joined has become paid: they must buy it to continue. */
+export function courseNowPaidEmail(to: string, name: string, courseTitle: string, courseHref: string): MailMessage {
+  return {
+    to,
+    subject: `"${courseTitle}" is now a paid course`,
+    lines: [
+      greet(name),
+      `"${courseTitle}", which you joined while it was free, is now a paid course. To continue learning, please buy it from the course page.`,
+      'Your progress is saved: when you buy the course you carry on where you left off. Certificates you have already earned stay valid.',
+    ],
+    action: { label: 'View the course', href: courseHref },
+  };
+}

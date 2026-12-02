@@ -38,7 +38,7 @@ export class CoursesController {
   @CachedForUser(60)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  enrollment(@CurrentUser() user: AuthUser, @Param('slug') slug: string): Promise<{ enrolled: boolean }> {
+  enrollment(@CurrentUser() user: AuthUser, @Param('slug') slug: string): Promise<{ enrolled: boolean; paymentRequired: boolean }> {
     return this.courses.enrollmentStatus(user, slug);
   }
 

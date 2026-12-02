@@ -91,3 +91,17 @@ Learners' cameras stream straight to the proctor's browser (WebRTC); nothing pas
 - "Automatic warnings" turn serious alerts (tab switch, no face, another person, phone/book, second screen) into warnings, at most one a minute per kind. "Warnings that end the exam" ends and submits the sitting at the limit.
 - After the exam, proctors review each sitting (Cleared / Flagged + note) from the Finished table; learners see the integrity score, warnings and the review on their exam page.
 - Run `pnpm --filter @obgyn/api db:deploy` after updating (migration `20261124140000_proctoring_ai_review`).
+
+## Course payments (Razorpay)
+
+1. Razorpay Dashboard → **Account & Settings → API Keys**: generate keys (test keys first).
+2. Dashboard → **Webhooks → Add**: URL `https://gifs.kodemapa.in/payments/razorpay/webhook`
+   (`PUBLIC_API_URL` + `/payments/razorpay/webhook`), a secret of your choice, events
+   `payment.captured`, `payment.failed`, `order.paid`.
+3. `apps/api/.env`: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`.
+4. `pnpm --filter @obgyn/api db:deploy` (migration `20261202140000_payments`), rebuild and
+   `pm2 restart gifs-api`.
+5. Test with a test-mode key: on a paid course press **Buy now** and pay with Razorpay's test
+   card / UPI; the learner is enrolled and the payment appears under Account → Payments.
+   Switch to live keys (`rzp_live_…`) only after KYC is approved.
+

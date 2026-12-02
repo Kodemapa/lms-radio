@@ -243,6 +243,48 @@ End        ─► POST /instructor/live-classes/:id/end ─► Zoom: end meeting
 - **Protection:** the moving watermark covers the meeting and the quiz; Q&A text and class
   titles go through the PC-PNDT screen (`findFetalSexDeterminationText`); `Permissions-Policy`
   allows camera, microphone and screen sharing only under `/:locale/live/*`.
+- **Registration (LMS-13):** per class, `LiveClass.registrationMode`:
+  - `OFF` (default): every enrolled learner may join, as before.
+  - `ENROLLED`: enrolled learners fill in the class's form first; only registrants may join.
+  - `OPEN`: anyone signed in may register, without enrolling (e.g. a public webinar). Open
+    classes are listed on the course page (`GET /courses/:slug/live-classes`, public) and can be
+    shared with `/:locale/live/:id/register`.
+
+  The form has up to 10 instructor questions (`registrationFields`, same field types and
+  `validateApplicationAnswers` as the instructor application, PC-PNDT-screened), an optional seat
+  limit and deadline (default: when the class ends). Rules in `registrationBlock()` (`@obgyn/types`).
+  Registering locks the `LiveClass` row (`SELECT … FOR UPDATE`) so the last seat can't be taken
+  twice. `asMember` returns 403 `REGISTRATION_REQUIRED`, which sends the classroom to the form.
+  With registration on, a new class is announced to enrolled learners (so they can register);
+  later changes go to registrants only. Staff see registrants with masked emails
+  (`GET /instructor/live-classes/:id/registrations`, CSV at `…/registrations/export`).
+  Learners cancel until the class starts. Data: `LiveRegistration`, migration
+  `20261202120000_live_class_registration`.
+
+## Payments (LMS-20)
+
+Module `apps/api/src/payments/`; Razorpay Checkout in `apps/web/src/lib/razorpay.ts` and the
+course page's enrol panel; learners' list at `/:locale/account/payments`.
+
+```
+Buy now ─► POST /courses/:slug/checkout ─► price = discount ?? price (server) ─► Razorpay order ─► Payment(CREATED)
+Razorpay Checkout (Razorpay's window: UPI / card / net banking) ─► handler { order_id, payment_id, signature }
+Page    ─► POST /payments/verify ─► HMAC(order|payment) ─┐
+Razorpay ─► POST /payments/razorpay/webhook (HMAC of raw body) ─┴► fetch payment: order, amount, currency match;
+           capture if "authorized" ─► CREATED→PAID (conditional, once) ─► Enrollment ─► receipt email
+```
+
+- Off until `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set; paid courses then keep "payment
+  coming soon". No SDK: four REST calls in `RazorpayClient`; the secret stays API-side.
+- A learner who closes the window reuses their open order (same price, within 24 h). A failed
+  attempt records `failureReason` and leaves the order open for a retry.
+- Payments are kept when a user or course would be deleted (`ON DELETE RESTRICT`).
+- Receipts are payment receipts, not GST tax invoices (COM-2).
+- **Free → paid:** each `Enrollment` records its `source` (FREE / PAID). On a paid course only PAID
+  enrolments give access (`ACTIVE_ENROLLMENT` in `common/enrollment.ts`, used by `AccessService`, live
+  classes and exams). Switching a course to paid notifies FREE learners (bell `COURSE_NOW_PAID` +
+  email); lessons return 403 `PAYMENT_REQUIRED` and the course page offers Buy now. Admin counts and
+  exports still count every enrolment.
 
 ## Decisions log
 
@@ -277,6 +319,10 @@ End        ─► POST /instructor/live-classes/:id/end ─► Zoom: end meeting
 | 2026-11-17 | SMS OTP uses 2Factor.in when `TWOFACTOR_API_KEY` and an approved template are configured; code generation, hashing, expiry and verification remain local                                                                                                                                   | Reuses the existing OTP security flow and the custom-OTP API; the key stays API-side and provider responses are not logged                                                                                                          |
 | 2026-11-15 | Demo catalogue replaced by the Certificate Course in Fetal Medicine (GIFS brochure): 10 modules, 120 classes, an MCQ test and a scan-image submission per module                                                                                                                           | Requested by the user                                                                                                                                                                                                               |
 | 2026-11-15 | Test videos are openly licensed Wikimedia Commons clips (DW "The Placenta", CC BY-SA 4.0; CDC "Prenatal Radiation Exposure", public domain) played through our protected player, not YouTube embeds                                                                                        | YouTube can't do signed URLs or watermarking, and the "can't skip past an unanswered question" lock only holds on a player we control. Download with `apps/api/prisma/fetch-sample-media.sh`                                        |
+| 2026-12-02 | A course that switches from free to paid stops giving access to learners who joined it free (`Enrollment.source` FREE/PAID, shared `ACTIVE_ENROLLMENT` filter); they're notified, keep their progress and certificates, and regain access by buying it or if the course becomes free again | Requested by the client: paid courses must be paid for by everyone. Nothing is deleted, so the change is reversible |
+| 2026-12-02 | Course payments use Razorpay (direct "Buy now", no cart yet); enrolment only after the API verifies the payment with Razorpay, and fulfilment is idempotent across the page and the webhook | Client chose Razorpay (CLAUDE.md rule 10). Verifying with the gateway, not the browser, means a tampered page can't enrol anyone; the webhook covers learners who close the tab |
+| 2026-12-02 | Live-class registration is a per-class setting (Off / enrolled learners / anyone signed in); open classes admit people who aren't enrolled, and staff see registrants' emails masked | Client asked for registration forms (LMS-13) and chose a per-class choice. Masking matches the Students tab (DPDP minimisation); instructors who need contact details add a question |
+| 2026-12-02 | Staff CSV exports use `…/export` routes (attendance: `…/attendance/export`, `…/attendance.csv` kept for API clients) | The web API proxy only passes plain path segments, so `attendance.csv` returned 404 from the site |
 | 2026-11-15 | In-video question locks are enforced on the client (no seeking) and the server (position clamp, completion refused); bytes past the lock aren't withheld                                                                                                                                   | Progressive video can't be cut by time. HLS segment gating can come with the DRM work                                                                                                                                               |
 | 2026-11-15 | The fetal medicine course is free for now                                                                                                                                                                                                                                                  | So it can be tested end to end before checkout (Phase 3)                                                                                                                                                                            |
 | 2026-11-15 | Bank questions are copied into quizzes, not linked                                                                                                                                                                                                                                         | A published quiz must not change because someone edited the bank                                                                                                                                                                    |

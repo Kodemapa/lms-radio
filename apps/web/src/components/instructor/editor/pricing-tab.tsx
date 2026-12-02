@@ -66,6 +66,11 @@ export function PricingTab({
       <fieldset disabled={locked} className="flex max-w-2xl flex-col gap-6">
         <div className="flex flex-col gap-6 surface p-5 md:p-6">
           {toggle('is-free', t('isFree'), t('isFreeHint'), isFree, setIsFree)}
+          {course.isFree && !isFree ? (
+            <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+              {t('nowPaidWarning')}
+            </p>
+          ) : null}
           {!isFree ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-2">

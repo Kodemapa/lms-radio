@@ -34,6 +34,8 @@ export async function getPlayerLesson(locale: string, slug: string, lessonId: st
     const code = (error.body as { code?: string } | null)?.code;
     // Lessons stay closed until the entrance test is passed: send them to it.
     if (error.status === 403 && code === 'ENTRANCE_REQUIRED') redirect(`/${locale}/learn/${slug}/entrance`);
+    // Joined while the course was free; it's paid now: the course page explains and offers Buy now.
+    if (error.status === 403 && code === 'PAYMENT_REQUIRED') redirect(`/${locale}/courses/${slug}`);
     if (error.status === 403 && (code === 'LOCKED_SEQUENCE' || code === 'NOT_ENROLLED')) return { ok: false, code };
     notFound();
   }

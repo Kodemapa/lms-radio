@@ -65,18 +65,22 @@ export const getCourse = cache(async (slug: string) => {
   }
 });
 
-export async function getEnrollment(slug: string): Promise<boolean> {
+/**
+ * `enrolled`: has access now. `paymentRequired`: joined while the course was free; it is paid
+ * now, so the learner must buy it to continue.
+ */
+export async function getEnrollmentStatus(slug: string): Promise<{ enrolled: boolean; paymentRequired: boolean }> {
   try {
-    const { enrolled } = await apiGet(
+    return await apiGet(
       `/courses/${encodeURIComponent(slug)}/enrollment`,
-      z.object({ enrolled: z.boolean() }),
+      z.object({ enrolled: z.boolean(), paymentRequired: z.boolean().default(false) }),
       { auth: true, onUnauthorized: 'throw' },
     );
-    return enrolled;
   } catch {
-    return false;
+    return { enrolled: false, paymentRequired: false };
   }
 }
+
 
 /** Ids of courses on my wishlist; null when signed out (cards then hide the bookmark). */
 export const getWishlistIds = cache(async (): Promise<Set<string> | null> => {

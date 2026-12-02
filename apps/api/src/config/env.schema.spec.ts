@@ -52,4 +52,10 @@ describe('validateEnv', () => {
   it('needs a key-encryption key once DRM is on', () => {
     expect(() => validateEnv({ ...base, DRM_PROVIDER: 'clearkey' })).toThrow(/DRM_KEY_ENCRYPTION_KEY/);
   });
+
+  it('needs the Razorpay key id and secret together (payments stay off without both)', () => {
+    expect(validateEnv({ ...base }).RAZORPAY_KEY_ID).toBeUndefined();
+    expect(() => validateEnv({ ...base, RAZORPAY_KEY_ID: 'rzp_test_x' })).toThrow(/RAZORPAY_KEY_SECRET/);
+    expect(validateEnv({ ...base, RAZORPAY_KEY_ID: 'rzp_test_x', RAZORPAY_KEY_SECRET: 'secret' })).toMatchObject({ RAZORPAY_KEY_ID: 'rzp_test_x' });
+  });
 });

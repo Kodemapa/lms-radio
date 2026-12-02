@@ -22,6 +22,9 @@ import { AuditService } from '../audit/audit.service';
 import { type AuthUser } from '../auth/auth-user';
 import { CoursePermissions, type CourseNeed, type CourseRole } from '../courses/course-permissions';
 import { LIVE_LESSON } from '../common/soft-delete';
+import { courseNowPaidEmail } from '../mail/templates';
+import { MailService } from '../mail/mail.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CollaboratorsService } from '../teaching/collaborators.service';
 import { countByDay } from '../teaching/insights.service';
@@ -203,6 +206,8 @@ export class AuthoringService {
     private readonly audit: AuditService,
     private readonly permissions: CoursePermissions,
     private readonly collaborators: CollaboratorsService,
+    private readonly notifications: NotificationsService,
+    private readonly mail: MailService,
   ) {}
 
   /** My role on each course in a list (owner, admin, or my co-instructor role). */
@@ -339,8 +344,30 @@ export class AuthoringService {
         certificateFeePaise: dto.isFree && dto.certificateEnabled ? dto.certificateFeePaise : null,
       },
     });
-    await this.log(user, 'course.pricing_updated', course.id);
+    // Free → paid: learners who joined free lose access until they buy it. Tell them.
+    const nowPaid = course.isFree && !dto.isFree;
+    const affected = nowPaid ? await this.tellFreeLearnersCourseIsPaid(course.id) : 0;
+    await this.log(user, 'course.pricing_updated', course.id, nowPaid ? { nowPaid: true, learnersNeedingPayment: affected } : undefined);
     return this.getCourse(user, course.id);
+  }
+
+  /** Bell notification and email to learners enrolled for free in a course that is now paid. */
+  private async tellFreeLearnersCourseIsPaid(courseId: string): Promise<number> {
+    const course = await this.prisma.course.findUniqueOrThrow({ where: { id: courseId }, select: { title: true, slug: true, status: true } });
+    const rows = await this.prisma.enrollment.findMany({
+      where: { courseId, source: 'FREE', user: { deletedAt: null, blockedAt: null } },
+      select: { user: { select: { id: true, email: true, displayName: true } } },
+    });
+    if (course.status !== 'PUBLISHED' || rows.length === 0) return rows.length;
+    await this.notifications.notify(
+      ...rows.map(({ user }) => ({ userId: user.id, kind: 'COURSE_NOW_PAID' as const, data: { courseTitle: course.title }, link: `/courses/${course.slug}` })),
+    );
+    if (this.mail.enabled) {
+      this.mail.sendInBackground(
+        rows.filter(({ user }) => !!user.email).map(({ user }) => courseNowPaidEmail(user.email!, user.displayName, course.title, `/en/courses/${course.slug}`)),
+      );
+    }
+    return rows.length;
   }
 
   async submit(user: AuthUser, courseId: string): Promise<InstructorCourse> {

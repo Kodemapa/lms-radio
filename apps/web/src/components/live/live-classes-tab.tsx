@@ -2,12 +2,13 @@
 
 import { LiveClassListSchema, type InstructorCourse, type LiveClassSummary } from '@obgyn/types';
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Label, Textarea, toast } from '@obgyn/ui';
-import { CalendarPlus, ExternalLink, Loader2, Pencil, Users, XCircle } from 'lucide-react';
+import { CalendarPlus, ClipboardList, ExternalLink, Loader2, Pencil, Users, XCircle } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/instructor-api';
 import { AttendanceTable } from './attendance-table';
+import { RegistrationsTable } from './registrations-table';
 import { LiveStatusBadge } from './live-status';
 import { errorMessage, ScheduleDialog } from './schedule-dialog';
 
@@ -26,6 +27,7 @@ export function LiveClassesTab({ course, canEdit }: { course: InstructorCourse; 
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [attendanceFor, setAttendanceFor] = useState<LiveClassSummary | null>(null);
+  const [registrationsFor, setRegistrationsFor] = useState<LiveClassSummary | null>(null);
 
   const liveLessons = useMemo(
     () => course.chapters.flatMap((c) => c.lessons.filter((l) => l.kind === 'LIVE_CLASS').map((l) => ({ id: l.id, title: `${c.title} · ${l.title}` }))),
@@ -79,6 +81,15 @@ export function LiveClassesTab({ course, canEdit }: { course: InstructorCourse; 
           {c.lessonTitle ? ` · ${t('linkedLesson', { title: c.lessonTitle })}` : ''}
         </p>
         {c.status === 'CANCELLED' && c.cancelReason ? <p className="text-sm text-muted-foreground">{t('cancelledBecause', { reason: c.cancelReason })}</p> : null}
+        {c.registrationMode !== 'OFF' ? (
+          <p className="text-xs text-muted-foreground">
+            {t(`registration.staff.mode.${c.registrationMode}`)}
+            {' · '}
+            {c.registrationCapacity
+              ? t('registration.staff.countWithCapacity', { count: c.registrationCount ?? 0, capacity: c.registrationCapacity })
+              : t('registration.staff.count', { count: c.registrationCount ?? 0 })}
+          </p>
+        ) : null}
         {c.attendeeCount !== undefined && (c.status === 'LIVE' || c.status === 'ENDED') ? (
           <p className="text-xs text-muted-foreground">{t('counts', { attendees: c.attendeeCount, open: c.openQuestionCount ?? 0 })}</p>
         ) : null}
@@ -89,6 +100,12 @@ export function LiveClassesTab({ course, canEdit }: { course: InstructorCourse; 
             <ExternalLink aria-hidden className="size-4" />
             {c.status === 'LIVE' ? t('openLive') : t('openClassroom')}
           </Link>
+        ) : null}
+        {c.registrationMode !== 'OFF' ? (
+          <Button variant="outline" size="sm" onClick={() => setRegistrationsFor(c)}>
+            <ClipboardList aria-hidden className="size-4" />
+            {t('registration.staff.open')}
+          </Button>
         ) : null}
         {c.status !== 'SCHEDULED' && c.status !== 'CANCELLED' ? (
           <Button variant="outline" size="sm" onClick={() => setAttendanceFor(c)}>
@@ -174,6 +191,15 @@ export function LiveClassesTab({ course, canEdit }: { course: InstructorCourse; 
             <Button variant="outline" onClick={() => setCancelling(null)}>{tCommon('back')}</Button>
             <Button variant="destructive" disabled={busy} onClick={() => void cancel()}>{t('cancelConfirm')}</Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!registrationsFor} onOpenChange={(open) => !open && setRegistrationsFor(null)}>
+        <DialogContent closeLabel={tCommon('close')} className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>{t('registration.staff.title', { title: registrationsFor?.title ?? '' })}</DialogTitle>
+          </DialogHeader>
+          {registrationsFor ? <RegistrationsTable liveClassId={registrationsFor.id} /> : null}
         </DialogContent>
       </Dialog>
 

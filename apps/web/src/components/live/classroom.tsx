@@ -289,6 +289,14 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
                   <p className="text-sm text-white/75">
                     {host ? t('waitingHost') : t('waitingLearner')}
                   </p>
+                  {!host && cls.registrationMode !== 'OFF' ? (
+                    <Link
+                      href={`/live/${cls.id}/register`}
+                      className="text-sm font-medium text-accent underline underline-offset-4"
+                    >
+                      {t('registration.manage')}
+                    </Link>
+                  ) : null}
                 </>
               ) : status === 'LIVE' ? (
                 <>

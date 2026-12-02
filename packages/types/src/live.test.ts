@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attendancePercent, attendanceWindow, attendedSeconds, LiveClassInputSchema } from './live.js';
+import { attendancePercent, attendanceWindow, attendedSeconds, LiveClassInputSchema, registrationBlock, seatsLeft, LiveRegistrationFieldsSchema } from './live.js';
 
 const at = (min: number) => new Date(Date.UTC(2026, 10, 30, 10, min));
 
@@ -43,5 +43,74 @@ describe('live attendance', () => {
   it('validates the schedule form', () => {
     expect(LiveClassInputSchema.safeParse({ title: 'CTG review', startsAt: '2026-12-01T10:00:00+05:30', durationMin: 60 }).success).toBe(true);
     expect(LiveClassInputSchema.safeParse({ title: '', startsAt: 'tomorrow', durationMin: 5 }).success).toBe(false);
+  });
+});
+
+describe('registrationBlock (LMS-13)', () => {
+  const now = new Date('2026-12-10T09:00:00Z');
+  const base = {
+    registrationMode: 'ENROLLED' as const,
+    status: 'SCHEDULED' as const,
+    startsAt: new Date('2026-12-10T10:00:00Z'),
+    durationMin: 60,
+    registrationCapacity: null,
+    registrationClosesAt: null,
+  };
+  const ctx = { enrolled: true, registered: false, registeredCount: 0, now };
+
+  it('is open for an enrolled learner before the deadline', () => {
+    expect(registrationBlock(base, ctx)).toBeNull();
+  });
+
+  it('is not needed when registration is off', () => {
+    expect(registrationBlock({ ...base, registrationMode: 'OFF' }, ctx)).toBe('NOT_REQUIRED');
+  });
+
+  it('needs enrolment only for ENROLLED classes', () => {
+    expect(registrationBlock(base, { ...ctx, enrolled: false })).toBe('NOT_ENROLLED');
+    expect(registrationBlock({ ...base, registrationMode: 'OPEN' }, { ...ctx, enrolled: false })).toBeNull();
+  });
+
+  it('closes at the deadline, or when the class ends if there is none', () => {
+    expect(registrationBlock({ ...base, registrationClosesAt: new Date('2026-12-10T08:59:00Z') }, ctx)).toBe('REGISTRATION_CLOSED');
+    expect(registrationBlock(base, { ...ctx, now: new Date('2026-12-10T10:30:00Z') })).toBeNull(); // late joiners while live
+    expect(registrationBlock(base, { ...ctx, now: new Date('2026-12-10T11:00:00Z') })).toBe('REGISTRATION_CLOSED');
+  });
+
+  it('is closed for ended and cancelled classes', () => {
+    expect(registrationBlock({ ...base, status: 'ENDED' }, ctx)).toBe('CLASS_CLOSED');
+    expect(registrationBlock({ ...base, status: 'CANCELLED' }, ctx)).toBe('CLASS_CLOSED');
+  });
+
+  it('is full at capacity, but registrants may still edit their answers', () => {
+    const full = { ...base, registrationCapacity: 2 };
+    expect(registrationBlock(full, { ...ctx, registeredCount: 2 })).toBe('FULL');
+    expect(registrationBlock(full, { ...ctx, registeredCount: 2, registered: true })).toBeNull();
+    expect(registrationBlock(full, { ...ctx, registeredCount: 1 })).toBeNull();
+  });
+
+  it('counts seats left', () => {
+    expect(seatsLeft(null, 5)).toBeNull();
+    expect(seatsLeft(10, 3)).toBe(7);
+    expect(seatsLeft(2, 5)).toBe(0);
+  });
+});
+
+describe('LiveRegistrationFieldsSchema', () => {
+  it('accepts valid fields and rejects bad ones', () => {
+    const ok = LiveRegistrationFieldsSchema.safeParse([
+      { key: 'hospital', label: 'Hospital', type: 'TEXT', required: true },
+      { key: 'level', label: 'Training level', type: 'SELECT', options: ['Resident', 'Consultant'] },
+    ]);
+    expect(ok.success).toBe(true);
+    expect(LiveRegistrationFieldsSchema.safeParse([{ key: 'x', label: 'Hi', type: 'TEXT' }]).success).toBe(false); // key too short
+    expect(LiveRegistrationFieldsSchema.safeParse([{ key: 'level', label: 'Level', type: 'SELECT', options: ['Only one'] }]).success).toBe(false);
+    expect(
+      LiveRegistrationFieldsSchema.safeParse([
+        { key: 'dup', label: 'One', type: 'TEXT' },
+        { key: 'dup', label: 'Two', type: 'TEXT' },
+      ]).success,
+    ).toBe(false);
+    expect(LiveRegistrationFieldsSchema.safeParse(Array.from({ length: 11 }, (_, i) => ({ key: `f${i}x`, label: 'Field', type: 'TEXT' }))).success).toBe(false);
   });
 });

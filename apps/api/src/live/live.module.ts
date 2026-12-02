@@ -3,7 +3,7 @@ import { AuthModule } from '../auth/auth.module';
 import { CoursesModule } from '../courses/courses.module';
 import { LiveAttendanceService } from './live-attendance.service';
 import { LiveBus } from './live-bus';
-import { LiveController } from './live.controller';
+import { LiveController, PublicLiveController } from './live.controller';
 import { LiveService } from './live.service';
 import { ZoomWebhookController } from './zoom-webhook.controller';
 import { ZoomClient } from './zoom.client';
@@ -14,7 +14,7 @@ import { ZoomClient } from './zoom.client';
  */
 @Module({
   imports: [AuthModule, CoursesModule],
-  controllers: [LiveController, ZoomWebhookController],
+  controllers: [LiveController, PublicLiveController, ZoomWebhookController],
   providers: [LiveService, LiveAttendanceService, LiveBus, ZoomClient],
   exports: [LiveService],
 })

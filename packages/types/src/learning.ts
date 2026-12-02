@@ -205,6 +205,8 @@ export const MyCourseSchema = z.object({
   resumeLessonId: z.string().uuid().nullable(),
   enrolledAt: z.string().datetime(),
   certificateSerial: z.string().nullable(),
+  /** Joined while the course was free; it is paid now, so the learner must buy it to continue. */
+  paymentRequired: z.boolean().default(false),
 });
 export type MyCourse = z.infer<typeof MyCourseSchema>;
 

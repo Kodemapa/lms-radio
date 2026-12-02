@@ -21,6 +21,14 @@ import {
   type LiveClassroomState,
   type LiveClassSummary,
   type LiveJoin,
+  type LiveRegistrationField,
+  type LiveRegistrationInfo,
+  type LiveRegistrationsReport,
+  LiveRegistrationFieldsSchema,
+  maskEmail,
+  registrationBlock,
+  seatsLeft,
+  validateApplicationAnswers,
   type LiveQuestion,
   type LiveQuizChoices,
   type LiveQuizLaunchInput,
@@ -30,14 +38,16 @@ import {
   type QuizResult,
 } from '@obgyn/types';
 import { type Prisma } from '@prisma/client';
+import { ACTIVE_ENROLLMENT } from '../common/enrollment';
 import { AuditService } from '../audit/audit.service';
 import { type AuthUser } from '../auth/auth-user';
 import { LIVE_LESSON } from '../common/soft-delete';
+import { zodOrThrow } from '../common/zod';
 import { AppConfigService } from '../config/app-config.service';
 import { allows, CoursePermissions, type CourseNeed, type CourseRole } from '../courses/course-permissions';
 import { DEFAULT_PASS_PERCENT, gradeQuiz } from '../learning/grading';
 import { MailService } from '../mail/mail.service';
-import { liveClassEmail } from '../mail/templates';
+import { liveClassEmail, liveRegistrationEmail } from '../mail/templates';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LiveAttendanceService } from './live-attendance.service';
@@ -64,6 +74,12 @@ interface ClassAccess {
   cls: ClassRow;
   /** Course role, or null for an enrolled learner. */
   role: CourseRole | null;
+}
+
+/** A class's registration questions as stored (invalid or old data reads as none). */
+export function readRegistrationFields(value: unknown): LiveRegistrationField[] {
+  const parsed = LiveRegistrationFieldsSchema.safeParse(value);
+  return parsed.success ? parsed.data : [];
 }
 
 /** "1 Dec 2026, 10:00 am IST" for emails (the browser formats in-app times itself). */
@@ -108,14 +124,26 @@ export class LiveService {
     return { cls, role };
   }
 
-  /** Course staff, or a learner enrolled in the published course. */
+  /**
+   * Course staff, or a learner allowed into the class of a published course:
+   * - registration OFF: enrolled in the course;
+   * - ENROLLED: enrolled and registered;
+   * - OPEN: registered (enrolment not needed).
+   * 403 REGISTRATION_REQUIRED sends the browser to the registration form.
+   */
   private async asMember(user: AuthUser, id: string): Promise<ClassAccess> {
     const cls = await this.load(id);
     const role = await this.permissions.role(user, cls.course);
     if (role) return { cls, role };
     if (cls.course.status !== 'PUBLISHED') throw new NotFoundException();
-    const enrolled = await this.prisma.enrollment.count({ where: { userId: user.userId, courseId: cls.courseId } });
-    if (!enrolled) throw new ForbiddenException({ code: 'NOT_ENROLLED', courseSlug: cls.course.slug });
+    if (cls.registrationMode !== 'OPEN') {
+      const enrolled = await this.prisma.enrollment.count({ where: { userId: user.userId, courseId: cls.courseId, ...ACTIVE_ENROLLMENT } });
+      if (!enrolled) throw new ForbiddenException({ code: 'NOT_ENROLLED', courseSlug: cls.course.slug });
+    }
+    if (cls.registrationMode !== 'OFF') {
+      const registered = await this.prisma.liveRegistration.count({ where: { liveClassId: id, userId: user.userId } });
+      if (!registered) throw new ForbiddenException({ code: 'REGISTRATION_REQUIRED', liveClassId: id });
+    }
     return { cls, role: null };
   }
 
@@ -143,7 +171,30 @@ export class LiveService {
       endedAt: cls.endedAt?.toISOString() ?? null,
       cancelReason: cls.cancelReason,
       hostName: cls.host?.displayName ?? null,
+      registrationMode: cls.registrationMode,
+      registrationCapacity: cls.registrationCapacity,
+      registrationClosesAt: cls.registrationClosesAt?.toISOString() ?? null,
       ...extra,
+    };
+  }
+
+  /** Registration settings from the instructor's form (LMS-13), validated and PC-PNDT-screened. */
+  private registrationSettings(input: Partial<LiveClassInput>, current?: ClassRow) {
+    const fields =
+      input.registrationFields === undefined
+        ? readRegistrationFields(current?.registrationFields)
+        : zodOrThrow(LiveRegistrationFieldsSchema, input.registrationFields);
+    for (const field of fields) this.screen([field.label, field.helpText ?? '', ...field.options].join('\n'));
+    return {
+      registrationMode: input.registrationMode ?? current?.registrationMode ?? 'OFF',
+      registrationFields: fields as Prisma.InputJsonValue,
+      registrationCapacity: input.registrationCapacity === undefined ? (current?.registrationCapacity ?? null) : input.registrationCapacity,
+      registrationClosesAt:
+        input.registrationClosesAt === undefined
+          ? (current?.registrationClosesAt ?? null)
+          : input.registrationClosesAt
+            ? new Date(input.registrationClosesAt)
+            : null,
     };
   }
 
@@ -158,11 +209,20 @@ export class LiveService {
     await this.permissions.assert(user, courseId, 'view');
     const rows = await this.prisma.liveClass.findMany({
       where: { courseId },
-      include: { ...CLASS_INCLUDE, _count: { select: { attendance: true, questions: { where: { answeredAt: null, hiddenAt: null } } } } },
+      include: { ...CLASS_INCLUDE, _count: { select: { attendance: true, registrations: true, questions: { where: { answeredAt: null, hiddenAt: null } } } } },
       orderBy: { startsAt: 'desc' },
       take: 200,
     });
-    return { items: rows.map((r) => this.summary(r, { attendeeCount: r._count.attendance, openQuestionCount: r._count.questions })) };
+    return {
+      items: rows.map((r) =>
+        this.summary(r, {
+          attendeeCount: r._count.attendance,
+          openQuestionCount: r._count.questions,
+          registrationCount: r._count.registrations,
+          registrationFields: readRegistrationFields(r.registrationFields),
+        }),
+      ),
+    };
   }
 
   /** Upcoming and recent classes in every course this person teaches. */
@@ -173,11 +233,20 @@ export class LiveService {
         ...(ids ? { courseId: { in: ids } } : {}),
         OR: [{ status: { in: ['SCHEDULED', 'LIVE'] } }, { startsAt: { gte: new Date(Date.now() - PAST_WINDOW_MS) } }],
       },
-      include: { ...CLASS_INCLUDE, _count: { select: { attendance: true, questions: { where: { answeredAt: null, hiddenAt: null } } } } },
+      include: { ...CLASS_INCLUDE, _count: { select: { attendance: true, registrations: true, questions: { where: { answeredAt: null, hiddenAt: null } } } } },
       orderBy: { startsAt: 'asc' },
       take: 200,
     });
-    return { items: rows.map((r) => this.summary(r, { attendeeCount: r._count.attendance, openQuestionCount: r._count.questions })) };
+    return {
+      items: rows.map((r) =>
+        this.summary(r, {
+          attendeeCount: r._count.attendance,
+          openQuestionCount: r._count.questions,
+          registrationCount: r._count.registrations,
+          registrationFields: readRegistrationFields(r.registrationFields),
+        }),
+      ),
+    };
   }
 
   private async checkLesson(courseId: string, lessonId: string | null | undefined): Promise<string | null> {
@@ -196,6 +265,8 @@ export class LiveService {
     const description = input.description?.trim() || null;
     this.screen(`${title}\n${description ?? ''}`);
     const lessonId = await this.checkLesson(courseId, input.lessonId);
+    // Validate everything before Zoom: a rejected form must not leave a meeting behind.
+    const registration = this.registrationSettings(input);
     const provider = this.zoom.provider();
     const meeting =
       provider === 'ZOOM' ? await this.zoom.createMeeting({ topic: title, agenda: description, startsAt, durationMin: input.durationMin }) : null;
@@ -212,6 +283,7 @@ export class LiveService {
         zoomMeetingId: meeting?.id ?? null,
         zoomPassword: meeting?.password ?? null,
         completionPercent: input.completionPercent ?? LIVE_LIMITS.defaultCompletionPercent,
+        ...registration,
       },
       include: CLASS_INCLUDE,
     });
@@ -236,6 +308,7 @@ export class LiveService {
     this.screen(`${title}\n${description ?? ''}`);
     const lessonId = input.lessonId === undefined ? cls.lessonId : await this.checkLesson(cls.courseId, input.lessonId);
     const durationMin = input.durationMin ?? cls.durationMin;
+    const registration = this.registrationSettings(input, cls);
     if (cls.provider === 'ZOOM' && cls.zoomMeetingId) {
       await this.zoom.updateMeeting(cls.zoomMeetingId, { topic: title, agenda: description, startsAt, durationMin });
     }
@@ -248,6 +321,7 @@ export class LiveService {
         durationMin,
         lessonId,
         completionPercent: input.completionPercent ?? cls.completionPercent,
+        ...registration,
         version: { increment: 1 },
       },
       include: CLASS_INCLUDE,
@@ -314,13 +388,24 @@ export class LiveService {
     return ended;
   }
 
-  /** Bell notification for every enrolled learner, plus an email for schedule changes. */
+  /**
+   * Who hears about a class: enrolled learners, or, with registration on, the registrants.
+   * A new class with registration is still announced to enrolled learners so they can register
+   * (an OPEN class reaches everyone else through its shared link and the course page).
+   */
+  private async audience(cls: ClassRow, kind: NotificationKind) {
+    const user = { select: { id: true, email: true, displayName: true } } as const;
+    const active = { deletedAt: null, blockedAt: null };
+    if (cls.registrationMode !== 'OFF' && kind !== 'LIVE_CLASS_SCHEDULED') {
+      return this.prisma.liveRegistration.findMany({ where: { liveClassId: cls.id, user: active }, select: { user } });
+    }
+    return this.prisma.enrollment.findMany({ where: { courseId: cls.courseId, user: active, ...ACTIVE_ENROLLMENT }, select: { user } });
+  }
+
+  /** Bell notification for the class's audience, plus an email for schedule changes. */
   private async tellLearners(cls: ClassRow, kind: NotificationKind, { email = true }: { email?: boolean } = {}): Promise<void> {
     if (cls.course.status !== 'PUBLISHED') return;
-    const learners = await this.prisma.enrollment.findMany({
-      where: { courseId: cls.courseId, user: { deletedAt: null, blockedAt: null } },
-      select: { user: { select: { id: true, email: true, displayName: true } } },
-    });
+    const learners = await this.audience(cls, kind);
     const data = { courseTitle: cls.course.title, classTitle: cls.title, startsAt: cls.startsAt.toISOString() };
     const link = kind === 'LIVE_CLASS_CANCELLED' ? '/account/learning' : `/live/${cls.id}`;
     await this.notifications.notify(...learners.map(({ user }) => ({ userId: user.id, kind, data, link })));
@@ -338,14 +423,22 @@ export class LiveService {
   async listForLearner(user: AuthUser): Promise<LiveClassList> {
     const rows = await this.prisma.liveClass.findMany({
       where: {
-        course: { status: 'PUBLISHED', enrollments: { some: { userId: user.userId } } },
-        OR: [{ status: { in: ['SCHEDULED', 'LIVE'] } }, { startsAt: { gte: new Date(Date.now() - PAST_WINDOW_MS) } }],
+        course: { status: 'PUBLISHED' },
+        // Enrolled in the course, or registered for this class (OPEN classes admit non-enrolled people).
+        AND: [
+          { OR: [{ course: { enrollments: { some: { userId: user.userId, ...ACTIVE_ENROLLMENT } } } }, { registrations: { some: { userId: user.userId } } }] },
+          { OR: [{ status: { in: ['SCHEDULED', 'LIVE'] } }, { startsAt: { gte: new Date(Date.now() - PAST_WINDOW_MS) } }] },
+        ],
       },
-      include: { ...CLASS_INCLUDE, attendance: { where: { userId: user.userId }, select: { percent: true } } },
+      include: {
+        ...CLASS_INCLUDE,
+        attendance: { where: { userId: user.userId }, select: { percent: true } },
+        registrations: { where: { userId: user.userId }, select: { id: true } },
+      },
       orderBy: { startsAt: 'asc' },
       take: 200,
     });
-    return { items: rows.map((r) => this.summary(r, { myPercent: r.attendance[0]?.percent ?? null })) };
+    return { items: rows.map((r) => this.summary(r, { myPercent: r.attendance[0]?.percent ?? null, registered: r.registrations.length > 0 })) };
   }
 
   /** Classes linked to a LIVE_CLASS lesson (shown in the lesson player). */
@@ -357,15 +450,146 @@ export class LiveService {
     if (!lesson) throw new NotFoundException();
     const role = await this.permissions.role(user, lesson.course);
     if (!role) {
-      const enrolled = await this.prisma.enrollment.count({ where: { userId: user.userId, courseId: lesson.courseId } });
+      const enrolled = await this.prisma.enrollment.count({ where: { userId: user.userId, courseId: lesson.courseId, ...ACTIVE_ENROLLMENT } });
       if (!enrolled || lesson.course.status !== 'PUBLISHED') throw new ForbiddenException({ code: 'NOT_ENROLLED' });
     }
     const rows = await this.prisma.liveClass.findMany({
       where: { lessonId },
-      include: { ...CLASS_INCLUDE, attendance: { where: { userId: user.userId }, select: { percent: true } } },
+      include: {
+        ...CLASS_INCLUDE,
+        attendance: { where: { userId: user.userId }, select: { percent: true } },
+        registrations: { where: { userId: user.userId }, select: { id: true } },
+      },
       orderBy: { startsAt: 'asc' },
     });
-    return { items: rows.map((r) => this.summary(r, { myPercent: r.attendance[0]?.percent ?? null })) };
+    return { items: rows.map((r) => this.summary(r, { myPercent: r.attendance[0]?.percent ?? null, registered: r.registrations.length > 0 })) };
+  }
+
+  // ---- Registration (LMS-13) ---------------------------------------------------------------
+
+  /**
+   * The registration page. OPEN classes can be seen by anyone signed in (a shared webinar
+   * link); other classes by enrolled learners and existing registrants. Staff see it too.
+   */
+  async registrationInfo(user: AuthUser, id: string): Promise<LiveRegistrationInfo> {
+    const cls = await this.load(id);
+    const role = await this.permissions.role(user, cls.course);
+    if (!role && cls.course.status !== 'PUBLISHED') throw new NotFoundException();
+    const [enrolled, mine, count] = await Promise.all([
+      this.prisma.enrollment.count({ where: { userId: user.userId, courseId: cls.courseId, ...ACTIVE_ENROLLMENT } }),
+      this.prisma.liveRegistration.findUnique({ where: { liveClassId_userId: { liveClassId: id, userId: user.userId } } }),
+      this.prisma.liveRegistration.count({ where: { liveClassId: id } }),
+    ]);
+    if (!role && cls.registrationMode !== 'OPEN' && !enrolled && !mine) {
+      throw new ForbiddenException({ code: 'NOT_ENROLLED', courseSlug: cls.course.slug });
+    }
+    const block = registrationBlock(cls, { enrolled: enrolled > 0, registered: !!mine, registeredCount: count, now: new Date() });
+    return {
+      liveClass: this.summary(cls, { registered: !!mine }),
+      fields: readRegistrationFields(cls.registrationFields),
+      seatsLeft: seatsLeft(cls.registrationCapacity, count),
+      block,
+      registration: mine ? { answers: mine.answers as Record<string, string | number>, registeredAt: mine.createdAt.toISOString() } : null,
+    };
+  }
+
+  /** Register (or update my answers). The class row is locked so two people can't take the last seat. */
+  async register(user: AuthUser, id: string, rawAnswers: Record<string, unknown>): Promise<LiveRegistrationInfo> {
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "LiveClass" WHERE id = ${id}::uuid FOR UPDATE`;
+      const cls = await tx.liveClass.findUnique({ where: { id }, include: CLASS_INCLUDE });
+      if (!cls || cls.course.status !== 'PUBLISHED') throw new NotFoundException();
+      const [enrolled, mine, count] = await Promise.all([
+        tx.enrollment.count({ where: { userId: user.userId, courseId: cls.courseId, ...ACTIVE_ENROLLMENT } }),
+        tx.liveRegistration.findUnique({ where: { liveClassId_userId: { liveClassId: id, userId: user.userId } } }),
+        tx.liveRegistration.count({ where: { liveClassId: id } }),
+      ]);
+      const block = registrationBlock(cls, { enrolled: enrolled > 0, registered: !!mine, registeredCount: count, now: new Date() });
+      if (block) throw new ConflictException({ code: block, courseSlug: cls.course.slug });
+      const checked = validateApplicationAnswers(readRegistrationFields(cls.registrationFields), rawAnswers);
+      if (Object.keys(checked.errors).length) throw new BadRequestException({ code: 'INVALID_ANSWERS', errors: checked.errors });
+      const answers = checked.answers as Prisma.InputJsonValue;
+      if (mine) {
+        await tx.liveRegistration.update({ where: { id: mine.id }, data: { answers } });
+        return { cls, created: false };
+      }
+      await tx.liveRegistration.create({ data: { liveClassId: id, userId: user.userId, answers } });
+      return { cls, created: true };
+    });
+    await this.audit.log({
+      actorId: user.userId,
+      action: result.created ? 'live.register' : 'live.registration_update',
+      resource: 'live_class',
+      resourceId: id,
+    });
+    if (result.created && this.mail.enabled) {
+      const me = await this.prisma.user.findUniqueOrThrow({ where: { id: user.userId }, select: { email: true, displayName: true } });
+      if (me.email) {
+        this.mail.sendInBackground([
+          liveRegistrationEmail(me.email, me.displayName, result.cls.title, result.cls.course.title, formatIst(result.cls.startsAt), `/en/live/${id}`),
+        ]);
+      }
+    }
+    return this.registrationInfo(user, id);
+  }
+
+  /** Cancel my registration, up to the moment the class starts (frees the seat). */
+  async unregister(user: AuthUser, id: string): Promise<void> {
+    const cls = await this.load(id);
+    if (cls.status !== 'SCHEDULED') throw new ConflictException({ code: cls.status === 'LIVE' ? 'CLASS_LIVE' : 'CLASS_CLOSED' });
+    const { count } = await this.prisma.liveRegistration.deleteMany({ where: { liveClassId: id, userId: user.userId } });
+    if (count) await this.audit.log({ actorId: user.userId, action: 'live.unregister', resource: 'live_class', resourceId: id });
+  }
+
+  /** Staff: everyone registered, with their answers. Emails are masked, as in the Students tab. */
+  async registrations(user: AuthUser, id: string): Promise<LiveRegistrationsReport> {
+    const { cls } = await this.asStaff(user, id, 'view');
+    const rows = await this.prisma.liveRegistration.findMany({
+      where: { liveClassId: id },
+      include: { user: { select: { displayName: true, email: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const enrolled = new Set(
+      (
+        await this.prisma.enrollment.findMany({
+          where: { courseId: cls.courseId, userId: { in: rows.map((r) => r.userId) }, ...ACTIVE_ENROLLMENT },
+          select: { userId: true },
+        })
+      ).map((e) => e.userId),
+    );
+    return {
+      liveClass: this.summary(cls, { registrationCount: rows.length }),
+      fields: readRegistrationFields(cls.registrationFields),
+      rows: rows.map((r) => ({
+        userId: r.userId,
+        displayName: r.user.displayName,
+        email: maskEmail(r.user.email),
+        enrolled: enrolled.has(r.userId),
+        answers: r.answers as Record<string, string | number>,
+        registeredAt: r.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /** Public: upcoming OPEN classes of a published course, for its course page. */
+  async openClassesForCourse(slug: string): Promise<LiveClassList> {
+    const now = new Date();
+    const rows = await this.prisma.liveClass.findMany({
+      where: {
+        course: { slug, status: 'PUBLISHED' },
+        registrationMode: 'OPEN',
+        status: { in: ['SCHEDULED', 'LIVE'] },
+        OR: [{ registrationClosesAt: null }, { registrationClosesAt: { gt: now } }],
+      },
+      include: { ...CLASS_INCLUDE, _count: { select: { registrations: true } } },
+      orderBy: { startsAt: 'asc' },
+      take: 20,
+    });
+    return {
+      items: rows
+        .filter((r) => registrationBlock(r, { enrolled: true, registered: false, registeredCount: r._count.registrations, now }) !== 'REGISTRATION_CLOSED')
+        .map((r) => this.summary(r, { registrationCount: r._count.registrations })),
+    };
   }
 
   // ---- Classroom ----------------------------------------------------------------------------
@@ -751,7 +975,7 @@ export class LiveService {
     const window = attendanceWindow(cls, now);
     const [rows, enrolments, launches] = await Promise.all([
       this.prisma.liveAttendance.findMany({ where: { liveClassId: id }, include: { user: { select: { displayName: true } } } }),
-      this.prisma.enrollment.findMany({ where: { courseId: cls.courseId }, select: { userId: true, user: { select: { displayName: true } } } }),
+      this.prisma.enrollment.findMany({ where: { courseId: cls.courseId, ...ACTIVE_ENROLLMENT }, select: { userId: true, user: { select: { displayName: true } } } }),
       this.prisma.liveQuizLaunch.findMany({
         where: { liveClassId: id },
         orderBy: { launchedAt: 'asc' },

@@ -25,7 +25,7 @@ function setup(currentKind: string, questionCount: number) {
     lesson: { update: jest.fn().mockReturnValue('update') },
     $transaction: jest.fn().mockResolvedValue([]),
   };
-  const service = new AuthoringService(prisma as never, {} as never, {} as never, {} as never);
+  const service = new AuthoringService(prisma as never, {} as never, {} as never, {} as never, {} as never, {} as never);
   const internals = service as unknown as Record<string, unknown>;
   internals.ownedLesson = jest.fn().mockResolvedValue({ id: 'l1', courseId: 'c1', kind: currentKind });
   internals.lessonMedia = jest.fn().mockResolvedValue(null);

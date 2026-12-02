@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { api, ApiClientError } from '@/lib/instructor-api';
 import { fromLocalInput, toLocalInput } from '@/lib/live';
+import { draftFrom, registrationInput, RegistrationSettings } from './registration-settings';
 
 const DURATIONS = [30, 45, 60, 90, 120, 180];
 
@@ -50,6 +51,7 @@ export function ScheduleDialog({
   const [durationMin, setDurationMin] = useState(existing?.durationMin ?? 60);
   const [lessonId, setLessonId] = useState(existing?.lessonId ?? '');
   const [completionPercent, setCompletionPercent] = useState(existing?.completionPercent ?? LIVE_LIMITS.defaultCompletionPercent);
+  const [registration, setRegistration] = useState(() => draftFrom(existing));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const live = existing?.status === 'LIVE';
@@ -65,14 +67,19 @@ export function ScheduleDialog({
       durationMin,
       lessonId: lessonId || null,
       completionPercent,
+      ...registrationInput(registration),
     });
     if (!parsed.success) {
-      setError(t('form.invalid'));
+      const registrationIssue = parsed.error.issues.some((i) => String(i.path[0]).startsWith('registration'));
+      setError(registrationIssue ? t('registration.settings.invalid') : t('form.invalid'));
       return;
     }
     setPending(true);
     try {
-      const body = live ? { title: parsed.data.title, description: parsed.data.description, durationMin, lessonId: parsed.data.lessonId, completionPercent } : parsed.data;
+      const { registrationMode, registrationFields, registrationCapacity, registrationClosesAt } = parsed.data;
+      const body = live
+        ? { title: parsed.data.title, description: parsed.data.description, durationMin, lessonId: parsed.data.lessonId, completionPercent, registrationMode, registrationFields, registrationCapacity, registrationClosesAt }
+        : parsed.data;
       const saved = LiveClassSummarySchema.parse(
         existing ? await api('PATCH', `instructor/live-classes/${existing.id}`, body) : await api('POST', `instructor/courses/${courseId}/live-classes`, body),
       );
@@ -88,7 +95,7 @@ export function ScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={tCommon('close')} keepOpenOnOutsideClick className="max-w-xl">
+      <DialogContent closeLabel={tCommon('close')} keepOpenOnOutsideClick className="max-h-[90dvh] max-w-xl overflow-y-auto">
         <form onSubmit={save} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{existing ? t('form.editTitle') : t('form.newTitle')}</DialogTitle>
@@ -142,6 +149,7 @@ export function ScheduleDialog({
               <p className="text-xs text-muted-foreground">{t('form.completionHint')}</p>
             </div>
           </div>
+          <RegistrationSettings value={registration} onChange={setRegistration} />
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tCommon('cancel')}</Button>

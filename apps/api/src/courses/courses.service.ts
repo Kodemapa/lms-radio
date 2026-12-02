@@ -72,10 +72,18 @@ export class CoursesService {
     return toCourseDetail(course);
   }
 
-  async enrollmentStatus(user: AuthUser, slug: string): Promise<{ enrolled: boolean }> {
+  /**
+   * `enrolled`: has access now. `paymentRequired`: joined while the course was free, which is
+   * paid now, so they must buy it to continue (their progress is kept).
+   */
+  async enrollmentStatus(user: AuthUser, slug: string): Promise<{ enrolled: boolean; paymentRequired: boolean }> {
     const course = await this.prisma.course.findUnique({ where: { slug }, select: { id: true } });
     if (!course) throw new NotFoundException();
-    return { enrolled: await this.access.isEnrolled(user.userId, course.id) };
+    const [enrolled, paymentRequired] = await Promise.all([
+      this.access.isEnrolled(user.userId, course.id),
+      this.access.enrollmentLapsed(user.userId, course.id),
+    ]);
+    return { enrolled, paymentRequired };
   }
 
   async enroll(user: AuthUser, slug: string): Promise<void> {
@@ -92,7 +100,7 @@ export class CoursesService {
     await this.prisma.enrollment.upsert({
       where: { userId_courseId: { userId: user.userId, courseId: course.id } },
       update: {},
-      create: { userId: user.userId, courseId: course.id },
+      create: { userId: user.userId, courseId: course.id, source: 'FREE' },
     });
     await this.audit.log({
       actorId: user.userId,

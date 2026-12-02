@@ -54,7 +54,7 @@ export default async function MyLearningPage({ params }: { params: Promise<{ loc
         </div>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {courses.map(({ course, progress, resumeLessonId, certificateSerial }) => {
+          {courses.map(({ course, progress, resumeLessonId, certificateSerial, paymentRequired }) => {
             const done = progress.total > 0 && progress.completed === progress.total;
             return (
               <li key={course.id} className="flex flex-col gap-3 surface p-4">
@@ -69,8 +69,18 @@ export default async function MyLearningPage({ params }: { params: Promise<{ loc
                     <span>{tPlayer('lessonsDone', { done: progress.completed, total: progress.total })}</span>
                   </p>
                 </div>
+                {paymentRequired ? (
+                  <p className="rounded-lg bg-muted px-3 py-2 text-sm">{t('nowPaid')}</p>
+                ) : null}
                 <div className="mt-auto flex flex-wrap items-center gap-2">
-                  {resumeLessonId ? (
+                  {paymentRequired ? (
+                    <Link
+                      href={`/courses/${course.slug}`}
+                      className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+                    >
+                      {t('buyToContinue')}
+                    </Link>
+                  ) : resumeLessonId ? (
                     <Link
                       href={`/learn/${course.slug}/${resumeLessonId}`}
                       className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
@@ -81,10 +91,12 @@ export default async function MyLearningPage({ params }: { params: Promise<{ loc
                   {done && !certificateSerial ? (
                     <span className="flex items-center gap-1 text-sm text-success"><CheckCircle2 aria-hidden className="size-4" />{t('completedCourse')}</span>
                   ) : null}
-                  <Link href={`/account/learning/${course.slug}`} className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
-                    <BarChart3 aria-hidden className="size-4" />
-                    {t('progressReport')}
-                  </Link>
+                  {paymentRequired ? null : (
+                    <Link href={`/account/learning/${course.slug}`} className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+                      <BarChart3 aria-hidden className="size-4" />
+                      {t('progressReport')}
+                    </Link>
+                  )}
                   {certificateSerial ? (
                     <Link href={`/certificates/${certificateSerial}`} className="flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
                       <Award aria-hidden className="size-4" />

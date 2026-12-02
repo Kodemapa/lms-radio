@@ -15,20 +15,20 @@ const SLUG = '[a-z0-9-]+';
 const ADMIN_RECORD = `admin/(categories|application-fields|content/pages|content/faqs|content/contact)/${UUID}`;
 const ALLOWED: Record<string, RegExp> = {
   GET: new RegExp(
-    `^(auth/session|notifications|notifications/unread-count|media/${UUID}/(url|playback)|users/me|users/me/devices|users/me/learning|users/me/wishlist(/ids)?|courses/${SLUG}/enrollment|courses/${SLUG}/reviews|courses/${SLUG}/entrance|learn/.+|instructor-applications/me|instructor/.+|admin/.+)$`,
+    `^(auth/session|notifications|notifications/unread-count|users/me/payments|media/${UUID}/(url|playback)|users/me|users/me/devices|users/me/learning|users/me/wishlist(/ids)?|courses/${SLUG}/enrollment|courses/${SLUG}/reviews|courses/${SLUG}/entrance|learn/.+|instructor-applications/me|instructor/.+|admin/.+)$`,
     'i',
   ),
   POST: new RegExp(
-    `^(notifications/read-all|notifications/${UUID}/read|courses/${SLUG}/enroll|courses/${SLUG}/entrance/(attempts(/${UUID})?|dev-skip)|learn/.+|uploads|uploads/${UUID}/complete|instructor-applications|instructor/.+|admin/.+)$`,
+    `^(notifications/read-all|notifications/${UUID}/read|courses/${SLUG}/enroll|courses/${SLUG}/checkout|payments/verify|courses/${SLUG}/entrance/(attempts(/${UUID})?|dev-skip)|learn/.+|uploads|uploads/${UUID}/complete|instructor-applications|instructor/.+|admin/.+)$`,
     'i',
   ),
   PUT: new RegExp(
-    `^(learn/lessons/${UUID}/(progress|assignment)|users/me/wishlist/${UUID}|courses/${SLUG}/review|instructor/.+|admin/(categories|application-fields)/order|admin/content/(settings|messages))$`,
+    `^(learn/lessons/${UUID}/(progress|assignment)|learn/live-classes/${UUID}/registration|users/me/wishlist/${UUID}|courses/${SLUG}/review|instructor/.+|admin/(categories|application-fields)/order|admin/content/(settings|messages))$`,
     'i',
   ),
   PATCH: new RegExp(`^(users/me|instructor/.+|admin/users/${UUID}/role|${ADMIN_RECORD})$`, 'i'),
   DELETE: new RegExp(
-    `^(users/me|users/me/devices/${UUID}|users/me/wishlist/${UUID}|courses/${SLUG}/review|instructor/.+|admin/users/${UUID}|${ADMIN_RECORD})$`,
+    `^(users/me|users/me/devices/${UUID}|learn/live-classes/${UUID}/registration|users/me/wishlist/${UUID}|courses/${SLUG}/review|instructor/.+|admin/users/${UUID}|${ADMIN_RECORD})$`,
     'i',
   ),
 };

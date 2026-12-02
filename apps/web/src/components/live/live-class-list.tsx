@@ -1,7 +1,7 @@
 'use client';
 
 import { type LiveClassSummary } from '@obgyn/types';
-import { CalendarClock, Radio, Video } from 'lucide-react';
+import { CalendarClock, CheckCircle2, ClipboardPen, Radio, Video } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { LiveStatusBadge } from './live-status';
@@ -19,11 +19,16 @@ export function LiveClassList({ items, staff = false, showCourse = true }: { ite
     <ul className="grid gap-3 md:grid-cols-2">
       {items.map((c) => {
         const open = c.status === 'LIVE' || c.status === 'SCHEDULED';
+        // Registration on and not yet registered: the card leads to the form instead of the classroom.
+        const mustRegister = !staff && c.registrationMode !== 'OFF' && !c.registered;
         return (
           <li key={c.id} className={`flex flex-col gap-2 surface p-4 ${c.status === 'LIVE' ? 'ring-2 ring-red-500/40' : ''}`}>
             <div className="flex flex-wrap items-center gap-2">
               <LiveStatusBadge status={c.status} label={t(`status.${c.status}`)} />
               {showCourse ? <span className="truncate text-xs text-muted-foreground">{c.courseTitle}</span> : null}
+              {!staff && c.registered && c.registrationMode !== 'OFF' ? (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><CheckCircle2 aria-hidden className="size-3.5" />{t('registration.registeredBadge')}</span>
+              ) : null}
             </div>
             <p className="font-semibold">{c.title}</p>
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -36,7 +41,18 @@ export function LiveClassList({ items, staff = false, showCourse = true }: { ite
               <p className="text-sm">{t('myAttendance', { percent: c.myPercent })}</p>
             ) : null}
             {c.status === 'CANCELLED' && c.cancelReason ? <p className="text-sm text-muted-foreground">{t('cancelledBecause', { reason: c.cancelReason })}</p> : null}
-            {open ? (
+            {open && mustRegister ? (
+              <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                <Link
+                  href={`/live/${c.id}/register`}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+                >
+                  <ClipboardPen aria-hidden className="size-4" />
+                  {t('registration.register')}
+                </Link>
+                <span className="text-xs text-muted-foreground">{t('registration.requiredHint')}</span>
+              </div>
+            ) : open ? (
               <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
                 <Link
                   href={`/live/${c.id}`}

@@ -24,6 +24,8 @@ function setup({ passed = false, entrance = true }: { passed?: boolean; entrance
     imagingAttempt: { findMany: jest.fn().mockResolvedValue([]) },
     imagingCase: { findMany: jest.fn().mockResolvedValue([]) },
     enrollment: {
+      // isEnrolled() counts enrolments that give access (these test courses are free).
+      count: jest.fn(({ where }: { where: { userId: string } }) => Promise.resolve(enrolled.has(where.userId) ? 1 : 0)),
       findUnique: jest.fn(({ where }: { where: { userId_courseId: { userId: string } } }) =>
         Promise.resolve(enrolled.has(where.userId_courseId.userId) ? {} : null),
       ),

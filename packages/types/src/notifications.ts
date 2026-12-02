@@ -14,6 +14,7 @@ export const NOTIFICATION_KINDS = [
   'LIVE_CLASS_RESCHEDULED',
   'LIVE_CLASS_CANCELLED',
   'LIVE_CLASS_STARTED',
+  'COURSE_NOW_PAID',
 ] as const;
 export const NotificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKindSchema>;

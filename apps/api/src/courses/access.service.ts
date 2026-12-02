@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { type AuthUser } from '../auth/auth-user';
+import { ACTIVE_ENROLLMENT } from '../common/enrollment';
 import { LIVE_LESSON } from '../common/soft-delete';
 import { AppConfigService } from '../config/app-config.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -28,11 +29,21 @@ export class AccessService {
     return this.permissions.can(user, course, 'view');
   }
 
+  /**
+   * Whether the learner has access through an enrolment: on a free course any enrolment
+   * counts; on a paid course only one that was paid for (ACTIVE_ENROLLMENT).
+   */
   async isEnrolled(userId: string, courseId: string): Promise<boolean> {
-    const enrollment = await this.prisma.enrollment.findUnique({
+    return (await this.prisma.enrollment.count({ where: { userId, courseId, ...ACTIVE_ENROLLMENT } })) > 0;
+  }
+
+  /** Enrolled while the course was free, which has since become paid: must buy to continue. */
+  async enrollmentLapsed(userId: string, courseId: string): Promise<boolean> {
+    const row = await this.prisma.enrollment.findUnique({
       where: { userId_courseId: { userId, courseId } },
+      select: { source: true, course: { select: { isFree: true } } },
     });
-    return !!enrollment;
+    return !!row && row.source === 'FREE' && !row.course.isFree;
   }
 
   /**
@@ -53,7 +64,7 @@ export class AccessService {
     }
     await this.prisma.enrollment.upsert({
       where: { userId_courseId: { userId: user.userId, courseId: course.id } },
-      create: { userId: user.userId, courseId: course.id },
+      create: { userId: user.userId, courseId: course.id, source: 'FREE' },
       update: {},
     });
     return true;
@@ -128,6 +139,10 @@ export class AccessService {
     if (lesson.course.status !== 'PUBLISHED') throw new NotFoundException();
 
     const enrolled = await this.ensureEnrolled(user, lesson.course);
+    // Joined while the course was free; it is paid now: buy it to continue (progress is kept).
+    if (!enrolled && !lesson.course.isFree && (await this.enrollmentLapsed(user.userId, lesson.course.id))) {
+      throw new ForbiddenException({ code: 'PAYMENT_REQUIRED', courseSlug: lesson.course.slug });
+    }
     // With an entrance test, nothing opens (free previews included) until it is passed.
     if (!enrolled && lesson.course.entranceTestEnabled) {
       throw new ForbiddenException({ code: 'ENTRANCE_REQUIRED', courseSlug: lesson.course.slug });

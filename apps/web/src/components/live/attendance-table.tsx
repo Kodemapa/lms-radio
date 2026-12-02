@@ -56,7 +56,7 @@ export function AttendanceTable({ liveClassId, refreshMs }: { liveClassId: strin
           {t('summary', { attended, enrolled: report.enrolledCount, minutes: Math.round(report.classDurationSec / 60) })}
         </p>
         <a
-          href={`/api/proxy/instructor/live-classes/${liveClassId}/attendance.csv`}
+          href={`/api/proxy/instructor/live-classes/${liveClassId}/attendance/export`}
           className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium hover:border-primary hover:text-primary"
         >
           <Download aria-hidden className="size-3.5" />

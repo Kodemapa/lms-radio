@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ApplicationFieldTypeSchema } from './admin.js';
 
 /**
  * Live classes (Zoom Meeting SDK inside the LMS), real-time Q&A, live quizzes and
@@ -27,7 +28,80 @@ export const LIVE_LIMITS = {
   /** Default share of the class a learner must attend for the linked lesson to complete. */
   defaultCompletionPercent: 75,
   cancelReasonMax: 300,
+  /** Registration form: extra questions per class, and the largest seat limit. */
+  registrationFieldsMax: 10,
+  registrationCapacityMax: 10_000,
 } as const;
+
+// ---- Registration (LMS-13) ------------------------------------------------------------------
+
+/**
+ * OFF: every enrolled learner may join (no form). ENROLLED: enrolled learners must register
+ * first. OPEN: anyone signed in may register, without enrolling in the course (e.g. a
+ * public webinar); only registrants may join.
+ */
+export const LIVE_REGISTRATION_MODES = ['OFF', 'ENROLLED', 'OPEN'] as const;
+export const LiveRegistrationModeSchema = z.enum(LIVE_REGISTRATION_MODES);
+export type LiveRegistrationMode = z.infer<typeof LiveRegistrationModeSchema>;
+
+/** One extra question on a class's registration form (same field types as the instructor application). */
+export const LiveRegistrationFieldSchema = z
+  .object({
+    /** Stable answer key; never changes after the field is created. */
+    key: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
+    label: z.string().trim().min(2).max(120),
+    helpText: z.string().trim().max(300).nullable().default(null),
+    type: ApplicationFieldTypeSchema,
+    options: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
+    required: z.boolean().default(false),
+  })
+  .superRefine((field, ctx) => {
+    if (field.type === 'SELECT' && field.options.length < 2) {
+      ctx.addIssue({ code: 'custom', path: ['options'], message: 'A choice field needs at least 2 options' });
+    }
+    if (new Set(field.options).size !== field.options.length) {
+      ctx.addIssue({ code: 'custom', path: ['options'], message: 'Options must be unique' });
+    }
+  });
+export type LiveRegistrationField = z.infer<typeof LiveRegistrationFieldSchema>;
+
+export const LiveRegistrationFieldsSchema = z
+  .array(LiveRegistrationFieldSchema)
+  .max(LIVE_LIMITS.registrationFieldsMax)
+  .refine((fields) => new Set(fields.map((f) => f.key)).size === fields.length, { message: 'Field keys must be unique' });
+
+/** Why a learner can't register right now (null = they can). */
+export type LiveRegistrationBlock = 'NOT_REQUIRED' | 'NOT_ENROLLED' | 'CLASS_CLOSED' | 'REGISTRATION_CLOSED' | 'FULL';
+
+/**
+ * Whether registration is open for this learner. Pure, shared by the API and the browser.
+ * Someone already registered may still edit their answers while registration is open,
+ * even when the class is full.
+ */
+export function registrationBlock(
+  cls: {
+    registrationMode: LiveRegistrationMode;
+    status: LiveClassStatus;
+    startsAt: Date;
+    durationMin: number;
+    registrationCapacity: number | null;
+    registrationClosesAt: Date | null;
+  },
+  ctx: { enrolled: boolean; registered: boolean; registeredCount: number; now: Date },
+): LiveRegistrationBlock | null {
+  if (cls.registrationMode === 'OFF') return 'NOT_REQUIRED';
+  if (cls.status === 'ENDED' || cls.status === 'CANCELLED') return 'CLASS_CLOSED';
+  if (cls.registrationMode === 'ENROLLED' && !ctx.enrolled) return 'NOT_ENROLLED';
+  const closesAt = cls.registrationClosesAt ?? new Date(cls.startsAt.getTime() + cls.durationMin * 60_000);
+  if (ctx.now >= closesAt) return 'REGISTRATION_CLOSED';
+  if (!ctx.registered && cls.registrationCapacity !== null && ctx.registeredCount >= cls.registrationCapacity) return 'FULL';
+  return null;
+}
+
+/** Seats left, or null when there is no limit. */
+export function seatsLeft(capacity: number | null, registeredCount: number): number | null {
+  return capacity === null ? null : Math.max(0, capacity - registeredCount);
+}
 
 /**
  * Attendance tuning. The classroom tab sends a heartbeat every `heartbeatSec` while the
@@ -111,6 +185,11 @@ export const LiveClassInputSchema = z.object({
   /** A LIVE_CLASS lesson in the curriculum; attending enough of the class completes it. */
   lessonId: z.string().uuid().nullable().optional(),
   completionPercent: z.number().int().min(1).max(100).optional(),
+  /** Registration form (LMS-13). Omitted = unchanged (on update) or OFF (on create). */
+  registrationMode: LiveRegistrationModeSchema.optional(),
+  registrationFields: LiveRegistrationFieldsSchema.optional(),
+  registrationCapacity: z.number().int().min(1).max(LIVE_LIMITS.registrationCapacityMax).nullable().optional(),
+  registrationClosesAt: z.string().datetime({ offset: true }).nullable().optional(),
 });
 export type LiveClassInput = z.infer<typeof LiveClassInputSchema>;
 
@@ -137,8 +216,50 @@ export const LiveClassSummarySchema = z.object({
   openQuestionCount: z.number().int().optional(),
   /** Learner lists only: my attendance so far. */
   myPercent: z.number().int().nullable().optional(),
+  registrationMode: LiveRegistrationModeSchema,
+  registrationCapacity: z.number().int().nullable(),
+  registrationClosesAt: z.string().datetime().nullable(),
+  /** Staff lists and public listings: how many have registered. */
+  registrationCount: z.number().int().optional(),
+  /** Staff lists only: the registration questions (for editing the class). */
+  registrationFields: z.array(LiveRegistrationFieldSchema).optional(),
+  /** Learner lists only: I have registered. */
+  registered: z.boolean().optional(),
 });
 export type LiveClassSummary = z.infer<typeof LiveClassSummarySchema>;
+
+/** The registration page of one class, for the person looking at it. */
+export const LiveRegistrationInfoSchema = z.object({
+  liveClass: LiveClassSummarySchema,
+  fields: z.array(LiveRegistrationFieldSchema),
+  seatsLeft: z.number().int().nullable(),
+  /** Why the learner can't register now (null = they can). */
+  block: z.enum(['NOT_REQUIRED', 'NOT_ENROLLED', 'CLASS_CLOSED', 'REGISTRATION_CLOSED', 'FULL']).nullable(),
+  registration: z
+    .object({ answers: z.record(z.union([z.string(), z.number()])), registeredAt: z.string().datetime() })
+    .nullable(),
+});
+export type LiveRegistrationInfo = z.infer<typeof LiveRegistrationInfoSchema>;
+
+export const LiveRegistrationInputSchema = z.object({ answers: z.record(z.unknown()) });
+
+/** Staff: everyone registered for a class. Emails are masked, as in the Students tab. */
+export const LiveRegistrationsReportSchema = z.object({
+  liveClass: LiveClassSummarySchema,
+  fields: z.array(LiveRegistrationFieldSchema),
+  rows: z.array(
+    z.object({
+      userId: z.string().uuid(),
+      displayName: z.string(),
+      email: z.string().nullable(),
+      /** Enrolled in the course (OPEN classes also admit people who aren't). */
+      enrolled: z.boolean(),
+      answers: z.record(z.union([z.string(), z.number()])),
+      registeredAt: z.string().datetime(),
+    }),
+  ),
+});
+export type LiveRegistrationsReport = z.infer<typeof LiveRegistrationsReportSchema>;
 
 export const LiveClassListSchema = z.object({ items: z.array(LiveClassSummarySchema) });
 export type LiveClassList = z.infer<typeof LiveClassListSchema>;

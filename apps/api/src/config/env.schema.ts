@@ -51,6 +51,17 @@ export const EnvSchema = z
     MAX_DEVICES_PER_USER: z.coerce.number().int().min(0).max(100).default(0),
 
     /**
+     * Course payments (LMS-20) through Razorpay. Leave the keys empty to keep paid
+     * checkout off (paid courses then show "payment coming soon"). Test keys (rzp_test_…)
+     * take test payments only. The webhook secret is set on the dashboard's webhook and
+     * lets the API confirm payments even when the learner closes the tab.
+     */
+    RAZORPAY_KEY_ID: optionalText,
+    RAZORPAY_KEY_SECRET: optionalText,
+    RAZORPAY_WEBHOOK_SECRET: optionalText,
+    RAZORPAY_API_BASE: z.string().url().default('https://api.razorpay.com/v1'),
+
+    /**
      * Outgoing email through this app's own ZeptoMail Mail Agent (SMTP). Leave
      * SMTP_HOST empty to turn email off: sends return false and the app keeps working.
      * Port 465 with implicit TLS: outbound 587 is blocked on the production server.
@@ -159,6 +170,9 @@ export const EnvSchema = z
     OTEL_SERVICE_NAME: z.string().default('elms-api'),
   })
   .superRefine((env, ctx) => {
+    if (!!env.RAZORPAY_KEY_ID !== !!env.RAZORPAY_KEY_SECRET) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['RAZORPAY_KEY_SECRET'], message: 'set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET together' });
+    }
     if (env.SMTP_HOST) {
       for (const key of ['SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] as const) {
         if (!env[key]) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: 'required when SMTP_HOST is set' });

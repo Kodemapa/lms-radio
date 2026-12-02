@@ -122,6 +122,8 @@ model User {
   courseReviewEvents    CourseReviewEvent[]     @relation("CourseReviewActor")
   notifications         Notification[]
   collaborations        CourseCollaborator[]    @relation("CourseCollaborations")
+  liveRegistrations     LiveRegistration[]      @relation("LiveRegistrations")
+  payments              Payment[]               @relation("Payments")
   /// Set when the account is deleted; personal fields are erased (DPDP Act).
   deletedAt             DateTime?
   blockedAt             DateTime?
@@ -295,6 +297,7 @@ model Course {
   reviewEvents        CourseReviewEvent[]
   certificateTemplate CertificateTemplate?
   questionTopics      QuestionTopic[]
+  payments            Payment[]
   entranceTopic       QuestionTopic?         @relation("EntranceTopic", fields: [entranceTopicId], references: [id], onDelete: SetNull)
   liveClasses         LiveClass[]
 
@@ -862,10 +865,18 @@ model WishlistItem {
   @@id([userId, courseId])
 }
 
+/// How a learner got onto a course. FREE places only give access while the course is free:
+/// when a course switches to paid, FREE learners must buy it (their progress is kept).
+enum EnrollmentSource {
+  FREE
+  PAID
+}
+
 model Enrollment {
-  userId    String   @db.Uuid
-  courseId  String   @db.Uuid
-  createdAt DateTime @default(now())
+  userId    String           @db.Uuid
+  courseId  String           @db.Uuid
+  source    EnrollmentSource @default(FREE)
+  createdAt DateTime         @default(now())
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -1101,6 +1112,8 @@ enum NotificationKind {
   LIVE_CLASS_RESCHEDULED
   LIVE_CLASS_CANCELLED
   LIVE_CLASS_STARTED
+  /// A free course became paid: learners who joined free must buy it to continue.
+  COURSE_NOW_PAID
 }
 
 /// In-app notifications (bell in the header). The text is built in the browser
@@ -1144,39 +1157,72 @@ enum LiveAttendanceSource {
   HEARTBEAT
 }
 
+enum LiveRegistrationMode {
+  OFF
+  ENROLLED
+  OPEN
+}
+
+/// LMS-13: a learner's registration for a live class, with their answers to the class's form.
+model LiveRegistration {
+  id          String   @id @default(uuid()) @db.Uuid
+  liveClassId String   @db.Uuid
+  userId      String   @db.Uuid
+  /// Answers keyed by LiveClass.registrationFields[].key.
+  answers     Json     @default("{}")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  user      User      @relation("LiveRegistrations", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([liveClassId, userId])
+  @@index([userId])
+}
+
 /// A scheduled live class of a course. Learners and staff attend inside the LMS (Zoom Meeting SDK).
 model LiveClass {
-  id                String          @id @default(uuid()) @db.Uuid
-  courseId          String          @db.Uuid
+  id                   String               @id @default(uuid()) @db.Uuid
+  courseId             String               @db.Uuid
   /// Optional LIVE_CLASS lesson in the curriculum; attending completionPercent of the class completes it.
-  lessonId          String?         @db.Uuid
-  hostId            String?         @db.Uuid
-  title             String
-  description       String?
-  startsAt          DateTime
-  durationMin       Int
-  status            LiveClassStatus @default(SCHEDULED)
-  provider          LiveProvider
+  lessonId             String?              @db.Uuid
+  hostId               String?              @db.Uuid
+  title                String
+  description          String?
+  startsAt             DateTime
+  durationMin          Int
+  status               LiveClassStatus      @default(SCHEDULED)
+  provider             LiveProvider
   /// Zoom meeting number and passcode. Never sent to the browser except inside a join payload.
-  zoomMeetingId     String?         @unique
-  zoomPassword      String?
-  completionPercent Int             @default(75)
-  startedAt         DateTime?
-  endedAt           DateTime?
-  cancelledAt       DateTime?
-  cancelReason      String?
+  zoomMeetingId        String?              @unique
+  zoomPassword         String?
+  completionPercent    Int                  @default(75)
+  /// LMS-13: OFF = every enrolled learner may join; ENROLLED = enrolled learners must register;
+  /// OPEN = anyone signed in may register (no enrolment needed), e.g. a public webinar.
+  registrationMode     LiveRegistrationMode @default(OFF)
+  /// Extra questions on the registration form: [{ key, label, helpText, type, options, required }].
+  registrationFields   Json                 @default("[]")
+  /// Seat limit (null = unlimited).
+  registrationCapacity Int?
+  /// Registration closes at this time (null = when the class ends).
+  registrationClosesAt DateTime?
+  startedAt            DateTime?
+  endedAt              DateTime?
+  cancelledAt          DateTime?
+  cancelReason         String?
   /// Bumped on every change learners or staff must see (questions, answers, quiz, status).
-  version           Int             @default(0)
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  version              Int                  @default(0)
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
-  course       Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  lesson       Lesson?                 @relation(fields: [lessonId], references: [id], onDelete: SetNull)
-  host         User?                   @relation("LiveClassHost", fields: [hostId], references: [id], onDelete: SetNull)
-  questions    LiveQuestion[]
-  attendance   LiveAttendance[]
-  segments     LiveAttendanceSegment[]
-  quizLaunches LiveQuizLaunch[]
+  course        Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson        Lesson?                 @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  host          User?                   @relation("LiveClassHost", fields: [hostId], references: [id], onDelete: SetNull)
+  questions     LiveQuestion[]
+  attendance    LiveAttendance[]
+  segments      LiveAttendanceSegment[]
+  quizLaunches  LiveQuizLaunch[]
+  registrations LiveRegistration[]
 
   @@index([courseId, startsAt])
   @@index([status, startsAt])
@@ -1256,4 +1302,39 @@ model LiveQuizLaunch {
   attempts   QuizAttempt[]
 
   @@index([liveClassId, launchedAt])
+}
+
+enum PaymentStatus {
+  /// Order created at the gateway; the learner hasn't paid (or the attempt failed and may be retried).
+  CREATED
+  /// Captured and verified; the learner is enrolled.
+  PAID
+}
+
+/// LMS-20: one course purchase through the payment gateway (Razorpay). Amounts in paise.
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  userId            String        @db.Uuid
+  courseId          String        @db.Uuid
+  amountPaise       Int
+  currency          String        @default("INR")
+  status            PaymentStatus @default(CREATED)
+  provider          String        @default("RAZORPAY")
+  /// Gateway order id (order_…); one per checkout.
+  providerOrderId   String        @unique
+  /// Gateway payment id (pay_…) once paid.
+  providerPaymentId String?       @unique
+  /// Shown on the learner's receipt.
+  receiptNumber     String        @unique
+  /// Last failed attempt's reason from the gateway (the learner may retry the same order).
+  failureReason     String?
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user   User   @relation("Payments", fields: [userId], references: [id], onDelete: Restrict)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([courseId, status])
 }
