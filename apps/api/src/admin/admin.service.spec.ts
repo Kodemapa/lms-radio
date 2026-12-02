@@ -50,3 +50,39 @@ describe('AdminService review history', () => {
     expect(prisma.course.update).toHaveBeenCalledWith({ where: { id: 'c1' }, data: { status: 'DRAFT', reviewNote: '' } });
   });
 });
+
+describe('AdminService.reviewHistory (one row per course)', () => {
+  const event = (id: string, courseId: string, kind: string, at: string) => ({
+    id,
+    courseId,
+    kind,
+    note: kind === 'CHANGES_REQUESTED' ? 'Add a thumbnail' : null,
+    createdAt: new Date(at),
+    actor: { displayName: 'Admin' },
+    course: { id: courseId, title: `Course ${courseId}`, slug: courseId, status: 'PUBLISHED', instructor: { displayName: 'Dr Rao' } },
+  });
+
+  it('pages by course, newest activity first, with the latest step and the event count', async () => {
+    const groupBy = jest.fn().mockResolvedValue([
+      { courseId: 'b', _max: { createdAt: new Date('2026-12-02') }, _count: { _all: 3 } },
+      { courseId: 'a', _max: { createdAt: new Date('2026-11-16') }, _count: { _all: 2 } },
+    ]);
+    const findMany = jest.fn().mockResolvedValue([
+      event('e-a', 'a', 'APPROVED', '2026-11-16T10:00:00Z'),
+      event('e-b', 'b', 'CHANGES_REQUESTED', '2026-12-02T10:00:00Z'),
+    ]);
+    const prisma = { courseReviewEvent: { groupBy, findMany }, course: { count: jest.fn().mockResolvedValue(2) } };
+    const service = new AdminService(prisma as unknown as PrismaService, { log: jest.fn() } as unknown as AuditService, fakeMail(), fakeNotifications());
+
+    const result = await service.reviewHistory(1, 10);
+
+    expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({ by: ['courseId'], skip: 0, take: 10 }));
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { courseId: { in: ['b', 'a'] } }, distinct: ['courseId'] }));
+    expect(result.total).toBe(2);
+    expect(result.items.map((i) => [i.course.id, i.eventCount, i.latest.kind])).toEqual([
+      ['b', 3, 'CHANGES_REQUESTED'],
+      ['a', 2, 'APPROVED'],
+    ]);
+    expect(result.items[0]!.latest).toMatchObject({ note: 'Add a thumbnail', actorName: 'Admin' });
+  });
+});

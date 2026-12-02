@@ -44,7 +44,7 @@ export class AdminController {
     return this.admin.reviewQueue();
   }
 
-  /** Submissions and decisions across all courses, newest first (paged). */
+  /** Review activity per course (latest step and count), most recently active first (paged). */
   @Get('courses/review/history')
   history(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,

@@ -1081,7 +1081,12 @@
       "by": "By",
       "note": "Note",
       "instructor": "Instructor: {name}",
-      "open": "Open review page for {title}"
+      "open": "Open review page for {title}",
+        "status": "Status",
+        "latest": "Latest action",
+        "history": "{count, plural, one {History (# step)} other {History (# steps)}}",
+        "historyFor": "Review history of {title}: {count, plural, one {# step} other {# steps}}",
+        "historyColumn": "Review history"
     },
     "reviewPage": {
       "metaTitle": "Review status",
@@ -1119,8 +1124,8 @@
       },
       "adminDecide": "Your decision"
     },
-    "recentActivity": "Recent review activity",
-    "recentActivityIntro": "Submissions and decisions on every course, newest first. Courses sent back for changes stay here after they leave the queue.",
+    "recentActivity": "Review activity by course",
+    "recentActivityIntro": "One row per course that has been through review, most recently active first. Open History for a course's full timeline. Courses sent back for changes stay here after they leave the queue.",
     "rejectNote": "What needs to change?",
     "applicationsTitle": "Instructor applications",
     "applicationsEmpty": "No pending applications.",

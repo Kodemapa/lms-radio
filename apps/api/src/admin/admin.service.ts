@@ -55,29 +55,52 @@ export class AdminService {
   }
 
   /** Review steps across all courses, newest first: what was decided after a course left the queue. */
+  /**
+   * Review activity per course: one row per course that has review events, newest latest
+   * event first, with its event count and latest step (paged by course).
+   */
   async reviewHistory(page: number, pageSize: number): Promise<AdminReviewHistory> {
-    const [rows, total] = await Promise.all([
-      this.prisma.courseReviewEvent.findMany({
-        orderBy: { createdAt: 'desc' },
+    const [groups, total] = await Promise.all([
+      this.prisma.courseReviewEvent.groupBy({
+        by: ['courseId'],
+        _max: { createdAt: true },
+        _count: { _all: true },
+        orderBy: [{ _max: { createdAt: 'desc' } }, { courseId: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: {
-          actor: { select: { displayName: true } },
-          course: { select: { id: true, title: true, slug: true, status: true, instructor: { select: { displayName: true } } } },
-        },
       }),
-      this.prisma.courseReviewEvent.count(),
+      this.prisma.course.count({ where: { reviewEvents: { some: {} } } }),
     ]);
+    const ids = groups.map((g) => g.courseId);
+    const latest = await this.prisma.courseReviewEvent.findMany({
+      where: { courseId: { in: ids } },
+      orderBy: [{ courseId: 'asc' }, { createdAt: 'desc' }],
+      distinct: ['courseId'],
+      include: {
+        actor: { select: { displayName: true } },
+        course: { select: { id: true, title: true, slug: true, status: true, instructor: { select: { displayName: true } } } },
+      },
+    });
+    const byCourse = new Map(latest.map((row) => [row.courseId, row]));
     return {
-      items: rows.map((row) => ({
-        id: row.id,
-        kind: row.kind,
-        note: row.note,
-        actorName: row.actor?.displayName ?? null,
-        createdAt: row.createdAt.toISOString(),
-        course: { id: row.course.id, title: row.course.title, slug: row.course.slug, status: row.course.status },
-        instructorName: row.course.instructor?.displayName ?? null,
-      })),
+      items: groups.flatMap((group) => {
+        const row = byCourse.get(group.courseId);
+        if (!row) return [];
+        return [
+          {
+            course: { id: row.course.id, title: row.course.title, slug: row.course.slug, status: row.course.status },
+            instructorName: row.course.instructor?.displayName ?? null,
+            eventCount: group._count._all,
+            latest: {
+              id: row.id,
+              kind: row.kind,
+              note: row.note,
+              actorName: row.actor?.displayName ?? null,
+              createdAt: row.createdAt.toISOString(),
+            },
+          },
+        ];
+      }),
       total,
       page,
       pageSize,

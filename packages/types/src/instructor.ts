@@ -131,12 +131,18 @@ export const CourseReviewEventSchema = z.object({
 });
 export type CourseReviewEvent = z.infer<typeof CourseReviewEventSchema>;
 
-/** Admin: recent review steps across all courses, newest first. */
+/**
+ * Admin: review activity per course — one row per course that has been through review,
+ * with its latest step; the course's full timeline is on its own review page. Newest first.
+ */
 export const AdminReviewHistorySchema = z.object({
   items: z.array(
-    CourseReviewEventSchema.extend({
+    z.object({
       course: z.object({ id: z.string().uuid(), title: z.string(), slug: z.string(), status: CourseStatusSchema }),
       instructorName: z.string().nullable(),
+      /** How many submissions and decisions this course has had. */
+      eventCount: z.number().int(),
+      latest: CourseReviewEventSchema,
     }),
   ),
   total: z.number().int(),
