@@ -146,6 +146,20 @@ export const LessonReportSchema = z.object({
   quiz: GradedSummarySchema.nullable(),
   imaging: GradedSummarySchema.nullable(),
   assignment: z.object({ status: z.string() }).nullable(),
+  /** LIVE_CLASS lessons: the learner's attendance at each class linked to the lesson. */
+  live: z
+    .array(
+      z.object({
+        liveClassId: z.string().uuid(),
+        title: z.string(),
+        startsAt: z.string().datetime(),
+        status: z.string(),
+        durationSec: z.number().int(),
+        percent: z.number().int(),
+      }),
+    )
+    .nullable()
+    .optional(),
 });
 export type LessonReport = z.infer<typeof LessonReportSchema>;
 

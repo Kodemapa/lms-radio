@@ -5,7 +5,7 @@ export const LessonKindSchema = z.enum(LESSON_KINDS);
 export type LessonKind = z.infer<typeof LessonKindSchema>;
 
 /** Lesson kinds an instructor can create today. Others arrive in later phases. */
-export const AUTHORABLE_LESSON_KINDS = ['VIDEO', 'PDF', 'QUIZ', 'ASSIGNMENT', 'IMAGING'] as const;
+export const AUTHORABLE_LESSON_KINDS = ['VIDEO', 'PDF', 'QUIZ', 'ASSIGNMENT', 'IMAGING', 'LIVE_CLASS'] as const;
 
 export const COURSE_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
 export const CourseLevelSchema = z.enum(COURSE_LEVELS);

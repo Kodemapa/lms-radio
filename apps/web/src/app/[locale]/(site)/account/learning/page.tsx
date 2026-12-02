@@ -1,10 +1,11 @@
-import { MyCourseSchema, MyExamsSchema, type MyExams } from '@obgyn/types';
+import { LiveClassListSchema, MyCourseSchema, MyExamsSchema, type LiveClassList as LiveClassListData, type MyExams } from '@obgyn/types';
 import { Progress } from '@obgyn/ui';
 import { Award, BarChart3, CheckCircle2 } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { CourseThumbnail } from '@/components/course/course-thumbnail';
 import { ExamsDashboard } from '@/components/learning/exams-dashboard';
+import { LiveClassList } from '@/components/live/live-class-list';
 import { Link } from '@/i18n/navigation';
 import { getMe } from '@/lib/catalog';
 import { apiGet } from '@/lib/server-api';
@@ -12,19 +13,34 @@ import { apiGet } from '@/lib/server-api';
 export default async function MyLearningPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, tPlayer, courses, exams, me] = await Promise.all([
+  const [t, tPlayer, tLive, courses, exams, live, me] = await Promise.all([
     getTranslations('Account'),
     getTranslations('Player'),
+    getTranslations('Live'),
     apiGet('/users/me/learning', z.array(MyCourseSchema), { auth: true }),
     // The exams panel is extra: if it can't load, the page still shows the courses.
     apiGet('/learn/exams', MyExamsSchema, { auth: true }).catch((): MyExams | null => null),
+    // Same for live classes.
+    apiGet('/learn/live-classes', LiveClassListSchema, { auth: true }).catch((): LiveClassListData | null => null),
     getMe(),
   ]);
   // "Dr Meera Iyer" → "Meera".
   const firstName = (me?.displayName ?? '').split(/\s+/).find((part) => part && !/^dr\.?$/i.test(part)) ?? '';
 
+  // Live now and upcoming first; finished ones only from the last week.
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const liveItems = (live?.items ?? [])
+    .filter((c) => c.status === 'LIVE' || c.status === 'SCHEDULED' || new Date(c.startsAt).getTime() > weekAgo)
+    .sort((a, b) => Number(b.status === 'LIVE') - Number(a.status === 'LIVE') || a.startsAt.localeCompare(b.startsAt));
+
   return (
     <div className="flex flex-col gap-6">
+      {liveItems.length > 0 ? (
+        <section id="live-classes" aria-labelledby="live-classes-title" className="flex flex-col gap-3">
+          <h2 id="live-classes-title" className="text-xl font-bold">{tLive('myTitle')}</h2>
+          <LiveClassList items={liveItems} />
+        </section>
+      ) : null}
       {exams && exams.exams.length > 0 ? (
         <div className="mb-6">
           <ExamsDashboard data={exams} firstName={firstName} />

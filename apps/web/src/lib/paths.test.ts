@@ -14,7 +14,7 @@ describe('isProtectedPath', () => {
   ])('protects %s', (p) =>
     expect(isProtectedPath(p)).toBe(true),
   );
-  it.each(['/en', '/en/courses', '/en/learning-paths', '/learn/abc', '/en/instructors', '/en/instructors/abc'])('allows %s', (p) =>
+  it.each(['/en', '/en/courses', '/en/learning-paths', '/learn/abc', '/en/instructors', '/en/instructors/abc', '/en/lively'])('allows %s', (p) =>
     expect(isProtectedPath(p)).toBe(false),
   );
 });

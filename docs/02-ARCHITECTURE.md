@@ -201,6 +201,49 @@ question is passed. Wrong answers never reveal the solution. Instructors add the
   The same `CertificateView` component renders the instructor's live preview and the public
   certificate.
 
+## Live classes (Zoom inside the LMS)
+
+Module `apps/api/src/live/`; web `apps/web/src/components/live/`, routes `/:locale/live/:id`
+(classroom) and `/:locale/live/:id/quiz/:launchId` (quiz tab). Zoom setup: `docs/ZOOM-SETUP.md`.
+
+```
+Instructor ─► Course → Live classes ─► POST /instructor/courses/:id/live-classes ─► Zoom: create meeting
+                                       (learners: bell + email)            (S2S OAuth, host = ZOOM_HOST_USER)
+Classroom  ─► GET  /learn/live-classes/:id          role, watermark
+           ─► POST /instructor/live-classes/:id/start ─► LIVE (learners notified)
+           ─► POST /learn/live-classes/:id/join     ─► SDK signature (+ ZAK for the host), customerKey = user id
+           ─► GET  /learn/live-classes/:id/state?since=v&wait=25000   long poll: status, Q&A, running quiz
+           ─► POST …/heartbeat (20 s, classroom tab only)   ─┐
+Zoom       ─► POST /zoom/webhook (signed)  participant joined/left ─┴► LiveAttendanceSegment ─► LiveAttendance
+Quiz       ─► POST /instructor/live-classes/:id/quiz-launches ─► learners: Start Quiz ─► new tab
+           ─► POST /learn/quiz-launches/:id/submit ─► QuizAttempt (liveQuizLaunchId) ─► tab closes, back to class
+End        ─► POST /instructor/live-classes/:id/end ─► Zoom: end meeting; attendance settled; lesson completed
+```
+
+- **Data:** `LiveClass` (course, optional `LIVE_CLASS` curriculum lesson, Zoom meeting id/passcode,
+  status, change `version`), `LiveQuestion`, `LiveAttendanceSegment` (ZOOM or HEARTBEAT),
+  `LiveAttendance` (summary), `LiveQuizLaunch`; `QuizAttempt.liveQuizLaunchId` (one per learner
+  per launch). Migration `20261130120000_live_classes`.
+- **Who:** course staff (`CoursePermissions`): `edit` schedules, starts, ends and launches quizzes;
+  `grade` answers and hides questions; `view` reads attendance. Learners must be enrolled in the
+  published course. Only the staff member who pressed Start joins Zoom as host.
+- **Real time:** the classroom long-polls `state`; `LiveBus` (in memory) wakes waiting polls on a
+  change, and each poll also re-reads `LiveClass.version` every 3 s, so several API processes
+  still deliver changes (within 3 s). Live writes are background writes in `client-fetch`, so
+  they never refresh pages (or the meeting).
+- **Live quiz:** reuses the course's QUIZ lessons and questions (exam-mode quizzes are refused).
+  Answers are hidden from everyone until the quiz closes; submissions are accepted until the
+  timer + 30 s (auto-submit at 0:00); passing completes the quiz lesson as usual. The quiz tab is
+  opened with `window.open` (named per launch, not `noopener`); after submitting it messages the
+  classroom (BroadcastChannel), focuses `window.opener` and closes itself; **Return to Live
+  Class** does the same by hand.
+- **Attendance:** union of Zoom and heartbeat segments within the class window
+  (`attendedSeconds` in `@obgyn/types`); `%` of the class length. Learner reports show it per
+  `LIVE_CLASS` lesson (`LessonReport.live`); staff export it as CSV.
+- **Protection:** the moving watermark covers the meeting and the quiz; Q&A text and class
+  titles go through the PC-PNDT screen (`findFetalSexDeterminationText`); `Permissions-Policy`
+  allows camera, microphone and screen sharing only under `/:locale/live/*`.
+
 ## Decisions log
 
 | Date       | Decision                                                                                                                                                                                                                                                                                   | Why                                                                                                                                                                                                                                 |
@@ -256,3 +299,10 @@ question is passed. Wrong answers never reveal the solution. Instructors add the
 | 2026-11-24 | Proctored exams: a QUIZ lesson can be a timed exam (`Lesson.examMode`, open/close window, minutes, optional live camera). One `ExamSession` per learner with a fixed `endsAt`; questions are sent only while it runs; results show the score only. The learner's camera streams **browser to browser over WebRTC** to every proctor watching (`/instructor/exams/:lessonId`); the API only relays one offer and one answer per viewer (in-memory `SignalHub`, single API process). Tab switches, leaving full screen, copy/paste and camera off are stored as `ProctorEvent`s; proctors can warn or end a sitting. Video is never recorded or stored. STUN/TURN via `PROCTOR_ICE_SERVERS`. The site's `Permissions-Policy` allows the camera only on `/:locale/learn/*` | Requested by the product owner: continuous live monitoring without a meeting to join or a third-party service. Peer-to-peer keeps video off our server (no media server, no recording to protect under DPDP); the learner consents on the exam page. Limits: a proctor's browser receives one stream per learner (fine for a class of ~25–30 per proctor), strict firewalls need a TURN server, and with several API instances `SignalHub` must move to Redis |
 | 2026-11-24 | Proctoring, part 2 (from the `@timadey/proctor` engine and the proctored-assessment screen designs): **AI checks in the learner's browser** with MediaPipe Tasks Vision (face landmarker: face count + head pose; EfficientDet-Lite0: phone/book; Web Audio RMS: voices; `screen.isExtended`: second screen). Runtime served from `node_modules` by `/api/proctor-ai/*`, models self-hosted in `public/proctor-ai`. Alerts are `ProctorEvent`s with an optional evidence JPEG (`snapshotKey`). Per-exam `examAiMonitoring`, `examAutoWarn` (serious alerts become warnings, 60 s cooldown per kind) and `examMaxWarnings` (limit ends the sitting). Pre-exam system check (camera, face, mic, display, browser, connection). Learners can dispute a warning; proctors can message one or all learners (non-blocking `NOTICE`). Integrity score = 100 − penalty per alert (`INTEGRITY_PENALTY` in `@obgyn/types`), shown with a proctor review (`ExamReviewStatus` CLEARED/FLAGGED + note) to both sides | Free, on-device analysis keeps camera images and sound on the learner's device (DPDP-friendly) and needs no paid service. Snapshots only on an alert, never periodic. The score is a guide for the human review, never an automatic penalty. Deferred: photo-ID verification (stores government ID images; needs a retention policy and consent text) and screen/webcam recordings (storage cost) |
 | 2026-11-26 | **No downloads of course content, for anyone.** The briefly added opt-in PDF download (`Lesson.allowDownload`, stamped copies) was removed the same day (column dropped in `20261126120000_remove_lesson_download`). PDFs are only rendered page by page to canvas in the protected viewer (signed ≤5-min URL, moving watermark, capture shield); videos play only in the protected player (`nodownload`). The viewer keeps zoom 50–300 %, fit width, double-click / pinch zoom and full screen of the protected surface | Product owner's decision: learners and staff must not be able to download videos, PDFs or other course content. Staff data exports (admin CSV exports, student lists, the question-bank template) are not course content and stay |
+| 2026-11-30 | **Live classes on Zoom inside the LMS.** Zoom Meeting SDK for Web (component view) loaded from Zoom's CDN at a pinned version (`ZOOM_SDK_VERSION`); meetings via a Server-to-Server OAuth app under one licensed host user (`ZOOM_HOST_USER`); attendance from signed Zoom webhooks plus a classroom heartbeat. Without credentials, development uses a mock meeting (`LIVE_PROVIDER=auto`); production refuses the mock | Requested by the product owner (paid service approved with the request). The npm SDK pins React 18.3.1 exactly and the app runs React 19, so its UMD build keeps its own React on `window`. One host user is the simplest licence; classes can't overlap until instructors are mapped to their own Zoom users |
+| 2026-11-30 | Classroom updates by **long poll** (25 s) with an in-process wake-up and a 3 s version re-check, not WebSockets/SSE | Works through the existing buffering BFF, the 15-minute access-token refresh, and several API processes, with no new infrastructure. Same approach as exam proctoring. Redis pub/sub can replace the in-process wake-up later |
+| 2026-11-30 | Live quizzes reuse QUIZ lessons; Start Quiz opens a **new tab**; one submission per learner per launch; answers revealed only after the quiz closes | Keeps one quiz model and its reports; a new tab never disturbs the meeting; hiding answers stops sharing while classmates still answer |
+| 2026-11-30 | `LIVE_CLASS` is now an authorable lesson kind (a placeholder in the outline); attending ≥ the class's completion % (default 75) completes it when the class ends | Ties live classes into course progress and certificates without a separate completion rule |
+| 2026-11-30 | Screen sharing (`display-capture=(self)`) is allowed only on `/:locale/live/*` | Instructors present slides in class; everywhere else our origin still can't start screen capture |
+| 2026-11-30 | The PC-PNDT text screen also catches "sex/gender of the fetus/baby" | Found while testing live Q&A: questions are phrased that way. Applies to course text too, consistent with the existing "fetal sex" rule |
+| 2026-11-30 | Zoom cloud recording off | Recordings would bypass DRM, watermarking and PC-PNDT review; if wanted, import them as DRM video lessons |

@@ -64,6 +64,8 @@ const FETAL_SEX_DETERMINATION_TEXT = [
   /\b(fetal|foetal|fetus|foetus|baby|unborn)['’]?s?\s+(sex|gender)\b/i,
   /\b(sex|gender)\s+(determination|identification|prediction|selection|reveal)\b/i,
   /\b(determin\w*|identif\w*|predict\w*|reveal\w*|detect\w*)\s+(the\s+)?(sex|gender)\s+of\s+(the\s+)?(fetus|foetus|baby)\b/i,
+  // "the gender of the fetus", "sex of my baby": how questions are asked in live Q&A.
+  /\b(sex|gender)\s+of\s+(the\s+|this\s+|that\s+|my\s+|her\s+|your\s+|a\s+)?(fetus|foetus|baby|unborn|child)\b/i,
   /\b(boy|girl)\s+or\s+(boy|girl)\b/i,
   /\bgender\s+reveal\b/i,
   /लिंग\s*(जाँच|जांच|परीक्षण|निर्धारण|पता)/,

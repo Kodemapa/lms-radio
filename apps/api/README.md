@@ -18,6 +18,7 @@ NestJS 11 REST API with Prisma 6 + PostgreSQL. OpenAPI docs at `/docs` when `SWA
 | learning | `GET /learn/courses/:slug`, `GET /learn/lessons/:id`, `PUT …/progress`, `POST …/skip`, `POST …/quiz`, `PUT …/assignment`, `POST /learn/courses/:slug/certificate`, `GET /users/me/learning` | Player, progress, quizzes, assignments, certificates |
 | engagement | `GET /courses/:slug/reviews`, `PUT/DELETE /courses/:slug/review`, `GET/PUT/DELETE /users/me/wishlist…`, `GET /certificates/:serial` | Reviews, wishlist, public certificate verification |
 | assessments | `/instructor/lessons/:id/questions`, `/instructor/questions/:id`, `/instructor/submissions…` | Quiz authoring and assignment review |
+| live | `/instructor/courses/:id/live-classes`, `/instructor/live-classes/:id/{start,end,cancel,attendance,attendance.csv,quizzes,quiz-launches}`, `/instructor/quiz-launches/:id/{close,results}`, `/instructor/live-questions/:id/{answer,hide}`, `/learn/live-classes…` (classroom, join, long-poll state, heartbeat, questions), `/learn/quiz-launches/:id[/submit]`, `POST /zoom/webhook` | Zoom live classes, real-time Q&A, live quizzes, attendance. Setup: `docs/ZOOM-SETUP.md` |
 | media | `GET /media/:assetId/url`, `GET /media/stream` | ≤5-minute, session-bound signed URLs |
 | files | `GET /files/:id` | Public images (thumbnails) only |
 | health | `GET /health`, `GET /health/ready` | Liveness and DB readiness |

@@ -84,7 +84,7 @@ export class ReportsService {
     const lessonIds = lessons.map((l) => l.id);
     const where = { userId, lessonId: { in: lessonIds } };
 
-    const [learner, enrollment, topics, progress, quizAttempts, imagingAttempts, checkpointAnswers, questions, submissions, entrance] =
+    const [learner, enrollment, topics, progress, quizAttempts, imagingAttempts, checkpointAnswers, questions, submissions, entrance, liveClasses] =
       await Promise.all([
         this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, displayName: true } }),
         this.prisma.enrollment.findUnique({ where: { userId_courseId: { userId, courseId } }, select: { createdAt: true } }),
@@ -106,6 +106,14 @@ export class ReportsService {
               select: { paper: true, answers: true, scorePercent: true, passed: true },
             })
           : Promise.resolve(null),
+        // Live classes linked to LIVE_CLASS lessons, with this learner's attendance.
+        lessons.some((l) => l.kind === 'LIVE_CLASS')
+          ? this.prisma.liveClass.findMany({
+              where: { lessonId: { in: lessonIds }, status: { not: 'CANCELLED' } },
+              orderBy: { startsAt: 'asc' },
+              select: { id: true, lessonId: true, title: true, startsAt: true, status: true, attendance: { where: { userId }, select: { durationSec: true, percent: true } } },
+            })
+          : Promise.resolve([]),
       ]);
 
     const topicName = new Map(topics.map((t) => [t.id, t.name]));
@@ -198,6 +206,19 @@ export class ReportsService {
         quiz: lesson.kind === 'QUIZ' ? graded(quizzes, passPercent) : null,
         imaging: lesson.kind === 'IMAGING' ? graded(imaging, passPercent) : null,
         assignment: lesson.kind === 'ASSIGNMENT' ? { status: submissionBy.get(lesson.id) ?? 'NOT_SUBMITTED' } : null,
+        live:
+          lesson.kind === 'LIVE_CLASS'
+            ? liveClasses
+                .filter((c) => c.lessonId === lesson.id)
+                .map((c) => ({
+                  liveClassId: c.id,
+                  title: c.title,
+                  startsAt: c.startsAt.toISOString(),
+                  status: c.status,
+                  durationSec: c.attendance[0]?.durationSec ?? 0,
+                  percent: c.attendance[0]?.percent ?? 0,
+                }))
+            : null,
       });
     }
 

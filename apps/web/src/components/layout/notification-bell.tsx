@@ -120,6 +120,8 @@ export function NotificationBell() {
       courseTitle: d.courseTitle ?? '',
       lessonTitle: d.lessonTitle ?? '',
       subject: d.subject ?? '',
+      classTitle: d.classTitle ?? '',
+      when: d.startsAt ? format.dateTime(new Date(d.startsAt), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '',
     };
     const detail =
       item.kind === 'COURSE_CHANGES_REQUESTED' || item.kind === 'APPLICATION_REJECTED'
@@ -130,7 +132,9 @@ export function NotificationBell() {
             : null
           : item.kind === 'CONTACT_MESSAGE' && d.fromName
             ? t('from', { name: d.fromName })
-            : null;
+            : item.kind.startsWith('LIVE_CLASS_') && d.courseTitle
+              ? d.courseTitle
+              : null;
     return { title: t(`kind.${item.kind}`, values), detail };
   };
 
@@ -140,6 +144,10 @@ export function NotificationBell() {
     const rows: { label: string; value: string; long?: boolean }[] = [];
     if (d.courseTitle) rows.push({ label: t('detail.course'), value: d.courseTitle });
     if (d.lessonTitle) rows.push({ label: t('detail.lesson'), value: d.lessonTitle });
+    if (d.classTitle) rows.push({ label: t('detail.liveClass'), value: d.classTitle });
+    if (d.startsAt && item.kind.startsWith('LIVE_CLASS_')) {
+      rows.push({ label: t('detail.when'), value: format.dateTime(new Date(d.startsAt), { dateStyle: 'full', timeStyle: 'short' }) });
+    }
     if (d.outcome && ['APPROVED', 'RETURNED', 'VERIFIED'].includes(d.outcome)) {
       rows.push({ label: t('detail.outcome'), value: t(`outcome.${d.outcome as 'APPROVED' | 'RETURNED' | 'VERIFIED'}`) });
     }

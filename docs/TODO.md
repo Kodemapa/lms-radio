@@ -209,10 +209,12 @@ Still open from the old instructor area:
 
 ## P2 — Community & live (Phase 4)
 
-- [ ] **LIV-1 Live classes** · L
-  - Schedule (instructor), list/detail (learner).
-  - Zoom Meeting SDK inside our apps with capture blocking (`docs/04-LIVE-CLASSES.md`); attendance; recordings through DRM.
-  - **DECISION:** Zoom account/SDK licence.
+- [ ] **LIV-1 Live classes** · L — **website done (30 Nov 2026)**: schedule / reschedule / cancel /
+  start / end, Zoom Meeting SDK inside the page, real-time Q&A, live quizzes in a new tab,
+  attendance (Zoom webhooks + heartbeat), reports, notifications. See `docs/ZOOM-SETUP.md`.
+  - [ ] Configure the Zoom account and both apps on the server (`docs/ZOOM-SETUP.md`).
+  - [ ] Map each instructor to their own licensed Zoom user so classes can overlap.
+  - [ ] Native Zoom SDKs in the React Native apps; recordings through DRM (if wanted).
 - [ ] **COMM-1 Course Q&A / discussion** · L — Threads per course or lesson, replies, instructor badge, mark answered, report abuse.
 - [ ] **COMM-2 Moderation** · M — Report reasons, admin queue, hide/restore, ban.
 - [ ] **COMM-3 Help-desk / support groups** · M — Groups with join requests and approval, or tickets.

@@ -16,6 +16,7 @@ import { HealthModule } from './health/health.module';
 import { ImagingModule } from './imaging/imaging.module';
 import { InstructorsModule } from './instructors/instructors.module';
 import { LearningModule } from './learning/learning.module';
+import { LiveModule } from './live/live.module';
 import { MailModule } from './mail/mail.module';
 import { MediaModule } from './media/media.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -45,6 +46,7 @@ import { UsersModule } from './users/users.module';
     InstructorsModule,
     AuthoringModule,
     LearningModule,
+    LiveModule,
     UploadsModule,
     ApplicationsModule,
     AdminModule,

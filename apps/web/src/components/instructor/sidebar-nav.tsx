@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   UserCheck,
   Users,
+  Video,
 } from 'lucide-react';
 import { useLinkStatus } from 'next/link';
 import { Link, usePathname } from '@/i18n/navigation';
@@ -53,6 +54,7 @@ const ICONS = {
   settings: Settings,
   inbox: Inbox,
   languages: Languages,
+  live: Video,
 };
 
 export function SidebarNav({

@@ -114,7 +114,11 @@ export function announceWrite(background = false): void {
 }
 
 /** Writes that happen often and change no page the user would revisit. */
-const BACKGROUND_WRITE = /\/(progress|read|read-all)$|\/api\/proxy\/auth\//;
+const BACKGROUND_WRITE =
+  /\/(progress|read|read-all)$|\/api\/proxy\/auth\/|\/api\/proxy\/learn\/(live-classes|quiz-launches)\/|\/api\/proxy\/instructor\/(live-questions|quiz-launches)\/|\/api\/proxy\/instructor\/live-classes\/[^/]+\/(quiz-launches|start|end)$/;
+// Live classroom writes (heartbeats, questions, answers, quiz launches and submissions) arrive
+// through the classroom's own long poll; refreshing pages for them would only add load, and
+// a refresh must never disturb the meeting.
 
 /** Announce that the session ended (sends the user's other tabs to sign-in). */
 export function announceSessionEnded(): void {

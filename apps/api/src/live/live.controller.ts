@@ -1,0 +1,288 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import {
+  LIVE_LIMITS,
+  type LiveActiveQuiz,
+  type LiveAttendanceReport,
+  type LiveClassList,
+  type LiveClassroom,
+  type LiveClassroomState,
+  type LiveClassSummary,
+  type LiveJoin,
+  type LiveQuizChoices,
+  type LiveQuizPaper,
+  type LiveQuizResults,
+  type QuizResult,
+} from '@obgyn/types';
+import { Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { type Response } from 'express';
+import { type AuthUser } from '../auth/auth-user';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AuditService } from '../audit/audit.service';
+import { csvLine, startCsv } from '../common/csv';
+import { QuizSubmitDto } from '../learning/dto';
+import { LiveService } from './live.service';
+
+const uuid = new ParseUUIDPipe();
+
+export class LiveClassDto {
+  @IsString() @MinLength(1) @MaxLength(LIVE_LIMITS.titleMax) title: string;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(LIVE_LIMITS.descriptionMax) description?: string | null;
+  /** ISO 8601 with offset, e.g. 2026-12-01T10:00:00+05:30. */
+  @IsISO8601({ strict: true }) startsAt: string;
+  @IsInt() @Min(LIVE_LIMITS.durationMinMin) @Max(LIVE_LIMITS.durationMinMax) durationMin: number;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() lessonId?: string | null;
+  @IsOptional() @IsInt() @Min(1) @Max(100) completionPercent?: number;
+}
+
+export class UpdateLiveClassDto {
+  @IsOptional() @IsString() @MinLength(1) @MaxLength(LIVE_LIMITS.titleMax) title?: string;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(LIVE_LIMITS.descriptionMax) description?: string | null;
+  @IsOptional() @IsISO8601({ strict: true }) startsAt?: string;
+  @IsOptional() @IsInt() @Min(LIVE_LIMITS.durationMinMin) @Max(LIVE_LIMITS.durationMinMax) durationMin?: number;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() lessonId?: string | null;
+  @IsOptional() @IsInt() @Min(1) @Max(100) completionPercent?: number;
+}
+
+export class CancelDto {
+  @IsOptional() @IsString() @MaxLength(LIVE_LIMITS.cancelReasonMax) reason?: string;
+}
+
+export class QuestionDto {
+  @IsString() @MinLength(1) @MaxLength(LIVE_LIMITS.questionMax) text: string;
+}
+
+export class AnswerDto {
+  @IsString() @MinLength(1) @MaxLength(LIVE_LIMITS.answerMax) answer: string;
+}
+
+export class HideDto {
+  @IsBoolean() hidden: boolean;
+}
+
+export class HeartbeatDto {
+  @IsBoolean() inMeeting: boolean;
+}
+
+export class MockEventDto {
+  @IsIn(['joined', 'left']) event: 'joined' | 'left';
+}
+
+export class LaunchQuizDto {
+  @IsUUID() lessonId: string;
+  @IsInt() @Min(LIVE_LIMITS.quizSecondsMin) @Max(LIVE_LIMITS.quizSecondsMax) durationSec: number;
+}
+
+export class StateQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) since?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(30_000) wait?: number;
+}
+
+/**
+ * Live classes. Instructor routes need the course role named on each; classroom routes
+ * (`learn/…`) accept course staff and enrolled learners. Polling and heartbeat routes skip
+ * the per-IP rate limit: a whole class may sit behind one college IP address.
+ */
+@ApiTags('live')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller()
+export class LiveController {
+  constructor(
+    private readonly live: LiveService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ---- Instructor -------------------------------------------------------------------------
+
+  @Get('instructor/live-classes')
+  @ApiOperation({ summary: 'Upcoming and recent live classes in every course I teach' })
+  staffList(@CurrentUser() user: AuthUser): Promise<LiveClassList> {
+    return this.live.listForStaff(user);
+  }
+
+  @Get('instructor/courses/:id/live-classes')
+  @ApiOperation({ summary: "A course's live classes (course team)" })
+  courseList(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveClassList> {
+    return this.live.listForCourse(user, id);
+  }
+
+  @Post('instructor/courses/:id/live-classes')
+  @ApiOperation({ summary: 'Schedule a live class (creates the Zoom meeting; notifies enrolled learners)' })
+  create(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: LiveClassDto): Promise<LiveClassSummary> {
+    return this.live.create(user, id, dto);
+  }
+
+  @Patch('instructor/live-classes/:id')
+  @ApiOperation({ summary: 'Edit or reschedule a live class (learners are told when the time changes)' })
+  update(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: UpdateLiveClassDto): Promise<LiveClassSummary> {
+    return this.live.update(user, id, dto);
+  }
+
+  @Post('instructor/live-classes/:id/cancel')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Cancel a scheduled class (deletes the Zoom meeting; learners are told)' })
+  cancel(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: CancelDto): Promise<LiveClassSummary> {
+    return this.live.cancel(user, id, dto.reason);
+  }
+
+  @Post('instructor/live-classes/:id/start')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Start the class: learners can join; the caller becomes the Zoom host' })
+  start(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveClassSummary> {
+    return this.live.start(user, id);
+  }
+
+  @Post('instructor/live-classes/:id/end')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'End the class for everyone; attendance is settled and lessons completed' })
+  end(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveClassSummary> {
+    return this.live.end(user, id);
+  }
+
+  @Get('instructor/live-classes/:id/attendance')
+  @ApiOperation({ summary: 'Attendance and live quiz scores for every enrolled learner' })
+  attendance(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveAttendanceReport> {
+    return this.live.attendanceReport(user, id);
+  }
+
+  @Get('instructor/live-classes/:id/attendance.csv')
+  @ApiOperation({ summary: 'Attendance as CSV (staff export, audit-logged)' })
+  async attendanceCsv(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Res() res: Response): Promise<void> {
+    const report = await this.live.attendanceReport(user, id);
+    const header = ['Learner', 'First joined (UTC)', 'Last left (UTC)', 'Minutes attended', 'Attendance %', ...report.quizzes.map((q) => `Quiz: ${q.title} %`)];
+    const rows = report.rows.map((r) => [
+      r.displayName,
+      r.firstJoinAt ?? '',
+      r.lastLeaveAt ?? '',
+      String(Math.round(r.durationSec / 60)),
+      String(r.percent),
+      ...r.quizScores.map((s) => (s === null ? '' : String(s))),
+    ]);
+    await this.audit.log({ actorId: user.userId, action: 'live.attendance.export', resource: 'live_class', resourceId: id });
+    startCsv(res, `live-class-attendance-${id.slice(0, 8)}.csv`, header);
+    for (const row of rows) res.write(csvLine(row));
+    res.end();
+  }
+
+  @Get('instructor/live-classes/:id/quizzes')
+  @ApiOperation({ summary: "The course's quizzes that can be launched live, and its chapters" })
+  quizChoices(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveQuizChoices> {
+    return this.live.quizChoices(user, id);
+  }
+
+  @Post('instructor/live-classes/:id/quiz-launches')
+  @ApiOperation({ summary: 'Launch a quiz now: every learner in the class gets a Start Quiz prompt' })
+  launch(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: LaunchQuizDto): Promise<LiveActiveQuiz> {
+    return this.live.launchQuiz(user, id, dto);
+  }
+
+  @Post('instructor/quiz-launches/:id/close')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Close a running live quiz early' })
+  closeQuiz(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<void> {
+    return this.live.closeQuiz(user, id);
+  }
+
+  @Get('instructor/quiz-launches/:id/results')
+  @ApiOperation({ summary: 'Scores submitted for one live quiz' })
+  quizResults(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveQuizResults> {
+    return this.live.quizResults(user, id);
+  }
+
+  @Post('instructor/live-questions/:id/answer')
+  @HttpCode(204)
+  @ApiOperation({ summary: "Answer (or edit the answer to) a learner's question" })
+  answer(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: AnswerDto): Promise<void> {
+    return this.live.answer(user, id, dto.answer);
+  }
+
+  @Post('instructor/live-questions/:id/hide')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Hide or show a question for the class' })
+  hide(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: HideDto): Promise<void> {
+    return this.live.hide(user, id, dto.hidden);
+  }
+
+  // ---- Classroom (staff and enrolled learners) ------------------------------------------------
+
+  @Get('learn/live-classes')
+  @ApiOperation({ summary: 'My live classes (enrolled courses): upcoming, live and recent' })
+  mine(@CurrentUser() user: AuthUser): Promise<LiveClassList> {
+    return this.live.listForLearner(user);
+  }
+
+  @Get('learn/lessons/:id/live-classes')
+  @ApiOperation({ summary: 'Live classes linked to a LIVE_CLASS lesson' })
+  forLesson(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveClassList> {
+    return this.live.listForLesson(user, id);
+  }
+
+  @Get('learn/live-classes/:id')
+  @ApiOperation({ summary: 'Open the classroom: class details, my role and watermark' })
+  classroom(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveClassroom> {
+    return this.live.classroom(user, id);
+  }
+
+  @Post('learn/live-classes/:id/join')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Join payload for the in-page meeting (signature; ZAK for the host)' })
+  join(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveJoin> {
+    return this.live.join(user, id);
+  }
+
+  @SkipThrottle()
+  @Get('learn/live-classes/:id/state')
+  @ApiOperation({ summary: 'Classroom state (long poll: waits up to `wait` ms for a version newer than `since`)' })
+  state(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Query() query: StateQuery): Promise<LiveClassroomState> {
+    return this.live.state(user, id, query.since ?? null, query.wait ?? 0);
+  }
+
+  @SkipThrottle()
+  @Post('learn/live-classes/:id/heartbeat')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Classroom tab heartbeat (attendance while in the meeting)' })
+  heartbeat(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: HeartbeatDto): Promise<{ status: string; version: number }> {
+    return this.live.heartbeat(user, id, dto.inMeeting);
+  }
+
+  @SkipThrottle()
+  @Post('learn/live-classes/:id/leave')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'I left the meeting or closed the classroom' })
+  leave(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<void> {
+    return this.live.leave(user, id);
+  }
+
+  @Post('learn/live-classes/:id/mock-event')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Development mock meeting only: report join/leave like a Zoom webhook' })
+  mockEvent(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: MockEventDto): Promise<void> {
+    return this.live.mockMeetingEvent(user, id, dto.event);
+  }
+
+  @Post('learn/live-classes/:id/questions')
+  @HttpCode(204)
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOperation({ summary: 'Ask a question in the class' })
+  ask(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: QuestionDto): Promise<void> {
+    return this.live.ask(user, id, dto.text);
+  }
+
+  @Get('learn/quiz-launches/:id')
+  @ApiOperation({ summary: 'A live quiz (the quiz tab): questions without answers, my result' })
+  paper(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveQuizPaper> {
+    return this.live.quizPaper(user, id);
+  }
+
+  @Post('learn/quiz-launches/:id/submit')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Submit my answers to a live quiz (once; also called by the timer)' })
+  submit(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: QuizSubmitDto): Promise<QuizResult> {
+    return this.live.submitQuiz(user, id, dto.answers);
+  }
+}

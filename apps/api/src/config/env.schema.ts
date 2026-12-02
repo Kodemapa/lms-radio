@@ -70,6 +70,27 @@ export const EnvSchema = z
      */
     DEV_UNLOCK_LESSONS: bool.default('false'),
 
+    /**
+     * Live classes (Zoom). LIVE_PROVIDER=auto uses Zoom when every ZOOM_* value below is
+     * set and the development mock otherwise; "mock" is refused in production.
+     * Server-to-Server OAuth app: creates/updates/deletes meetings and gets the host's ZAK.
+     * Meeting SDK app: signs join tokens for the in-page Zoom client.
+     * Webhook secret token: verifies meeting.* events (attendance). Secrets stay in the API.
+     */
+    LIVE_PROVIDER: z.enum(['auto', 'zoom', 'mock']).default('auto'),
+    ZOOM_ACCOUNT_ID: optionalText,
+    ZOOM_CLIENT_ID: optionalText,
+    ZOOM_CLIENT_SECRET: optionalText,
+    ZOOM_SDK_KEY: optionalText,
+    ZOOM_SDK_SECRET: optionalText,
+    ZOOM_WEBHOOK_SECRET_TOKEN: optionalText,
+    /** The licensed Zoom user (email or user id) that hosts every class. */
+    ZOOM_HOST_USER: optionalText,
+    /** Meeting SDK for Web version loaded by the classroom page (Zoom CDN). */
+    ZOOM_SDK_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).default('6.10.5'),
+    ZOOM_API_BASE_URL: z.string().url().default('https://api.zoom.us/v2'),
+    ZOOM_OAUTH_URL: z.string().url().default('https://zoom.us/oauth/token'),
+
     MEDIA_SIGNING_SECRET: secret,
     MEDIA_URL_TTL_SECONDS: z.coerce
       .number()
@@ -142,6 +163,15 @@ export const EnvSchema = z
       for (const key of ['SMTP_USER', 'SMTP_PASS', 'MAIL_FROM'] as const) {
         if (!env[key]) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: 'required when SMTP_HOST is set' });
       }
+    }
+    const zoomKeys = ['ZOOM_ACCOUNT_ID', 'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET', 'ZOOM_SDK_KEY', 'ZOOM_SDK_SECRET', 'ZOOM_WEBHOOK_SECRET_TOKEN', 'ZOOM_HOST_USER'] as const;
+    if (env.LIVE_PROVIDER === 'zoom') {
+      for (const key of zoomKeys) {
+        if (!env[key]) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: 'required when LIVE_PROVIDER=zoom' });
+      }
+    }
+    if (env.NODE_ENV === 'production' && env.LIVE_PROVIDER === 'mock') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['LIVE_PROVIDER'], message: 'the mock meeting is for development only' });
     }
     if (env.NODE_ENV === 'production' && env.DEV_UNLOCK_LESSONS) {
       ctx.addIssue({

@@ -133,6 +133,13 @@ model User {
 
   examSessions ExamSession[]
 
+  hostedLiveClasses     LiveClass[]             @relation("LiveClassHost")
+  liveQuestions         LiveQuestion[]          @relation("LiveQuestionAsker")
+  answeredLiveQuestions LiveQuestion[]          @relation("LiveQuestionAnswerer")
+  liveAttendance        LiveAttendance[]
+  liveSegments          LiveAttendanceSegment[]
+  liveQuizLaunches      LiveQuizLaunch[]
+
   @@index([role, deletedAt, blockedAt])
 }
 
@@ -289,6 +296,7 @@ model Course {
   certificateTemplate CertificateTemplate?
   questionTopics      QuestionTopic[]
   entranceTopic       QuestionTopic?         @relation("EntranceTopic", fields: [entranceTopicId], references: [id], onDelete: SetNull)
+  liveClasses         LiveClass[]
 
   @@index([status, publishedAt])
   @@index([instructorId])
@@ -353,17 +361,19 @@ model Lesson {
   /// Soft delete (curriculum trash). Learner progress and attempts are kept.
   deletedAt        DateTime?
 
-  course          Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  chapter         Chapter                @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  mediaAsset      MediaAsset?            @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
-  questions       QuizQuestion[]
-  progress        LessonProgress[]
-  attempts        QuizAttempt[]
-  submissions     AssignmentSubmission[]
-  imagingCase     ImagingCase?
-  imagingImages   ImagingImage[]
-  imagingAttempts ImagingAttempt[]
-  examSessions    ExamSession[]
+  course           Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  chapter          Chapter                @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  mediaAsset       MediaAsset?            @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  questions        QuizQuestion[]
+  progress         LessonProgress[]
+  attempts         QuizAttempt[]
+  submissions      AssignmentSubmission[]
+  imagingCase      ImagingCase?
+  imagingImages    ImagingImage[]
+  imagingAttempts  ImagingAttempt[]
+  examSessions     ExamSession[]
+  liveClasses      LiveClass[]
+  liveQuizLaunches LiveQuizLaunch[]
 
   @@index([chapterId, position])
   @@index([courseId])
@@ -758,18 +768,22 @@ model CertificateTemplate {
 }
 
 model QuizAttempt {
-  id           String   @id @default(uuid()) @db.Uuid
-  userId       String   @db.Uuid
-  lessonId     String   @db.Uuid
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @db.Uuid
+  lessonId         String   @db.Uuid
   /// { [questionId]: optionId[] }
-  answers      Json
-  scorePercent Int
-  passed       Boolean
-  createdAt    DateTime @default(now())
+  answers          Json
+  scorePercent     Int
+  passed           Boolean
+  createdAt        DateTime @default(now())
+  /// Set when the attempt was a quiz launched during a live class (one per learner per launch).
+  liveQuizLaunchId String?  @db.Uuid
 
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson         Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  liveQuizLaunch LiveQuizLaunch? @relation(fields: [liveQuizLaunchId], references: [id], onDelete: SetNull)
 
+  @@unique([liveQuizLaunchId, userId])
   @@index([userId, lessonId, createdAt])
 }
 
@@ -1083,6 +1097,10 @@ enum NotificationKind {
   ASSIGNMENT_REVIEWED
   WORKING_REVIEWED
   CONTACT_MESSAGE
+  LIVE_CLASS_SCHEDULED
+  LIVE_CLASS_RESCHEDULED
+  LIVE_CLASS_CANCELLED
+  LIVE_CLASS_STARTED
 }
 
 /// In-app notifications (bell in the header). The text is built in the browser
@@ -1102,4 +1120,140 @@ model Notification {
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
+}
+
+// ---- Live classes (Zoom Meeting SDK inside the LMS) --------------------------------------
+
+enum LiveClassStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+  CANCELLED
+}
+
+/// ZOOM: a real Zoom meeting. MOCK: development stand-in when Zoom credentials are missing (refused in production).
+enum LiveProvider {
+  ZOOM
+  MOCK
+}
+
+enum LiveAttendanceSource {
+  /// meeting.participant_joined / _left webhooks (customer_key = our user id).
+  ZOOM
+  /// The classroom tab's heartbeat while the learner is in the meeting.
+  HEARTBEAT
+}
+
+/// A scheduled live class of a course. Learners and staff attend inside the LMS (Zoom Meeting SDK).
+model LiveClass {
+  id                String          @id @default(uuid()) @db.Uuid
+  courseId          String          @db.Uuid
+  /// Optional LIVE_CLASS lesson in the curriculum; attending completionPercent of the class completes it.
+  lessonId          String?         @db.Uuid
+  hostId            String?         @db.Uuid
+  title             String
+  description       String?
+  startsAt          DateTime
+  durationMin       Int
+  status            LiveClassStatus @default(SCHEDULED)
+  provider          LiveProvider
+  /// Zoom meeting number and passcode. Never sent to the browser except inside a join payload.
+  zoomMeetingId     String?         @unique
+  zoomPassword      String?
+  completionPercent Int             @default(75)
+  startedAt         DateTime?
+  endedAt           DateTime?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  /// Bumped on every change learners or staff must see (questions, answers, quiz, status).
+  version           Int             @default(0)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  course       Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson       Lesson?                 @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  host         User?                   @relation("LiveClassHost", fields: [hostId], references: [id], onDelete: SetNull)
+  questions    LiveQuestion[]
+  attendance   LiveAttendance[]
+  segments     LiveAttendanceSegment[]
+  quizLaunches LiveQuizLaunch[]
+
+  @@index([courseId, startsAt])
+  @@index([status, startsAt])
+  @@index([lessonId])
+}
+
+/// A learner's question in a live class and the instructor's answer.
+model LiveQuestion {
+  id           String    @id @default(uuid()) @db.Uuid
+  liveClassId  String    @db.Uuid
+  userId       String    @db.Uuid
+  text         String
+  answer       String?
+  answeredById String?   @db.Uuid
+  answeredAt   DateTime?
+  /// Hidden by staff (off-topic, PC-PNDT); the asker still sees it.
+  hiddenAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  liveClass  LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  user       User      @relation("LiveQuestionAsker", fields: [userId], references: [id], onDelete: Cascade)
+  answeredBy User?     @relation("LiveQuestionAnswerer", fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@index([liveClassId, createdAt])
+}
+
+/// One stretch of time a learner was in the meeting, from Zoom webhooks or LMS heartbeats.
+model LiveAttendanceSegment {
+  id            String               @id @default(uuid()) @db.Uuid
+  liveClassId   String               @db.Uuid
+  userId        String               @db.Uuid
+  source        LiveAttendanceSource
+  joinedAt      DateTime
+  /// null while still in the meeting.
+  leftAt        DateTime?
+  /// Zoom participant_uuid, to match a leave event with its join.
+  participantId String?
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([liveClassId, userId, source])
+}
+
+/// Per-learner attendance summary, recomputed from the segments.
+model LiveAttendance {
+  liveClassId String    @db.Uuid
+  userId      String    @db.Uuid
+  firstJoinAt DateTime
+  lastLeaveAt DateTime?
+  lastSeenAt  DateTime
+  durationSec Int       @default(0)
+  percent     Int       @default(0)
+  updatedAt   DateTime  @updatedAt
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([liveClassId, userId])
+}
+
+/// A course quiz (QUIZ lesson) launched during a live class, open until closesAt.
+model LiveQuizLaunch {
+  id           String    @id @default(uuid()) @db.Uuid
+  liveClassId  String    @db.Uuid
+  lessonId     String    @db.Uuid
+  launchedById String?   @db.Uuid
+  launchedAt   DateTime  @default(now())
+  closesAt     DateTime
+  /// Closed early by the instructor (or when the class ended).
+  closedAt     DateTime?
+
+  liveClass  LiveClass     @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  lesson     Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  launchedBy User?         @relation(fields: [launchedById], references: [id], onDelete: SetNull)
+  attempts   QuizAttempt[]
+
+  @@index([liveClassId, launchedAt])
 }

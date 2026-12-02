@@ -529,7 +529,7 @@ function ChapterDialog({
 interface LessonValues {
   title: string;
   description: string | null;
-  kind: 'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING';
+  kind: 'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING' | 'LIVE_CLASS';
   isPreview: boolean;
   mediaAssetId: string | null;
   skippable: boolean;
@@ -583,7 +583,7 @@ function LessonDialog({
     title: existing?.title ?? '',
     description: existing?.description ?? null,
     kind:
-      (['VIDEO', 'PDF', 'QUIZ', 'ASSIGNMENT', 'IMAGING'] as const).find(
+      (['VIDEO', 'PDF', 'QUIZ', 'ASSIGNMENT', 'IMAGING', 'LIVE_CLASS'] as const).find(
         (k) => k === existing?.kind,
       ) ?? 'VIDEO',
     isPreview: existing?.isPreview ?? firstVideo,
@@ -675,8 +675,10 @@ function LessonDialog({
               <option value="QUIZ">{tCommon('kind.QUIZ')}</option>
               <option value="ASSIGNMENT">{tCommon('kind.ASSIGNMENT')}</option>
               <option value="IMAGING">{tCommon('kind.IMAGING')}</option>
+              <option value="LIVE_CLASS">{tCommon('kind.LIVE_CLASS')}</option>
             </Select>
           </div>
+          {values.kind === 'LIVE_CLASS' ? <p className="text-sm text-muted-foreground">{t('liveClassLessonHint')}</p> : null}
 
           {usesFile ? (
             <FileUpload
