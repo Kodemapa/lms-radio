@@ -232,6 +232,11 @@ export class LearningService {
     if (dto.completed !== undefined && !SELF_COMPLETE.has(lesson.kind)) {
       throw new BadRequestException('Quizzes and assignments are completed by passing or submitting them');
     }
+    // A live-class lesson with classes scheduled is completed by attending (LiveAttendanceService).
+    if (dto.completed !== undefined && lesson.kind === 'LIVE_CLASS' && !manager) {
+      const linked = await this.prisma.liveClass.count({ where: { lessonId, status: { not: 'CANCELLED' } } });
+      if (linked > 0) throw new ConflictException({ code: 'LIVE_ATTENDANCE_REQUIRED' });
+    }
     let positionSec = dto.positionSec;
     if (lesson.kind === 'VIDEO') {
       const checkpoints = await this.checkpointsFor(user, lessonId);

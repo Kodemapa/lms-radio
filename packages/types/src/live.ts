@@ -1,0 +1,332 @@
+import { z } from 'zod';
+
+/**
+ * Live classes (Zoom Meeting SDK inside the LMS), real-time Q&A, live quizzes and
+ * attendance. See docs/02-ARCHITECTURE.md → "Live classes".
+ */
+
+export const LIVE_CLASS_STATUSES = ['SCHEDULED', 'LIVE', 'ENDED', 'CANCELLED'] as const;
+export const LiveClassStatusSchema = z.enum(LIVE_CLASS_STATUSES);
+export type LiveClassStatus = z.infer<typeof LiveClassStatusSchema>;
+
+/** ZOOM: a real meeting. MOCK: development stand-in used when Zoom credentials are missing. */
+export const LIVE_PROVIDERS = ['ZOOM', 'MOCK'] as const;
+export const LiveProviderSchema = z.enum(LIVE_PROVIDERS);
+export type LiveProvider = z.infer<typeof LiveProviderSchema>;
+
+/** Limits shared by the forms and the API. */
+export const LIVE_LIMITS = {
+  titleMax: 150,
+  descriptionMax: 2000,
+  durationMinMin: 10,
+  durationMinMax: 600,
+  questionMax: 1000,
+  answerMax: 2000,
+  quizSecondsMin: 30,
+  quizSecondsMax: 3 * 60 * 60,
+  /** Default share of the class a learner must attend for the linked lesson to complete. */
+  defaultCompletionPercent: 75,
+  cancelReasonMax: 300,
+} as const;
+
+/**
+ * Attendance tuning. The classroom tab sends a heartbeat every `heartbeatSec` while the
+ * learner is in the meeting; a gap longer than `heartbeatGapSec` starts a new segment.
+ * The gap is generous because browsers slow timers in background tabs (the learner may be
+ * answering a live quiz in another tab), and Zoom's own join/leave webhooks fill the rest.
+ */
+export const LIVE_ATTENDANCE = {
+  heartbeatSec: 20,
+  heartbeatGapSec: 150,
+} as const;
+
+/** How long a long-poll for classroom changes may wait. */
+export const LIVE_POLL_WAIT_MS = 25_000;
+/** A live quiz submission may arrive this long after the timer (auto-submit, network). */
+export const LIVE_QUIZ_GRACE_MS = 30_000;
+
+// ---- Attendance maths (pure, used by the API and tests) --------------------------------
+
+export interface TimeSegment {
+  joinedAt: Date;
+  /** null: still in the meeting. */
+  leftAt: Date | null;
+}
+
+/**
+ * Seconds a learner attended inside the class window: the union of every segment (Zoom
+ * join/leave and LMS heartbeats overlap; counting both would double the time), clipped to
+ * [start, end]. Open segments count up to `end`.
+ */
+export function attendedSeconds(segments: TimeSegment[], start: Date, end: Date): number {
+  const from = start.getTime();
+  const to = end.getTime();
+  if (to <= from) return 0;
+  const ranges = segments
+    .map((s) => [Math.max(from, s.joinedAt.getTime()), Math.min(to, (s.leftAt ?? end).getTime())] as const)
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  let total = 0;
+  let curStart = -1;
+  let curEnd = -1;
+  for (const [a, b] of ranges) {
+    if (a > curEnd) {
+      if (curEnd > curStart) total += curEnd - curStart;
+      curStart = a;
+      curEnd = b;
+    } else if (b > curEnd) {
+      curEnd = b;
+    }
+  }
+  if (curEnd > curStart) total += curEnd - curStart;
+  return Math.round(total / 1000);
+}
+
+/** Percentage of the class attended, 0–100. */
+export function attendancePercent(attendedSec: number, classSec: number): number {
+  if (classSec <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((attendedSec / classSec) * 100)));
+}
+
+/**
+ * The window attendance is measured against: from when the class actually started (or was
+ * scheduled to) until it ended; while it is live, until now.
+ */
+export function attendanceWindow(
+  cls: { startsAt: Date; durationMin: number; startedAt: Date | null; endedAt: Date | null; status: LiveClassStatus },
+  now: Date,
+): { start: Date; end: Date } {
+  const start = cls.startedAt ?? cls.startsAt;
+  const end = cls.endedAt ?? (cls.status === 'LIVE' ? now : new Date(cls.startsAt.getTime() + cls.durationMin * 60_000));
+  return { start, end: end < start ? start : end };
+}
+
+// ---- Instructor: scheduling -------------------------------------------------------------
+
+export const LiveClassInputSchema = z.object({
+  title: z.string().trim().min(1).max(LIVE_LIMITS.titleMax),
+  description: z.string().trim().max(LIVE_LIMITS.descriptionMax).nullable().optional(),
+  startsAt: z.string().datetime({ offset: true }),
+  durationMin: z.number().int().min(LIVE_LIMITS.durationMinMin).max(LIVE_LIMITS.durationMinMax),
+  /** A LIVE_CLASS lesson in the curriculum; attending enough of the class completes it. */
+  lessonId: z.string().uuid().nullable().optional(),
+  completionPercent: z.number().int().min(1).max(100).optional(),
+});
+export type LiveClassInput = z.infer<typeof LiveClassInputSchema>;
+
+export const LiveClassSummarySchema = z.object({
+  id: z.string().uuid(),
+  courseId: z.string().uuid(),
+  courseTitle: z.string(),
+  courseSlug: z.string(),
+  title: z.string(),
+  description: z.string().nullable(),
+  startsAt: z.string().datetime(),
+  durationMin: z.number().int(),
+  status: LiveClassStatusSchema,
+  provider: LiveProviderSchema,
+  lessonId: z.string().uuid().nullable(),
+  lessonTitle: z.string().nullable(),
+  completionPercent: z.number().int(),
+  startedAt: z.string().datetime().nullable(),
+  endedAt: z.string().datetime().nullable(),
+  cancelReason: z.string().nullable(),
+  hostName: z.string().nullable(),
+  /** Staff lists only: learners who joined, and open questions. */
+  attendeeCount: z.number().int().optional(),
+  openQuestionCount: z.number().int().optional(),
+  /** Learner lists only: my attendance so far. */
+  myPercent: z.number().int().nullable().optional(),
+});
+export type LiveClassSummary = z.infer<typeof LiveClassSummarySchema>;
+
+export const LiveClassListSchema = z.object({ items: z.array(LiveClassSummarySchema) });
+export type LiveClassList = z.infer<typeof LiveClassListSchema>;
+
+// ---- Classroom ----------------------------------------------------------------------------
+
+export const LiveQuestionSchema = z.object({
+  id: z.string().uuid(),
+  text: z.string(),
+  askedBy: z.string(),
+  mine: z.boolean(),
+  createdAt: z.string().datetime(),
+  answer: z.string().nullable(),
+  answeredBy: z.string().nullable(),
+  answeredAt: z.string().datetime().nullable(),
+  /** Staff only see hidden questions (learners never receive them, except their own). */
+  hidden: z.boolean(),
+});
+export type LiveQuestion = z.infer<typeof LiveQuestionSchema>;
+
+export const LiveActiveQuizSchema = z.object({
+  launchId: z.string().uuid(),
+  lessonId: z.string().uuid(),
+  title: z.string(),
+  questionCount: z.number().int(),
+  launchedAt: z.string().datetime(),
+  closesAt: z.string().datetime(),
+  /** Learner: already submitted. */
+  submitted: z.boolean(),
+  /** Staff: how many learners have submitted. */
+  submissions: z.number().int().optional(),
+});
+export type LiveActiveQuiz = z.infer<typeof LiveActiveQuizSchema>;
+
+export const LiveClassroomStateSchema = z.object({
+  version: z.number().int(),
+  status: LiveClassStatusSchema,
+  startsAt: z.string().datetime(),
+  startedAt: z.string().datetime().nullable(),
+  endedAt: z.string().datetime().nullable(),
+  serverNow: z.string().datetime(),
+  questions: z.array(LiveQuestionSchema),
+  activeQuiz: LiveActiveQuizSchema.nullable(),
+  /** Staff only: learners in the class right now. */
+  presentCount: z.number().int().optional(),
+});
+export type LiveClassroomState = z.infer<typeof LiveClassroomStateSchema>;
+
+export const LiveClassroomSchema = z.object({
+  liveClass: LiveClassSummarySchema,
+  /** HOST: course staff (starts/ends, answers, launches quizzes). ATTENDEE: learner. */
+  role: z.enum(['HOST', 'ATTENDEE']),
+  me: z.object({ displayName: z.string() }),
+  watermark: z.object({ displayName: z.string(), userRef: z.string(), sessionRef: z.string() }),
+});
+export type LiveClassroom = z.infer<typeof LiveClassroomSchema>;
+
+/** What the browser needs to join. Secrets (SDK secret, OAuth) never leave the API. */
+export const LiveJoinSchema = z.discriminatedUnion('mode', [
+  z.object({
+    mode: z.literal('ZOOM'),
+    sdkKey: z.string(),
+    signature: z.string(),
+    meetingNumber: z.string(),
+    password: z.string(),
+    userName: z.string(),
+    userEmail: z.string(),
+    /** Host only: lets the instructor start the meeting as host. */
+    zak: z.string().nullable(),
+    customerKey: z.string(),
+    sdkVersion: z.string(),
+  }),
+  z.object({ mode: z.literal('MOCK'), userName: z.string(), host: z.boolean() }),
+]);
+export type LiveJoin = z.infer<typeof LiveJoinSchema>;
+
+export const LiveQuestionInputSchema = z.object({ text: z.string().trim().min(1).max(LIVE_LIMITS.questionMax) });
+export const LiveAnswerInputSchema = z.object({ answer: z.string().trim().min(1).max(LIVE_LIMITS.answerMax) });
+
+// ---- Live quiz ----------------------------------------------------------------------------
+
+export const LiveQuizOptionSchema = z.object({
+  lessonId: z.string().uuid(),
+  title: z.string(),
+  chapterTitle: z.string(),
+  questionCount: z.number().int(),
+  passPercent: z.number().int(),
+});
+export const LiveQuizChoicesSchema = z.object({
+  quizzes: z.array(LiveQuizOptionSchema),
+  chapters: z.array(z.object({ id: z.string().uuid(), title: z.string() })),
+});
+export type LiveQuizChoices = z.infer<typeof LiveQuizChoicesSchema>;
+
+export const LiveQuizLaunchInputSchema = z.object({
+  lessonId: z.string().uuid(),
+  durationSec: z.number().int().min(LIVE_LIMITS.quizSecondsMin).max(LIVE_LIMITS.quizSecondsMax),
+});
+export type LiveQuizLaunchInput = z.infer<typeof LiveQuizLaunchInputSchema>;
+
+export const LiveQuizPaperSchema = z.object({
+  launchId: z.string().uuid(),
+  liveClassId: z.string().uuid(),
+  liveClassTitle: z.string(),
+  title: z.string(),
+  passPercent: z.number().int(),
+  closesAt: z.string().datetime(),
+  closed: z.boolean(),
+  serverNow: z.string().datetime(),
+  questions: z.array(
+    z.object({
+      id: z.string().uuid(),
+      text: z.string(),
+      allowMultiple: z.boolean(),
+      options: z.array(z.object({ id: z.string().uuid(), text: z.string() })),
+    }),
+  ),
+  /** My submission, if any (full review only once the quiz has closed). */
+  result: z
+    .object({
+      attemptId: z.string().uuid(),
+      scorePercent: z.number().int(),
+      passed: z.boolean(),
+      passPercent: z.number().int(),
+      createdAt: z.string().datetime(),
+      questions: z.array(
+        z.object({
+          questionId: z.string().uuid(),
+          correct: z.boolean(),
+          selectedOptionIds: z.array(z.string().uuid()),
+          correctOptionIds: z.array(z.string().uuid()),
+          explanation: z.string().nullable(),
+        }),
+      ),
+    })
+    .nullable(),
+  watermark: z.object({ displayName: z.string(), userRef: z.string(), sessionRef: z.string() }),
+});
+export type LiveQuizPaper = z.infer<typeof LiveQuizPaperSchema>;
+
+export const LiveQuizResultsSchema = z.object({
+  launchId: z.string().uuid(),
+  title: z.string(),
+  closesAt: z.string().datetime(),
+  closed: z.boolean(),
+  passPercent: z.number().int(),
+  rows: z.array(
+    z.object({
+      userId: z.string().uuid(),
+      displayName: z.string(),
+      scorePercent: z.number().int(),
+      passed: z.boolean(),
+      submittedAt: z.string().datetime(),
+    }),
+  ),
+  averageScore: z.number().int().nullable(),
+});
+export type LiveQuizResults = z.infer<typeof LiveQuizResultsSchema>;
+
+// ---- Attendance report ------------------------------------------------------------------
+
+export const LiveAttendanceRowSchema = z.object({
+  userId: z.string().uuid(),
+  displayName: z.string(),
+  firstJoinAt: z.string().datetime().nullable(),
+  lastLeaveAt: z.string().datetime().nullable(),
+  durationSec: z.number().int(),
+  percent: z.number().int(),
+  present: z.boolean(),
+  /** Live quizzes in this class: score per launch (null = not submitted). */
+  quizScores: z.array(z.number().int().nullable()),
+});
+export const LiveAttendanceReportSchema = z.object({
+  liveClass: LiveClassSummarySchema,
+  classDurationSec: z.number().int(),
+  enrolledCount: z.number().int(),
+  quizzes: z.array(z.object({ launchId: z.string().uuid(), title: z.string(), launchedAt: z.string().datetime() })),
+  rows: z.array(LiveAttendanceRowSchema),
+});
+export type LiveAttendanceReport = z.infer<typeof LiveAttendanceReportSchema>;
+
+/** Cross-tab messages between the classroom and its quiz tab (BroadcastChannel). */
+export const LIVE_TAB_CHANNEL = 'elms-live';
+export type LiveTabMessage =
+  | { type: 'quiz-submitted'; launchId: string; liveClassId: string; scorePercent: number }
+  | { type: 'return-to-class'; liveClassId: string };
+
+/** The window name the classroom tab gives itself, so the quiz tab can find and focus it. */
+export function liveClassWindowName(liveClassId: string): string {
+  return `elms-live-${liveClassId}`;
+}

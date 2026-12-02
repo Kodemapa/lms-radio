@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/instructor-api';
+import { LiveClassLesson } from '@/components/live/live-class-lesson';
 import { AssignmentLesson } from './assignment-lesson';
 import { PdfLesson } from './pdf-lesson';
 import { ExamLesson } from './exam-lesson';
@@ -34,6 +35,8 @@ export function LessonView({ lesson }: { lesson: PlayerLessonDetail }) {
   const [checkpointsDone, setCheckpointsDone] = useState(lesson.unlockedUntilSec === null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  /** LIVE_CLASS: classes are scheduled, so attendance (not a button) completes the lesson. */
+  const [liveScheduled, setLiveScheduled] = useState(false);
   const autoCompleted = useRef(lesson.progress.completed);
   const slug = lesson.course.slug;
 
@@ -111,6 +114,8 @@ export function LessonView({ lesson }: { lesson: PlayerLessonDetail }) {
     body = <QuizLesson lessonId={lesson.id} quiz={lesson.quiz} enrolled={lesson.enrolled} />;
   } else if (lesson.kind === 'IMAGING' && lesson.imaging) {
     body = <ImagingLesson lessonId={lesson.id} title={lesson.title} imaging={lesson.imaging} enrolled={lesson.enrolled} />;
+  } else if (lesson.kind === 'LIVE_CLASS') {
+    body = <LiveClassLesson lessonId={lesson.id} onLoaded={(count) => setLiveScheduled(count > 0)} />;
   } else if (lesson.kind === 'ASSIGNMENT' && lesson.assignment) {
     body = <AssignmentLesson lessonId={lesson.id} assignment={lesson.assignment} enrolled={lesson.enrolled} />;
   } else {
@@ -153,7 +158,7 @@ export function LessonView({ lesson }: { lesson: PlayerLessonDetail }) {
           <span />
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {lesson.enrolled && SELF_COMPLETE.has(lesson.kind) ? (
+          {lesson.enrolled && SELF_COMPLETE.has(lesson.kind) && !(lesson.kind === 'LIVE_CLASS' && liveScheduled) ? (
             <Button
               variant={completed ? 'outline' : 'default'}
               disabled={pending || (lesson.kind === 'VIDEO' && !checkpointsDone && !completed)}

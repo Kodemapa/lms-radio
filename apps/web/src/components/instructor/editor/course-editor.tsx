@@ -33,11 +33,12 @@ const StudentsTab = dynamic(() => import('../teaching/students-tab').then((m) =>
 const ReportsTab = dynamic(() => import('../teaching/reports-tab').then((m) => m.ReportsTab), { loading: TabLoading });
 const AnalyticsTab = dynamic(() => import('../teaching/analytics-tab').then((m) => m.AnalyticsTab), { loading: TabLoading });
 const TeamTab = dynamic(() => import('../teaching/team-tab').then((m) => m.TeamTab), { loading: TabLoading });
+const LiveClassesTab = dynamic(() => import('../../live/live-classes-tab').then((m) => m.LiveClassesTab), { loading: TabLoading });
 const TrashTab = dynamic(() => import('../teaching/trash-tab').then((m) => m.TrashTab), { loading: TabLoading });
 
 type BuildTab =
   'details' | 'curriculum' | 'bank' | 'entrance' | 'pricing' | 'certDesign' | 'publish';
-type TeachTab = 'students' | 'reports' | 'analytics' | 'team' | 'trash';
+type TeachTab = 'live' | 'students' | 'reports' | 'analytics' | 'team' | 'trash';
 type Tab = BuildTab | TeachTab;
 const BUILD_TABS: BuildTab[] = [
   'details',
@@ -48,7 +49,7 @@ const BUILD_TABS: BuildTab[] = [
   'certDesign',
   'publish',
 ];
-const TEACH_TABS: TeachTab[] = ['students', 'reports', 'analytics', 'team', 'trash'];
+const TEACH_TABS: TeachTab[] = ['live', 'students', 'reports', 'analytics', 'team', 'trash'];
 /** Owner-only build steps; the rest of the build tabs need edit rights. */
 const OWNER_TABS = new Set<Tab>(['pricing', 'publish']);
 
@@ -172,6 +173,9 @@ export function CourseEditor({
         </TabsContent>
         <TabsContent value="publish">
           <PublishTab course={course} onChange={setCourse} />
+        </TabsContent>
+        <TabsContent value="live">
+          <LiveClassesTab course={course} canEdit={canEdit} />
         </TabsContent>
         <TabsContent value="students">
           <StudentsTab courseId={course.id} />

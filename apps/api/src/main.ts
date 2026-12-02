@@ -14,7 +14,8 @@ import { onTraceSummary, tracingMode } from './observability/tracing';
 
 async function bootstrap(): Promise<void> {
   // Startup logs are held until the configured logger is in place, then written through it.
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+  // rawBody: Zoom webhook signatures are computed over the exact bytes received.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, rawBody: true });
   const config = app.get(AppConfigService);
   const logger = new AppLogger(
     config.get('LOG_LEVEL'),

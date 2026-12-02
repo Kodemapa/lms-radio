@@ -127,3 +127,33 @@ export function contactReceivedEmail(to: string, fromName: string, subject: stri
     action: { label: 'Open inbox', href: '/en/admin/messages' },
   };
 }
+
+/** Live class scheduled / moved / cancelled. `when` is already formatted for India (IST). */
+export function liveClassEmail(
+  to: string,
+  name: string,
+  change: 'SCHEDULED' | 'RESCHEDULED' | 'CANCELLED',
+  classTitle: string,
+  courseTitle: string,
+  when: string,
+  classroomHref: string,
+): MailMessage {
+  const subject =
+    change === 'SCHEDULED'
+      ? `Live class scheduled: "${classTitle}"`
+      : change === 'RESCHEDULED'
+        ? `Live class moved: "${classTitle}"`
+        : `Live class cancelled: "${classTitle}"`;
+  const line =
+    change === 'SCHEDULED'
+      ? `A live class "${classTitle}" for "${courseTitle}" is scheduled for ${when}. Join it inside the LMS; you don't need the Zoom app.`
+      : change === 'RESCHEDULED'
+        ? `The live class "${classTitle}" for "${courseTitle}" now starts at ${when}.`
+        : `The live class "${classTitle}" for "${courseTitle}" planned for ${when} was cancelled.`;
+  return {
+    to,
+    subject,
+    lines: [greet(name), line],
+    ...(change === 'CANCELLED' ? {} : { action: { label: 'Open live class', href: classroomHref } }),
+  };
+}

@@ -76,6 +76,13 @@ const nextConfig: NextConfig = {
         source: '/:locale/learn/:path*',
         headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), display-capture=()' }],
       },
+      // Live classes: the Zoom meeting runs inside our page, so the classroom may use the
+      // camera and microphone, and screen sharing (an instructor presenting slides).
+      // Everywhere else display-capture stays off.
+      {
+        source: '/:locale/live/:path*',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), display-capture=(self)' }],
+      },
     ];
   },
 };

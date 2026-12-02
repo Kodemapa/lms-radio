@@ -63,6 +63,15 @@ If the build or health check fails, inspect the GitHub Actions log and server PM
 pm2 logs gifs-web --lines 100
 ```
 
+## Live classes (Zoom)
+
+- Create the two Zoom apps and set the `ZOOM_*` variables in `apps/api/.env` as described in
+  [`docs/ZOOM-SETUP.md`](ZOOM-SETUP.md); production refuses the development mock meeting.
+- Run `pnpm --filter @obgyn/api db:deploy` to create the live-class tables.
+- Zoom's webhook URL is `<PUBLIC_API_URL>/zoom/webhook`; it must reach the API over HTTPS with the
+  request body unchanged.
+- The classroom long-polls for up to 25 s: keep proxy read timeouts above 30 s (nginx default 60 s).
+
 ## Proctored exams (live camera)
 
 Learners' cameras stream straight to the proctor's browser (WebRTC); nothing passes through or is stored on the server.

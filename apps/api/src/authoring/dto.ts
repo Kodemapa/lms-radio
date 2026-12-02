@@ -144,8 +144,9 @@ export class LessonDto {
   @MaxLength(2000)
   description: string | null;
 
-  @IsIn(['VIDEO', 'PDF', 'QUIZ', 'ASSIGNMENT', 'IMAGING'])
-  kind: 'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING';
+  /** LIVE_CLASS: a placeholder in the curriculum; classes are scheduled on the Live classes tab. */
+  @IsIn(['VIDEO', 'PDF', 'QUIZ', 'ASSIGNMENT', 'IMAGING', 'LIVE_CLASS'])
+  kind: 'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING' | 'LIVE_CLASS';
 
   @IsBoolean()
   isPreview: boolean;

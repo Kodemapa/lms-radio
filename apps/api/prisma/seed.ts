@@ -742,8 +742,24 @@ async function main() {
     lessonsCreated += 2;
   }
 
+  // A live class tomorrow at 10:00 IST (development mock meeting: no Zoom credentials in
+  // seed environments). Instructors schedule real ones from the course's Live classes tab.
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const startsAt = new Date(`${tomorrow.toISOString().slice(0, 10)}T10:00:00+05:30`);
+  await prisma.liveClass.create({
+    data: {
+      courseId: course.id,
+      hostId: institute.id,
+      title: 'Live case discussion: first-trimester scan',
+      description: 'Bring your questions on NT measurement and the 11–13+6 week scan. Ask in the Q&A panel during the class.',
+      startsAt,
+      durationMin: 60,
+      provider: 'MOCK',
+    },
+  });
+
   console.log(
-    `Removed ${removed.count} old course(s). Seeded "${course.title}": ${MODULES.length} modules, ${classNo} classes, ${lessonsCreated} lessons.`,
+    `Removed ${removed.count} old course(s). Seeded "${course.title}": ${MODULES.length} modules, ${classNo} classes, ${lessonsCreated} lessons, 1 live class.`,
   );
 }
 

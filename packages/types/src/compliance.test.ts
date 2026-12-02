@@ -53,6 +53,8 @@ describe('findFetalSexDeterminationText', () => {
     'Is it a boy or girl? Tips for sonologists',
     'भ्रूण का लिंग कैसे पता करें',
     'लिंग जाँच की तकनीक',
+    'Can you tell the gender of the fetus from this scan?',
+    'What is the sex of my baby?',
   ])('flags %p', (text) => expect(findFetalSexDeterminationText(text).length).toBeGreaterThan(0));
 
   it.each([
@@ -60,6 +62,7 @@ describe('findFetalSexDeterminationText', () => {
     'Sexually transmitted infections in pregnancy',
     'Gender-sensitive communication with patients',
     'Placental localisation and cervical length',
+    'Gender of the patient and age of the mother',
   ])('allows %p', (text) => expect(findFetalSexDeterminationText(text)).toEqual([]));
 });
 
