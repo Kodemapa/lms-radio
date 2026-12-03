@@ -1,10 +1,10 @@
 'use client';
 
 import { canEditCourse, ownsCourse, type CategoryNode, type InstructorCourse } from '@obgyn/types';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@obgyn/ui';
-import { Lock, Pencil } from 'lucide-react';
+import { Button, Progress, Tabs, TabsContent, TabsList, TabsTrigger } from '@obgyn/ui';
+import { ArrowLeft, ArrowRight, Check, Lock, Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { StatusBadge } from '../status-badge';
 import { DetailsTab } from './details-tab';
@@ -74,7 +74,7 @@ export function CourseEditor({
   const [course, setCourse] = useState(initial);
   const canEdit = canEditCourse(course.myRole);
   const isOwner = ownsCourse(course.myRole);
-  const buildTabs = canEdit ? BUILD_TABS.filter((tab) => isOwner || !OWNER_TABS.has(tab)) : [];
+  const buildTabs = useMemo(() => (canEdit ? BUILD_TABS.filter((tab) => isOwner || !OWNER_TABS.has(tab)) : []), [canEdit, isOwner]);
   const teachTabs = TEACH_TABS.filter((tab) => tab !== 'trash' || canEdit);
   const allowed: Tab[] = [...buildTabs, ...teachTabs];
   const [tab, setTab] = useState<Tab>(
@@ -84,11 +84,22 @@ export function CourseEditor({
         ? 'details'
         : 'students',
   );
-  // Keep the selected tab visible in the sideways-scrolling row on phones.
+  // Keep the selected step / tab visible in the sideways-scrolling rows on phones.
+  const stepList = useRef<HTMLDivElement>(null);
   const tabList = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    tabList.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    for (const list of [stepList.current, tabList.current]) {
+      list?.querySelector('[data-state="active"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   }, [tab]);
+  // The setup step shown in the progress card: the open one, or the last one opened while
+  // a teaching tab (Students, Reports…) is showing.
+  const [lastStep, setLastStep] = useState<BuildTab>(buildTabs.includes(tab as BuildTab) ? (tab as BuildTab) : (buildTabs[0] ?? 'details'));
+  useEffect(() => {
+    if (buildTabs.includes(tab as BuildTab)) setLastStep(tab as BuildTab);
+  }, [tab, buildTabs]);
+  const stepIndex = Math.max(0, buildTabs.indexOf(lastStep));
+  const onStep = buildTabs.includes(tab as BuildTab);
   const locked = course.status === 'IN_REVIEW' || course.status === 'RETIRED';
 
   return (
@@ -105,7 +116,7 @@ export function CourseEditor({
           <Lock aria-hidden className="size-4 shrink-0" />
           {t('editor.locked')}
         </p>
-      ) : course.status === 'PUBLISHED' ? (
+      ) : course.status === 'PUBLISHED' && canEdit ? (
         <p
           role="status"
           className="flex items-center gap-2 rounded-xl bg-primary-light p-3 text-sm text-primary"
@@ -116,31 +127,77 @@ export function CourseEditor({
       ) : null}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-        {/* Phones: one row that scrolls sideways (the active tab is kept in view);
-            wider screens: the row wraps. */}
+        {buildTabs.length ? (
+          <section aria-labelledby="setup-progress" className="flex flex-col gap-3 surface p-4 md:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p id="setup-progress" className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-sm font-medium text-muted-foreground">
+                  {t('editor.stepOf', { current: stepIndex + 1, total: buildTabs.length })}
+                </span>
+                <span className="text-lg font-semibold">{t(`editor.tabs.${lastStep}`)}</span>
+              </p>
+              <div className="flex gap-2">
+                {onStep ? (
+                  <>
+                    <Button variant="outline" size="sm" disabled={stepIndex === 0} onClick={() => setTab(buildTabs[stepIndex - 1]!)}>
+                      <ArrowLeft aria-hidden className="size-4" />
+                      {t('editor.previousStep')}
+                    </Button>
+                    {stepIndex < buildTabs.length - 1 ? (
+                      <Button size="sm" onClick={() => setTab(buildTabs[stepIndex + 1]!)}>
+                        {t('editor.nextStep')}
+                        <ArrowRight aria-hidden className="size-4" />
+                      </Button>
+                    ) : null}
+                  </>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={() => setTab(lastStep)}>
+                    {t('editor.backToSetup')}
+                  </Button>
+                )}
+              </div>
+            </div>
+            <Progress
+              value={((stepIndex + 1) / buildTabs.length) * 100}
+              aria-label={t('editor.stepOf', { current: stepIndex + 1, total: buildTabs.length })}
+            />
+            {/* The steps themselves: click any to jump there. Phones scroll sideways. */}
+            <TabsList
+              ref={stepList}
+              aria-label={t('editor.setupSteps')}
+              className="snap-x bg-transparent p-0 [mask-image:linear-gradient(90deg,#000_85%,transparent)] lg:flex-wrap lg:[mask-image:none]"
+            >
+              {buildTabs.map((value, index) => {
+                const passed = index < stepIndex;
+                return (
+                  <TabsTrigger key={value} value={value} className="shrink-0 snap-start px-2.5 text-sm">
+                    <span
+                      className={`me-2 inline-flex size-5 items-center justify-center rounded-full border text-[11px] ${passed ? 'border-primary bg-primary text-primary-foreground' : 'border-current'}`}
+                    >
+                      {passed ? <Check aria-hidden className="size-3" /> : index + 1}
+                    </span>
+                    {t(`editor.tabs.${value}`)}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </section>
+        ) : null}
+        {/* Teaching tools: their own row under the setup steps. */}
         <TabsList
           ref={tabList}
-          className="snap-x [mask-image:linear-gradient(90deg,#000_85%,transparent)] lg:flex-wrap lg:[mask-image:none]"
+          aria-label={t('editor.manageTabs')}
+          className={`snap-x [mask-image:linear-gradient(90deg,#000_85%,transparent)] lg:flex-wrap lg:[mask-image:none] ${buildTabs.length ? 'mt-4' : ''}`}
         >
-          {buildTabs.map((value, index) => (
+          {teachTabs.map((value) => (
             <TabsTrigger key={value} value={value} className="shrink-0 snap-start">
-              <span className="me-2 inline-flex size-6 items-center justify-center rounded-full border border-current text-xs">
-                {index + 1}
-              </span>
               {t(`editor.tabs.${value}`)}
             </TabsTrigger>
           ))}
-          {/* Teaching tools stay together when the row wraps. */}
-          <span className="flex shrink-0 items-center lg:flex-wrap">
-            {buildTabs.length ? <span aria-hidden className="mx-1 h-6 w-px bg-border" /> : null}
-            {teachTabs.map((value) => (
-              <TabsTrigger key={value} value={value} className="shrink-0 snap-start">
-                {t(`editor.tabs.${value}`)}
-              </TabsTrigger>
-            ))}
-          </span>
         </TabsList>
-        {!isOwner ? (
+        {course.myRole === 'ADMIN' ? (
+          <p className="mt-3 text-sm text-muted-foreground">{t('editor.adminViewOnly')}</p>
+        ) : !isOwner ? (
           <p className="mt-3 text-sm text-muted-foreground">
             {t('editor.yourRole', { role: t(`editor.roles.${course.myRole}`) })}
           </p>

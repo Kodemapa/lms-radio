@@ -994,6 +994,13 @@
         "GRADER": "Grader"
       },
       "yourRole": "You are a {role} on this course.",
+      "stepOf": "Step {current} of {total}",
+      "previousStep": "Previous",
+      "nextStep": "Next step",
+      "backToSetup": "Back to course setup",
+      "setupSteps": "Course setup steps",
+      "manageTabs": "Manage the course",
+      "adminViewOnly": "You're viewing this course as an admin. Only its instructors can change it; you can approve or reject it in Admin → Course review.",
       "topicHint": "Used for the strengths and weaknesses in student reports.",
       "toast": {
         "chapterAdded": "Chapter added.",
