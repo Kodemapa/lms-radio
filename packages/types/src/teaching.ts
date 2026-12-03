@@ -14,10 +14,13 @@ export type CourseRole = z.infer<typeof CourseRoleSchema>;
 export const CollaboratorRoleSchema = z.enum(['EDITOR', 'GRADER']);
 export type CollaboratorRole = z.infer<typeof CollaboratorRoleSchema>;
 
-/** What each course role may do (mirrors the API's CoursePermissions). */
+/**
+ * What each course role may do (mirrors the API's CoursePermissions). ADMIN reviews and grades
+ * but doesn't edit other people's courses; an admin's own course gives them OWNER.
+ */
 export const COURSE_ROLE_CAN = {
-  edit: ['ADMIN', 'OWNER', 'EDITOR'],
-  own: ['ADMIN', 'OWNER'],
+  edit: ['OWNER', 'EDITOR'],
+  own: ['OWNER'],
 } as const satisfies Record<string, readonly CourseRole[]>;
 
 export const canEditCourse = (role: CourseRole) => (COURSE_ROLE_CAN.edit as readonly CourseRole[]).includes(role);

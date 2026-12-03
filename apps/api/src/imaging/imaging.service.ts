@@ -112,7 +112,8 @@ export class ImagingService {
     if (!(value > 0 && value < 100)) throw new BadRequestException('mm per pixel must be between 0 and 100');
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: assetId } });
     if (!asset || asset.kind !== 'DICOM' || !asset.dicomMeta) throw new NotFoundException();
-    if (asset.ownerId !== user.userId && user.role !== 'ADMIN') throw new ForbiddenException();
+    // Only the uploader rescales an image (admins don't edit other people's course content).
+    if (asset.ownerId !== user.userId) throw new ForbiddenException();
     const { bytes, meta } = setPixelSpacing(await this.storage.readBuffer(asset.storageKey), value);
     const body = new Uint8Array(bytes);
     await this.storage.putBuffer(asset.storageKey, body, DICOM_MIME);

@@ -137,7 +137,7 @@ export default async function CourseReviewStatusPage({
               {t('editCourse')}
             </Link>
           ) : null}
-          {course.status === 'DRAFT' && (course.myRole === 'OWNER' || course.myRole === 'ADMIN') ? (
+          {course.status === 'DRAFT' && course.myRole === 'OWNER' ? (
             <Link
               href={`/instructor/courses/${course.id}?tab=publish`}
               className={`${button} bg-primary text-primary-foreground hover:bg-primary-hover`}

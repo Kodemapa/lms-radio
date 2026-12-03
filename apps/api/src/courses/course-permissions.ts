@@ -13,11 +13,16 @@ export type CourseRole = 'ADMIN' | 'OWNER' | 'EDITOR' | 'GRADER';
  */
 export type CourseNeed = 'view' | 'grade' | 'edit' | 'own';
 
+/**
+ * Admins review courses (see everything, grade, approve/reject in Admin → Course review) but
+ * don't change other people's courses: editing is for the owner and co-instructors. A course
+ * an admin created themselves is theirs to edit (they are its OWNER).
+ */
 const ALLOWED: Record<CourseNeed, readonly CourseRole[]> = {
   view: ['ADMIN', 'OWNER', 'EDITOR', 'GRADER'],
   grade: ['ADMIN', 'OWNER', 'EDITOR', 'GRADER'],
-  edit: ['ADMIN', 'OWNER', 'EDITOR'],
-  own: ['ADMIN', 'OWNER'],
+  edit: ['OWNER', 'EDITOR'],
+  own: ['OWNER'],
 };
 
 export function allows(role: CourseRole | null, need: CourseNeed): boolean {
@@ -34,8 +39,9 @@ export class CoursePermissions {
   constructor(private readonly prisma: PrismaService) {}
 
   async role(user: AuthUser, course: { id: string; instructorId: string | null }): Promise<CourseRole | null> {
-    if (user.role === 'ADMIN') return 'ADMIN';
+    // Ownership first: an admin who created a course manages it as its owner.
     if (course.instructorId === user.userId) return 'OWNER';
+    if (user.role === 'ADMIN') return 'ADMIN';
     if (user.role !== 'FACULTY') return null;
     const collaborator = await this.prisma.courseCollaborator.findUnique({
       where: { courseId_userId: { courseId: course.id, userId: user.userId } },
@@ -62,10 +68,10 @@ export class CoursePermissions {
 
   /**
    * Courses where the user has at least `need`, for lists and queues.
-   * Returns null for admins (all courses).
+   * Returns null when it is every course (admins viewing or grading).
    */
   async courseIds(user: AuthUser, need: CourseNeed): Promise<string[] | null> {
-    if (user.role === 'ADMIN') return null;
+    if (user.role === 'ADMIN' && ALLOWED[need].includes('ADMIN')) return null;
     const [owned, shared] = await Promise.all([
       this.prisma.course.findMany({ where: { instructorId: user.userId }, select: { id: true } }),
       user.role === 'FACULTY'

@@ -15,7 +15,7 @@ function setup(collaborator: { role: 'EDITOR' | 'GRADER'; status: 'PENDING' | 'A
 }
 
 describe('CoursePermissions', () => {
-  it('gives owners and admins everything', async () => {
+  it('recognises owners and admins (what each may do is tested below)', async () => {
     const perms = setup(null);
     expect(await perms.role(user('owner'), COURSE)).toBe('OWNER');
     expect(await perms.role(user('a', 'ADMIN'), COURSE)).toBe('ADMIN');
@@ -43,5 +43,52 @@ describe('CoursePermissions', () => {
   it('assert() refuses what the role does not allow', async () => {
     await expect(setup({ role: 'GRADER', status: 'ACCEPTED' }).assert(user('g'), 'c1', 'edit')).rejects.toBeInstanceOf(ForbiddenException);
     await expect(setup({ role: 'GRADER', status: 'ACCEPTED' }).assert(user('g'), 'c1', 'grade')).resolves.toMatchObject({ role: 'GRADER' });
+  });
+});
+
+const admin: AuthUser = { userId: 'admin-1', sessionId: 's', role: 'ADMIN' };
+const someoneElsesCourse = { id: 'c1', instructorId: 'faculty-1' };
+const adminsOwnCourse = { id: 'c2', instructorId: 'admin-1' };
+
+function setupAdmin() {
+  const prisma = {
+    courseCollaborator: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
+    course: { findMany: jest.fn().mockResolvedValue([{ id: 'c2' }]) },
+  };
+  return new CoursePermissions(prisma as unknown as PrismaService);
+}
+
+describe('admins review courses but do not edit other people’s courses', () => {
+  it('lets admins view and grade any course', async () => {
+    const permissions = setupAdmin();
+    await expect(permissions.can(admin, someoneElsesCourse, 'view')).resolves.toBe(true);
+    await expect(permissions.can(admin, someoneElsesCourse, 'grade')).resolves.toBe(true);
+  });
+
+  it('refuses admins editing or owning actions on someone else’s course', async () => {
+    const permissions = setupAdmin();
+    await expect(permissions.role(admin, someoneElsesCourse)).resolves.toBe('ADMIN');
+    await expect(permissions.can(admin, someoneElsesCourse, 'edit')).resolves.toBe(false);
+    await expect(permissions.can(admin, someoneElsesCourse, 'own')).resolves.toBe(false);
+  });
+
+  it('treats an admin as the owner of a course they created', async () => {
+    const permissions = setupAdmin();
+    await expect(permissions.role(admin, adminsOwnCourse)).resolves.toBe('OWNER');
+    await expect(permissions.can(admin, adminsOwnCourse, 'edit')).resolves.toBe(true);
+    await expect(permissions.can(admin, adminsOwnCourse, 'own')).resolves.toBe(true);
+  });
+
+  it('lists every course for admins viewing, only their own for editing', async () => {
+    const permissions = setupAdmin();
+    await expect(permissions.courseIds(admin, 'view')).resolves.toBeNull();
+    await expect(permissions.courseIds(admin, 'edit')).resolves.toEqual(['c2']);
+  });
+
+  it('keeps co-instructor rights as before', () => {
+    expect(allows('EDITOR', 'edit')).toBe(true);
+    expect(allows('EDITOR', 'own')).toBe(false);
+    expect(allows('GRADER', 'edit')).toBe(false);
+    expect(allows('OWNER', 'own')).toBe(true);
   });
 });

@@ -109,7 +109,7 @@ export async function CoursesTable({ courses }: { courses: InstructorCourseRow[]
                     ) : null}
                     {course.status === 'DRAFT' &&
                     course.studentCount === 0 &&
-                    (course.myRole === 'OWNER' || course.myRole === 'ADMIN') ? (
+                    course.myRole === 'OWNER' ? (
                       <DeleteCourseButton id={course.id} title={course.title} />
                     ) : null}
                   </div>
