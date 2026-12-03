@@ -4,7 +4,7 @@ import { EntranceSettingsSchema, type EntranceSettings } from '@obgyn/types';
 import { Button, Input, Label, Select, Switch, toast } from '@obgyn/ui';
 import { AlertTriangle, Info } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { ApiClientError, api } from '@/lib/instructor-api';
 import { useBank } from './bank-tab';
 import { useTopics } from './topics';
@@ -20,12 +20,15 @@ export function EntranceTab({ courseId, locked }: { courseId: string; locked: bo
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
 
+  // Load once per course (a page refresh after any save must not discard unsaved edits).
+  const tCommonRef = useRef(tCommon);
+  tCommonRef.current = tCommon;
   useEffect(() => {
     // The schema drops the server's extra poolSize field (the pool is recomputed from the bank).
     api<Loaded>('GET', `instructor/courses/${courseId}/entrance`)
       .then((data) => setSettings(EntranceSettingsSchema.parse(data)))
-      .catch(() => setError(tCommon('genericError')));
-  }, [courseId, tCommon]);
+      .catch(() => setError(tCommonRef.current('genericError')));
+  }, [courseId]);
 
   if (!settings || !bank || !topics) return <p role="status">{error ?? tCommon('loading')}</p>;
   const pool = bank.filter((q) => !settings.topicId || q.topicId === settings.topicId).length;

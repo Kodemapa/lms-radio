@@ -4,7 +4,7 @@ import { CertificateTemplateSchema, type CertificateTemplate, type InstructorCou
 import { Button, Input, Label, Switch, Textarea, toast } from '@obgyn/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { api, courseApi } from '@/lib/instructor-api';
 import { CertificateView } from '../../certificate/certificate-view';
 import { FileUpload } from './file-upload';
@@ -58,11 +58,15 @@ export function CertificateTab({
     }
   };
 
+  // Load once per course. Not on every re-render: a save anywhere (e.g. uploading a signature)
+  // refreshes the page, and reloading here would throw away unsaved edits.
+  const tCommonRef = useRef(tCommon);
+  tCommonRef.current = tCommon;
   useEffect(() => {
     api('GET', `instructor/courses/${courseId}/certificate-template`)
       .then((data) => setTemplate(CertificateTemplateSchema.parse(data)))
-      .catch(() => setError(tCommon('genericError')));
-  }, [courseId, tCommon]);
+      .catch(() => setError(tCommonRef.current('genericError')));
+  }, [courseId]);
 
   if (!template) return <p role="status">{error ?? tCommon('loading')}</p>;
   const set = (patch: Partial<CertificateTemplate>) => {

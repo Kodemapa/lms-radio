@@ -104,11 +104,14 @@ export function QuestionsDialog({
     setEditing({ id: null, draft: { ...EMPTY, at: clock(Math.floor(player.current?.currentTime() ?? now)) } });
   };
 
+  // Load once per lesson (a page refresh after any save must not discard unsaved edits).
+  const tCommonRef = useRef(tCommon);
+  tCommonRef.current = tCommon;
   useEffect(() => {
     api('GET', `instructor/lessons/${lessonId}/questions`)
       .then((data) => setQuestions(parse(data)))
-      .catch(() => setError(tCommon('genericError')));
-  }, [lessonId, tCommon]);
+      .catch(() => setError(tCommonRef.current('genericError')));
+  }, [lessonId]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
