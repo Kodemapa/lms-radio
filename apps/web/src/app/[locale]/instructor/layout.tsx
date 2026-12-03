@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { type ReactNode } from 'react';
+import { AdminMobileNav } from '@/components/admin/admin-mobile-nav';
 import { SidebarNav } from '@/components/instructor/sidebar-nav';
 import { Brand } from '@/components/layout/brand';
 import { UserMenu } from '@/components/layout/user-menu';
@@ -42,7 +43,13 @@ export default async function InstructorLayout({
     <div className="page-glow flex min-h-dvh flex-col bg-background">
       <header className="site-header">
         <div className="flex h-[68px] items-center justify-between gap-4 px-4 lg:px-6">
-          <div className="flex min-w-0 items-center gap-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            {/* Phones and tablets: the menu slides in from the left (the sidebar shows from lg). */}
+            <AdminMobileNav
+              items={items}
+              hideFrom="lg"
+              labels={{ menu: tCommon('menu'), close: tCommon('close'), title: tCommon('instructorDashboard'), backToSite: t('nav.backToSite') }}
+            />
             <Brand name={tCommon('appName')} />
             <span className="hidden rounded-full bg-accent-light px-3 py-1 text-xs font-semibold text-accent-deep sm:inline">
               {tCommon('instructorDashboard')}
@@ -68,7 +75,7 @@ export default async function InstructorLayout({
         </div>
       </header>
       <div className="flex flex-1 flex-col lg:flex-row">
-        <aside className="surface m-3 p-2 lg:sticky lg:top-[84px] lg:m-4 lg:me-0 lg:w-64 lg:shrink-0 lg:self-start lg:p-3">
+        <aside className="surface m-3 hidden p-2 lg:sticky lg:block lg:top-[84px] lg:m-4 lg:me-0 lg:w-64 lg:shrink-0 lg:self-start lg:p-3">
           <SidebarNav items={items} label={tCommon('instructorDashboard')} />
           <Link
             href="/"
