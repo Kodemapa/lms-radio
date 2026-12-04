@@ -174,16 +174,27 @@ export function DicomViewer(props: Props) {
     if (!ready || !current) return;
     let cancelled = false;
     setStatus('loading');
+    // setStack can resolve before the image arrives; a failed download (missing file, expired
+    // link, network) is reported as an IMAGE_LOAD_ERROR event. Show the error instead of a black
+    // viewer that looks ready.
+    const { eventTarget, Enums } = current.cs.core;
+    const ours = new Set(imageIds);
+    const onLoadError = (event: Event) => {
+      const imageId = (event as CustomEvent<{ imageId?: string }>).detail?.imageId;
+      if (!cancelled && imageId && ours.has(imageId)) setStatus('error');
+    };
+    eventTarget.addEventListener(Enums.Events.IMAGE_LOAD_ERROR, onLoadError);
     current.viewport
       .setStack(imageIds, Math.min(Math.max(latest.current.frame - 1, 0), imageIds.length - 1))
       .then(() => {
         if (cancelled) return;
         current.viewport.render();
-        setStatus('ready');
+        setStatus((s) => (s === 'error' ? s : 'ready'));
       })
       .catch(() => !cancelled && setStatus('error'));
     return () => {
       cancelled = true;
+      eventTarget.removeEventListener(Enums.Events.IMAGE_LOAD_ERROR, onLoadError);
     };
   }, [ready, imageIds]);
 
@@ -222,9 +233,14 @@ export function DicomViewer(props: Props) {
   useEffect(() => {
     const current = engine.current;
     if (!current || status !== 'ready' || props.resetSignal === 0) return;
-    current.viewport.resetCamera();
-    current.viewport.resetProperties();
-    current.viewport.render();
+    // Never let a reset take the page down (Cornerstone throws when no image is loaded).
+    try {
+      current.viewport.resetCamera();
+      current.viewport.resetProperties();
+      current.viewport.render();
+    } catch {
+      // Nothing to reset yet.
+    }
   }, [props.resetSignal, status]);
 
   // ---- Coordinate transforms (image pixels ↔ canvas CSS pixels) -------------------
