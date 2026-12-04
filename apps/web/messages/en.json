@@ -3081,7 +3081,13 @@
   "Live": {
     "myTitle": "Live classes",
     "staffTitle": "Live classes",
-    "staffIntro": "Classes in every course you teach. Schedule new ones from a course's Live classes tab.",
+    "staffIntro": "Classes in every course you teach. Schedule a new one here or from a course's Live classes tab.",
+    "pickCourse": {
+      "title": "Schedule a live class",
+      "intro": "Which course is this class for? Its enrolled learners will be invited.",
+      "label": "Course",
+      "continue": "Continue"
+    },
     "noClasses": "No live classes here yet.",
     "myAttendance": "You attended {percent}% of this class.",
     "joinNow": "Join live class",
