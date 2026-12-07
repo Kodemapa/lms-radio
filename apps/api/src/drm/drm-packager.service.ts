@@ -55,12 +55,22 @@ export class DrmPackagerService implements OnApplicationBootstrap {
   /** Resume jobs interrupted by a restart. */
   async onApplicationBootstrap(): Promise<void> {
     if (!this.drm.enabled || this.config.get('NODE_ENV') === 'test') return;
-    void this.checkTools();
+    this.checkTools().catch((error: unknown) => this.logger.warn(`Couldn't check the video encryption tools: ${String(error)}`));
     const stale = await this.prisma.drmPackage.findMany({
       where: { status: { in: ['QUEUED', 'PACKAGING'] }, attempts: { lt: MAX_ATTEMPTS } },
       select: { assetId: true },
     });
-    for (const { assetId } of stale) void this.enqueue(assetId);
+    for (const { assetId } of stale) this.enqueueInBackground(assetId);
+  }
+
+  /**
+   * Fire-and-forget enqueue (e.g. from a playback request). A failure is logged; it must never
+   * become an unhandled rejection, which would stop the whole API process.
+   */
+  enqueueInBackground(assetId: string): void {
+    this.enqueue(assetId).catch((error: unknown) =>
+      this.logger.error(`Couldn't queue ${assetId} for packaging: ${String(error)}`),
+    );
   }
 
   /** Logs, at startup, whether the encryption tools can run, so a missing tool is noticed before an upload fails. */
@@ -78,10 +88,18 @@ export class DrmPackagerService implements OnApplicationBootstrap {
   /** Queue a video for packaging. Resolves when the job is queued, not when it finishes. */
   async enqueue(assetId: string, { force = false } = {}): Promise<void> {
     if (!this.drm.enabled || this.pending.has(assetId)) return;
-    const pkg = await this.drm.ensurePackage(assetId);
-    if (pkg.status === 'READY' && !force) return;
-    await this.prisma.drmPackage.update({ where: { assetId }, data: { status: 'QUEUED', error: null } });
+    // Claim the video before the first await: a player opening a video sends several requests
+    // at once, and they must not all create and queue the same package.
     this.pending.add(assetId);
+    let queued = false;
+    try {
+      const pkg = await this.drm.ensurePackage(assetId);
+      if (pkg.status === 'READY' && !force) return;
+      await this.prisma.drmPackage.update({ where: { assetId }, data: { status: 'QUEUED', error: null } });
+      queued = true;
+    } finally {
+      if (!queued) this.pending.delete(assetId);
+    }
     this.chain = this.chain
       .then(() => this.package(assetId))
       .catch((error: unknown) => this.logger.error(`DRM packaging failed for ${assetId}: ${String(error)}`))

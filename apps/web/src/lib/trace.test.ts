@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { forwardHeaders, passThrough } from './bff';
-import { childTraceparent, newTraceId, traceIdFrom, traceIdOf } from './trace';
+import { childTraceparent, logWeb, newTraceId, traceIdFrom, traceIdOf } from './trace';
 
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('trace context', () => {
   it('reads the trace ID of a W3C traceparent and rejects invalid ones', () => {
@@ -23,6 +25,18 @@ describe('trace context', () => {
     expect(traceIdOf(new Headers({ traceparent: `00-${TRACE}-00f067aa0ba902b7-01` }))).toBe(TRACE);
     expect(traceIdOf(new Headers())).toMatch(/^[\da-f]{32}$/);
     expect(newTraceId()).not.toBe(newTraceId());
+  });
+});
+
+describe('web logging', () => {
+  it('writes warnings to console.warn instead of console.error', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    logWeb('warn', 'web→api', 'GET /users/me 503');
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"level":"warn"'));
+    expect(error).not.toHaveBeenCalled();
   });
 });
 

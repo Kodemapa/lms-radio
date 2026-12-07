@@ -78,16 +78,19 @@ export default async function AdminApplicationsPage({
                   {format.dateTime(new Date(application.createdAt), { dateStyle: 'medium' })}
                 </span>
               </div>
-              <p className="font-medium">{application.headline}</p>
+              {/* Built-in answers can be empty when an admin hid that question. */}
+              {application.headline ? <p className="font-medium">{application.headline}</p> : null}
               <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
-                <span>{application.qualifications}</span>
-                <span>{t('experience', { years: application.experienceYears })}</span>
+                {application.qualifications ? <span>{application.qualifications}</span> : null}
+                {application.experienceYears !== null ? (
+                  <span>{t('experience', { years: application.experienceYears })}</span>
+                ) : null}
                 {application.registrationNumber ? (
                   <span>{t('registration', { number: application.registrationNumber })}</span>
                 ) : null}
                 <span>{application.applicant.email ?? application.applicant.phone}</span>
               </p>
-              <p className="whitespace-pre-line text-sm">{application.bio}</p>
+              {application.bio ? <p className="whitespace-pre-line text-sm">{application.bio}</p> : null}
               {Object.keys(application.answers).length ? (
                 <section aria-label={t('applicationAnswers')} className="rounded-xl bg-muted/50 p-4">
                   <h3 className="mb-2 font-semibold">{t('applicationAnswers')}</h3>

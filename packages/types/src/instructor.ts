@@ -298,11 +298,118 @@ export type UploadTicket = z.infer<typeof UploadTicketSchema>;
 
 // ---- Instructor applications ------------------------------------------------
 
+// ---- Instructor application: built-in questions ---------------------------------------
+
+/** The built-in questions on "Become an instructor", in form order. */
+export const STANDARD_APPLICATION_FIELD_KEYS = [
+  'headline',
+  'qualifications',
+  'experienceYears',
+  'registrationNumber',
+  'bio',
+] as const;
+export const StandardApplicationFieldKeySchema = z.enum(STANDARD_APPLICATION_FIELD_KEYS);
+export type StandardApplicationFieldKey = z.infer<typeof StandardApplicationFieldKeySchema>;
+
+/** Whether each built-in question is required before an admin changes it. */
+export const STANDARD_APPLICATION_FIELD_REQUIRED: Record<StandardApplicationFieldKey, boolean> = {
+  headline: true,
+  qualifications: true,
+  experienceYears: true,
+  registrationNumber: false,
+  bio: true,
+};
+
+/**
+ * A built-in question as an admin configured it (Admin → Application form fields).
+ * Answers live in fixed columns, so "delete" hides the question instead of removing it.
+ */
+export const StandardApplicationFieldSchema = z.object({
+  key: StandardApplicationFieldKeySchema,
+  /** The admin's wording; null shows the built-in (translated) label. */
+  label: z.string().nullable(),
+  /** Shown under the input; null shows the built-in hint (if any). */
+  helpText: z.string().nullable(),
+  required: z.boolean(),
+  /** Removed from the form by an admin; Restore brings it back. */
+  hidden: z.boolean(),
+});
+export type StandardApplicationField = z.infer<typeof StandardApplicationFieldSchema>;
+
+const blankToNull = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .default(null)
+    .transform((value) => (value ? value : null));
+
+export const StandardApplicationFieldUpdateSchema = z.object({
+  label: blankToNull(120).refine((value) => value === null || value.length >= 2, 'At least 2 characters'),
+  helpText: blankToNull(300),
+  required: z.boolean(),
+  hidden: z.boolean(),
+});
+export type StandardApplicationFieldUpdate = z.infer<typeof StandardApplicationFieldUpdateSchema>;
+
+/**
+ * Stored admin settings (a SiteSetting value keyed by question) → every built-in question in
+ * form order. Missing or malformed entries fall back to the shipped defaults.
+ */
+export function resolveStandardApplicationFields(stored: unknown): StandardApplicationField[] {
+  const saved = stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, unknown>) : {};
+  return STANDARD_APPLICATION_FIELD_KEYS.map((key) => {
+    const parsed = StandardApplicationFieldUpdateSchema.safeParse(saved[key]);
+    return parsed.success
+      ? { key, ...parsed.data }
+      : { key, label: null, helpText: null, required: STANDARD_APPLICATION_FIELD_REQUIRED[key], hidden: false };
+  });
+}
+
+type StandardAnswers = Pick<
+  InstructorApplicationInput,
+  'headline' | 'qualifications' | 'experienceYears' | 'registrationNumber' | 'bio'
+>;
+
+/** Required built-in questions left empty (hidden ones are never required). Same rule in the browser and the API. */
+export function missingStandardAnswers(
+  fields: readonly StandardApplicationField[],
+  input: StandardAnswers,
+): Partial<Record<StandardApplicationFieldKey, 'REQUIRED'>> {
+  const missing: Partial<Record<StandardApplicationFieldKey, 'REQUIRED'>> = {};
+  for (const field of fields) {
+    if (field.hidden || !field.required) continue;
+    const value = input[field.key];
+    if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
+      missing[field.key] = 'REQUIRED';
+    }
+  }
+  return missing;
+}
+
+/** Up to two decimal places, so "0.2" or "1.75" years of experience are accepted. */
+const hasAtMostTwoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+
+/** Empty is allowed here: whether a built-in question is required is an admin setting (see missingStandardAnswers). */
+const textAnswer = (min: number, max: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((value) => value === '' || value.length >= min, message);
+
 export const InstructorApplicationInputSchema = z.object({
-  headline: z.string().trim().min(5).max(120),
-  bio: z.string().trim().min(50, 'Tell us a little more (at least 50 characters)').max(3000),
-  qualifications: z.string().trim().min(2).max(500),
-  experienceYears: z.number().int().min(0).max(60),
+  headline: textAnswer(5, 120, 'At least 5 characters'),
+  bio: textAnswer(50, 3000, 'Tell us a little more (at least 50 characters)'),
+  qualifications: textAnswer(2, 500, 'At least 2 characters'),
+  /** Years, decimals allowed (e.g. 0.5); null when the question is hidden or left empty. */
+  experienceYears: z
+    .number()
+    .min(0)
+    .max(60)
+    .refine(hasAtMostTwoDecimals, 'Use at most 2 decimal places')
+    .nullable(),
   registrationNumber: z.string().trim().max(50).nullable(),
   /** Answers to admin-defined extra questions, keyed by field key (see `ApplicationField`). */
   answers: z.record(z.union([z.string().max(3000), z.number()])).default({}),

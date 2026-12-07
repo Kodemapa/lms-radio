@@ -140,8 +140,9 @@ export class AdminService {
               where: { id: application.userId },
               data: {
                 role: application.user.role === 'ADMIN' ? 'ADMIN' : 'FACULTY',
-                headline: application.headline,
-                bio: application.bio,
+                // Empty when the question was hidden: keep what the profile already has.
+                headline: application.headline || undefined,
+                bio: application.bio || undefined,
               },
             }),
           ]

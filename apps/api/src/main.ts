@@ -22,6 +22,14 @@ async function bootstrap(): Promise<void> {
     config.get('LOG_FORMAT') ?? (config.isProduction ? 'json' : 'pretty'),
   );
   app.useLogger(logger);
+  // Safety net: a failed promise nobody awaited (a background job, a fire-and-forget write)
+  // must not stop the API for every user. Node would exit on it; log it with its stack
+  // instead and keep serving. A thrown uncaught exception still stops the process, since its
+  // state can't be trusted after that.
+  process.on('unhandledRejection', (reason) => {
+    const detail = reason instanceof Error ? (reason.stack ?? reason.message) : String(reason);
+    logger.record('error', 'Process', `Unhandled promise rejection: ${detail}`, {});
+  });
   // First middleware: every later log line of a request carries its trace ID.
   app.use(requestLogger(logger, { logRequests: config.get('LOG_REQUESTS') }));
   // Nothing is cacheable unless an endpoint says so (public catalogue reads via @CachedPublic,

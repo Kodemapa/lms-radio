@@ -20,14 +20,12 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { ApiClientError, api } from '@/lib/instructor-api';
 import { RequiredLabel } from './required-label';
 import { showNavigationLoader } from '@/components/layout/navigation-progress';
+import { dangerIconButton, iconButton } from './icon-button';
 
 type Status = 'ACTIVE' | 'BLOCKED' | 'DELETED';
 /** Edit covers the role change and block/unblock; delete is its own icon. */
 type EditChoice = 'role' | 'block' | 'unblock';
 type Open = { kind: 'edit'; choice: EditChoice } | { kind: 'delete' } | null;
-
-const iconButton =
-  'inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-primary-light hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40';
 
 /**
  * Icon-only View / Edit / Delete actions for one user, used in the Users table
@@ -150,7 +148,7 @@ export function AdminUserActions({
         </button>
         <button
           type="button"
-          className={`${iconButton} hover:bg-destructive/10 hover:text-destructive`}
+          className={dangerIconButton}
           disabled={!canManage}
           aria-label={t('actions.deleteUser', { name: userName })}
           title={disabledHint ?? t('actions.delete')}

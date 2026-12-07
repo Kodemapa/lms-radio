@@ -204,7 +204,8 @@ model InstructorApplication {
   headline           String
   bio                String
   qualifications     String
-  experienceYears    Int
+  /// Years, decimals allowed (e.g. 0.5). Null when an admin hid the question.
+  experienceYears    Float?
   /// NMC / State Medical Council / Nursing Council registration number.
   registrationNumber String?
   status             ApplicationStatus @default(PENDING)

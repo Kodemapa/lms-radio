@@ -2,6 +2,10 @@
 
 import { CategoryInputSchema, slugify, type AdminCategory } from '@obgyn/types';
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
   Button,
   Dialog,
   DialogContent,
@@ -20,9 +24,16 @@ import { useTranslations } from 'next-intl';
 import { type FormEvent, useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/instructor/confirm-dialog';
 import { ApiClientError, api } from '@/lib/instructor-api';
+import { dangerIconButton, iconButton } from './icon-button';
 import { RequiredLabel } from './required-label';
 
-type Form = { id: string | null; name: string; slug: string; description: string; parentId: string };
+type Form = {
+  id: string | null;
+  name: string;
+  slug: string;
+  description: string;
+  parentId: string;
+};
 const EMPTY: Form = { id: null, name: '', slug: '', description: '', parentId: '' };
 
 function errorKey(error: unknown): string {
@@ -53,11 +64,14 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
   const [status, setStatus] = useState<string | null>(null);
 
   const roots = useMemo(
-    () => categories.filter((category) => !category.parentId).sort((a, b) => a.position - b.position),
+    () =>
+      categories.filter((category) => !category.parentId).sort((a, b) => a.position - b.position),
     [categories],
   );
   const childrenOf = (id: string) =>
-    categories.filter((category) => category.parentId === id).sort((a, b) => a.position - b.position);
+    categories
+      .filter((category) => category.parentId === id)
+      .sort((a, b) => a.position - b.position);
 
   const refresh = async () => setCategories(await api<AdminCategory[]>('GET', 'admin/categories'));
 
@@ -98,7 +112,11 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
     try {
       setCategories(
         await api<AdminCategory[]>('PUT', 'admin/categories/order', {
-          items: reordered.map((item, position) => ({ id: item.id, parentId: item.parentId, position })),
+          items: reordered.map((item, position) => ({
+            id: item.id,
+            parentId: item.parentId,
+            position,
+          })),
         }),
       );
       toast.success(t('moved', { name: category.name }));
@@ -118,53 +136,68 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
     }
   };
 
-  const row = (category: AdminCategory, siblings: AdminCategory[], depth: 0 | 1) => {
+  const info = (category: AdminCategory, depth: 0 | 1) => (
+    <div className="min-w-0 flex-1">
+      <p className="break-words font-medium">{category.name}</p>
+      <p className="text-xs font-normal text-muted-foreground">
+        /{category.slug} · {t('courseCount', { count: category.courseCount })}
+        {depth === 0 ? ` · ${t('childCount', { count: category.childCount })}` : ''}
+      </p>
+    </div>
+  );
+
+  /** Reorder / edit / delete buttons for one category: always on the right, like Users. */
+  const actions = (category: AdminCategory, siblings: AdminCategory[]) => {
     const index = siblings.findIndex((item) => item.id === category.id);
     return (
-      <div
-        className={`flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 ${depth ? 'ms-8' : ''}`}
-      >
-        <div className="min-w-0 flex-1">
-          <p className="font-medium">{category.name}</p>
-          <p className="text-xs text-muted-foreground">
-            /{category.slug} · {t('courseCount', { count: category.courseCount })}
-            {depth === 0 ? ` · ${t('childCount', { count: category.childCount })}` : ''}
-          </p>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" aria-label={t('moveUp', { name: category.name })} disabled={index === 0} onClick={() => move(category, -1)}>
-            <ArrowUp aria-hidden className="size-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={t('moveDown', { name: category.name })}
-            disabled={index === siblings.length - 1}
-            onClick={() => move(category, 1)}
-          >
-            <ArrowDown aria-hidden className="size-4" />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={t('edit', { name: category.name })}
-            onClick={() => {
-              setFormError(null);
-              setForm({
-                id: category.id,
-                name: category.name,
-                slug: category.slug,
-                description: category.description ?? '',
-                parentId: category.parentId ?? '',
-              });
-            }}
-          >
-            <Pencil aria-hidden className="size-4" />
-          </Button>
-          <Button size="sm" variant="ghost" aria-label={t('delete', { name: category.name })} onClick={() => setDeleting(category)}>
-            <Trash2 aria-hidden className="size-4" />
-          </Button>
-        </div>
+      <div className="ms-auto flex shrink-0 items-center gap-1 pe-2">
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={t('moveUp', { name: category.name })}
+          title={t('moveUp', { name: category.name })}
+          disabled={index === 0}
+          onClick={() => move(category, -1)}
+        >
+          <ArrowUp aria-hidden className="size-4" />
+        </button>
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={t('moveDown', { name: category.name })}
+          title={t('moveDown', { name: category.name })}
+          disabled={index === siblings.length - 1}
+          onClick={() => move(category, 1)}
+        >
+          <ArrowDown aria-hidden className="size-4" />
+        </button>
+        <button
+          type="button"
+          className={iconButton}
+          aria-label={t('edit', { name: category.name })}
+          title={t('edit', { name: category.name })}
+          onClick={() => {
+            setFormError(null);
+            setForm({
+              id: category.id,
+              name: category.name,
+              slug: category.slug,
+              description: category.description ?? '',
+              parentId: category.parentId ?? '',
+            });
+          }}
+        >
+          <Pencil aria-hidden className="size-4" />
+        </button>
+        <button
+          type="button"
+          className={dangerIconButton}
+          aria-label={t('delete', { name: category.name })}
+          title={t('delete', { name: category.name })}
+          onClick={() => setDeleting(category)}
+        >
+          <Trash2 aria-hidden className="size-4" />
+        </button>
       </div>
     );
   };
@@ -187,28 +220,51 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
           {t('add')}
         </Button>
       </div>
-      <p role="status" aria-live="polite" className="text-sm">{status}</p>
+      <p role="status" aria-live="polite" className="text-sm">
+        {status}
+      </p>
 
       {roots.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">{t('empty')}</p>
+        <p className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">
+          {t('empty')}
+        </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        // Each top-level category is an accordion item; opening it lists its sub-categories.
+        <Accordion type="multiple" className="flex flex-col gap-2">
           {roots.map((root) => {
             const children = childrenOf(root.id);
             return (
-              <li key={root.id} className="flex flex-col gap-2">
-                {row(root, roots, 0)}
-                {children.length ? (
-                  <ul className="flex flex-col gap-2" aria-label={t('subcategoriesOf', { name: root.name })}>
-                    {children.map((child) => (
-                      <li key={child.id}>{row(child, children, 1)}</li>
-                    ))}
-                  </ul>
-                ) : null}
-              </li>
+              <AccordionItem key={root.id} value={root.id} className="rounded-xl shadow-none">
+                <div className="flex items-center gap-1">
+                  <AccordionTrigger headerClassName="min-w-0 flex-1" className="min-w-0 px-4 py-3">
+                    {info(root, 0)}
+                  </AccordionTrigger>
+                  {actions(root, roots)}
+                </div>
+                <AccordionContent className="px-4 py-3">
+                  {children.length ? (
+                    <ul
+                      className="flex flex-col gap-2"
+                      aria-label={t('subcategoriesOf', { name: root.name })}
+                    >
+                      {children.map((child) => (
+                        <li
+                          key={child.id}
+                          className="flex items-center gap-3 rounded-xl border border-border bg-background py-2 ps-3"
+                        >
+                          {info(child, 1)}
+                          {actions(child, children)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t('noSubcategories')}</p>
+                  )}
+                </AccordionContent>
+              </AccordionItem>
             );
           })}
-        </ul>
+        </Accordion>
       )}
 
       <Dialog open={form !== null} onOpenChange={(open) => !open && !pending && setForm(null)}>
@@ -221,7 +277,13 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
               </DialogHeader>
               <div className="flex flex-col gap-1.5">
                 <RequiredLabel htmlFor="category-name">{t('name')}</RequiredLabel>
-                <Input id="category-name" required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <Input
+                  id="category-name"
+                  required
+                  maxLength={80}
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="category-slug">{t('slug')}</Label>
@@ -233,7 +295,9 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
                   aria-describedby="category-slug-hint"
                   onChange={(e) => setForm({ ...form, slug: e.target.value })}
                 />
-                <p id="category-slug-hint" className="text-xs text-muted-foreground">{t('slugHint')}</p>
+                <p id="category-slug-hint" className="text-xs text-muted-foreground">
+                  {t('slugHint')}
+                </p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="category-parent">{t('parent')}</Label>
@@ -246,11 +310,15 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
                 >
                   <option value="">{t('topLevel')}</option>
                   {parentChoices.map((root) => (
-                    <option key={root.id} value={root.id}>{root.name}</option>
+                    <option key={root.id} value={root.id}>
+                      {root.name}
+                    </option>
                   ))}
                 </Select>
                 {editingHasChildren ? (
-                  <p id="category-parent-hint" className="text-xs text-muted-foreground">{t('hasChildrenHint')}</p>
+                  <p id="category-parent-hint" className="text-xs text-muted-foreground">
+                    {t('hasChildrenHint')}
+                  </p>
                 ) : null}
               </div>
               <div className="flex flex-col gap-1.5">
@@ -263,9 +331,20 @@ export function CategoryManager({ initial }: { initial: AdminCategory[] }) {
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                 />
               </div>
-              {formError ? <p role="alert" className="text-sm text-destructive">{formError}</p> : null}
+              {formError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {formError}
+                </p>
+              ) : null}
               <DialogFooter>
-                <Button type="button" variant="outline" disabled={pending} onClick={() => setForm(null)}>{tCommon('cancel')}</Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setForm(null)}
+                >
+                  {tCommon('cancel')}
+                </Button>
                 <Button type="submit" disabled={pending || form.name.trim().length < 2}>
                   {pending ? tCommon('saving') : tCommon('save')}
                 </Button>

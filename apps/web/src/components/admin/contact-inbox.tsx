@@ -2,18 +2,34 @@
 
 import { type ContactMessage } from '@obgyn/types';
 import { Button, toast } from '@obgyn/ui';
-import { CheckCircle2, Mail, RotateCcw, Trash2 } from 'lucide-react';
+import { CheckCircle2, RotateCcw, Trash2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/instructor/confirm-dialog';
+import { useRouter } from '@/i18n/navigation';
 import { api } from '@/lib/instructor-api';
+import { ContactReplyButton } from './contact-reply-dialog';
 
-/** Contact-form inbox: reply by email, mark handled / reopen, delete (DPDP erasure). */
-export function ContactInbox({ initial }: { initial: ContactMessage[] }) {
+/**
+ * Contact-form inbox: reply by email, mark handled / reopen, delete (DPDP erasure).
+ * After each change the page reloads its data, so the "New (n)" count, the tab's list and
+ * the pager stay right (a message marked handled leaves the New tab, and so on).
+ */
+export function ContactInbox({
+  initial,
+  filter,
+}: {
+  initial: ContactMessage[];
+  /** The tab being shown; a message whose status no longer matches it leaves the list. */
+  filter?: ContactMessage['status'];
+}) {
+  const router = useRouter();
   const t = useTranslations('Admin.inbox');
   const tCommon = useTranslations('Common');
   const format = useFormatter();
   const [messages, setMessages] = useState(initial);
+  // Fresh server data (after router.refresh) replaces the local copy.
+  useEffect(() => setMessages(initial), [initial]);
   const [deleting, setDeleting] = useState<ContactMessage | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -23,8 +39,13 @@ export function ContactInbox({ initial }: { initial: ContactMessage[] }) {
     setError(null);
     try {
       const updated = await api<ContactMessage>('PATCH', `admin/content/contact/${message.id}`, { status: next });
-      setMessages((list) => list.map((item) => (item.id === message.id ? updated : item)));
+      setMessages((list) =>
+        filter && updated.status !== filter
+          ? list.filter((item) => item.id !== message.id)
+          : list.map((item) => (item.id === message.id ? updated : item)),
+      );
       toast.success(next === 'HANDLED' ? t('markedHandled') : t('reopened'));
+      router.refresh();
     } catch {
       setError(t('errors.failed'));
     } finally {
@@ -70,13 +91,7 @@ export function ContactInbox({ initial }: { initial: ContactMessage[] }) {
                   <p className="text-xs text-muted-foreground">{meta(message)}</p>
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  <a
-                    href={`mailto:${message.email}?subject=${encodeURIComponent(`Re: ${message.subject}`)}`}
-                    className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-sm hover:bg-muted"
-                  >
-                    <Mail aria-hidden className="size-4" />
-                    {t('reply')}
-                  </a>
+                  <ContactReplyButton message={message} />
                   {message.status === 'NEW' ? (
                     <Button size="sm" variant="ghost" disabled={busy === message.id} onClick={() => setMessageStatus(message, 'HANDLED')}>
                       <CheckCircle2 aria-hidden className="size-4" />
@@ -88,7 +103,7 @@ export function ContactInbox({ initial }: { initial: ContactMessage[] }) {
                       {t('reopen')}
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" aria-label={t('delete', { subject: message.subject })} onClick={() => setDeleting(message)}>
+                  <Button size="sm" variant="ghost" disabled={busy === message.id} aria-label={t('delete', { subject: message.subject })} onClick={() => setDeleting(message)}>
                     <Trash2 aria-hidden className="size-4" />
                   </Button>
                 </div>
@@ -110,6 +125,7 @@ export function ContactInbox({ initial }: { initial: ContactMessage[] }) {
             await api('DELETE', `admin/content/contact/${deleting.id}`);
             setMessages((list) => list.filter((item) => item.id !== deleting.id));
             toast.success(t('deleted'));
+            router.refresh();
             setDeleting(null);
           } catch {
             setError(t('errors.failed'));

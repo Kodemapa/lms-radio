@@ -55,6 +55,7 @@ export function logWeb(level: Level, context: string, msg: string, fields: Recor
   if (level === 'info' && process.env.LOG_REQUESTS === 'false') return;
   const line = JSON.stringify({ time: new Date().toISOString(), level, service: 'web', context, msg, ...fields });
   if (level === 'info') console.log(line);
+  else if (level === 'warn') console.warn(line);
   else console.error(line);
 }
 

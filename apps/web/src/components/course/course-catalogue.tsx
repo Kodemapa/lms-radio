@@ -106,6 +106,7 @@ export async function CourseCatalogue({
             ],
           },
         ]}
+        anyLabel={t('any')}
         sort={{
           name: 'sort',
           label: t('sortBy'),

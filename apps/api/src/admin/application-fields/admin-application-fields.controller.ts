@@ -1,9 +1,15 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
-import { ApiBody, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { APPLICATION_FIELD_TYPES, type ApplicationField } from '@obgyn/types';
+import { ApiBody, ApiNoContentResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import {
+  APPLICATION_FIELD_TYPES,
+  STANDARD_APPLICATION_FIELD_KEYS,
+  type ApplicationField,
+  type StandardApplicationField,
+} from '@obgyn/types';
 import { type AuthUser } from '../../auth/auth-user';
 import { CurrentUser } from '../../auth/current-user.decorator';
 import { AdminOnly } from '../admin-only.decorator';
+import { StandardApplicationFieldsService } from '../../applications/standard-fields.service';
 import { AdminApplicationFieldsService } from './admin-application-fields.service';
 
 const FIELD_BODY = {
@@ -27,7 +33,39 @@ const FIELD_BODY = {
 @AdminOnly()
 @Controller('admin/application-fields')
 export class AdminApplicationFieldsController {
-  constructor(private readonly fields: AdminApplicationFieldsService) {}
+  constructor(
+    private readonly fields: AdminApplicationFieldsService,
+    private readonly standardFields: StandardApplicationFieldsService,
+  ) {}
+
+  @Get('standard')
+  @ApiOperation({ summary: 'The built-in questions (headline, qualifications, experience, registration, bio)' })
+  standard(): Promise<StandardApplicationField[]> {
+    return this.standardFields.list();
+  }
+
+  @Put('standard/:key')
+  @ApiOperation({ summary: 'Reword, require, hide or restore a built-in question (answers are never deleted)' })
+  @ApiParam({ name: 'key', enum: STANDARD_APPLICATION_FIELD_KEYS })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['required', 'hidden'],
+      properties: {
+        label: { type: 'string', nullable: true, maxLength: 120, description: 'null = built-in label' },
+        helpText: { type: 'string', nullable: true, maxLength: 300, description: 'null = built-in hint' },
+        required: { type: 'boolean' },
+        hidden: { type: 'boolean', description: 'true removes it from the form' },
+      },
+    },
+  })
+  updateStandard(
+    @CurrentUser() admin: AuthUser,
+    @Param('key') key: string,
+    @Body() body: unknown,
+  ): Promise<StandardApplicationField[]> {
+    return this.standardFields.update(admin, key, body);
+  }
 
   @Get()
   @ApiOperation({ summary: 'All extra questions on the instructor application form' })

@@ -1,10 +1,11 @@
 import { ArrowUpDown, ChevronDown, Search } from 'lucide-react';
 import { AutoSubmitForm } from './auto-submit-form';
+import { FilterPill } from './filter-pill';
 
 export type FilterOption = { value: string; label: string };
 export type FilterField = {
   name: string;
-  /** Shown as the pill text when nothing is chosen, and as the accessible label. */
+  /** The accessible label (not shown: an untouched pill shows its first option). */
   label: string;
   value: string;
   options: FilterOption[];
@@ -21,6 +22,7 @@ export function CourseFilterBar({
   searchLabel,
   placeholder,
   filters,
+  anyLabel,
   sort,
 }: {
   action: string;
@@ -28,6 +30,8 @@ export function CourseFilterBar({
   searchLabel: string;
   placeholder: string;
   filters: FilterField[];
+  /** The "no filter" choice in each pill's list. */
+  anyLabel: string;
   sort: { name: string; label: string; value: string; options: FilterOption[] };
 }) {
   return (
@@ -38,7 +42,10 @@ export function CourseFilterBar({
     >
       <label className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full px-4 transition-[box-shadow,background-color] focus-within:bg-muted/60 focus-within:ring-4 focus-within:ring-primary/15 lg:min-w-[240px]">
         {/* Pulses while new results load. */}
-        <Search aria-hidden className="size-5 shrink-0 text-muted-foreground group-data-[pending=true]:animate-pulse group-data-[pending=true]:text-primary" />
+        <Search
+          aria-hidden
+          className="size-5 shrink-0 text-muted-foreground group-data-[pending=true]:animate-pulse group-data-[pending=true]:text-primary"
+        />
         <span className="sr-only">{searchLabel}</span>
         <input
           type="search"
@@ -54,7 +61,8 @@ export function CourseFilterBar({
       {/* Pills: a swipeable row on phones, inline on desktop. */}
       <div className="-mx-2 flex items-center gap-1.5 overflow-x-auto px-2 pb-1 [scrollbar-width:none] lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0">
         {filters.map((field) => (
-          <FilterPill key={field.name} field={field} />
+          // Keyed by value too, so "Clear filters" (a navigation) resets the pill's state.
+          <FilterPill key={`${field.name}:${field.value}`} field={field} anyLabel={anyLabel} />
         ))}
         <SortPill sort={sort} />
       </div>
@@ -62,39 +70,11 @@ export function CourseFilterBar({
   );
 }
 
-function FilterPill({ field }: { field: FilterField }) {
-  const active = field.value !== '';
-  return (
-    <span className="relative shrink-0">
-      <select
-        name={field.name}
-        defaultValue={field.value}
-        aria-label={field.label}
-        className={`h-10 cursor-pointer appearance-none rounded-full border py-0 pe-9 ps-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20 ${
-          active
-            ? 'border-transparent bg-secondary text-secondary-foreground'
-            : 'border-border bg-card hover:border-primary/40 hover:bg-primary-light'
-        }`}
-      >
-        {/* The "any" choice reads as the filter's name, so an untouched pill says "Level", not "Any". */}
-        <option value="">{field.label}</option>
-        {field.options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden
-        className={`pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 ${
-          active ? 'text-secondary-foreground/80' : 'text-muted-foreground'
-        }`}
-      />
-    </span>
-  );
-}
-
-function SortPill({ sort }: { sort: { name: string; label: string; value: string; options: FilterOption[] } }) {
+function SortPill({
+  sort,
+}: {
+  sort: { name: string; label: string; value: string; options: FilterOption[] };
+}) {
   return (
     <span className="relative shrink-0">
       <ArrowUpDown

@@ -1,10 +1,18 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { validateApplicationAnswers, type ApplicationField, type InstructorApplication } from '@obgyn/types';
+import {
+  InstructorApplicationInputSchema,
+  missingStandardAnswers,
+  validateApplicationAnswers,
+  type ApplicationField,
+  type InstructorApplication,
+} from '@obgyn/types';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { type AuthUser } from '../auth/auth-user';
+import { zodOrThrow } from '../common/zod';
 import { PrismaService } from '../prisma/prisma.service';
 import { type InstructorApplicationDto } from './dto';
+import { StandardApplicationFieldsService } from './standard-fields.service';
 
 export const APPLICATION_INCLUDE = {
   user: { select: { id: true, displayName: true, email: true, phone: true } },
@@ -42,6 +50,7 @@ export class ApplicationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly standardFields: StandardApplicationFieldsService,
   ) {}
 
   async mine(user: AuthUser): Promise<InstructorApplication> {
@@ -59,17 +68,23 @@ export class ApplicationsService {
     const existing = await this.prisma.instructorApplication.findUnique({ where: { userId: user.userId } });
     if (existing?.status === 'APPROVED') throw new ConflictException({ code: 'ALREADY_INSTRUCTOR' });
 
-    const checked = validateApplicationAnswers(await this.activeFields(), dto.answers ?? {});
-    if (Object.keys(checked.errors).length) {
-      throw new BadRequestException({ code: 'INVALID_ANSWERS', fields: checked.errors });
+    const input = zodOrThrow(InstructorApplicationInputSchema, dto);
+    const [standard, extra] = await Promise.all([this.standardFields.list(), this.activeFields()]);
+    const checked = validateApplicationAnswers(extra, dto.answers ?? {});
+    const errors = { ...missingStandardAnswers(standard, input), ...checked.errors };
+    if (Object.keys(errors).length) {
+      throw new BadRequestException({ code: 'INVALID_ANSWERS', fields: errors });
     }
+    // A hidden built-in question isn't asked, so nothing is stored for it.
+    const hidden = new Set(standard.filter((field) => field.hidden).map((field) => field.key));
+    const text = (key: 'headline' | 'bio' | 'qualifications') => (hidden.has(key) ? '' : input[key]);
 
     const data = {
-      headline: dto.headline.trim(),
-      bio: dto.bio.trim(),
-      qualifications: dto.qualifications.trim(),
-      experienceYears: dto.experienceYears,
-      registrationNumber: dto.registrationNumber?.trim() || null,
+      headline: text('headline'),
+      bio: text('bio'),
+      qualifications: text('qualifications'),
+      experienceYears: hidden.has('experienceYears') ? null : input.experienceYears,
+      registrationNumber: hidden.has('registrationNumber') ? null : input.registrationNumber || null,
       answers: checked.answers,
       status: 'PENDING' as const,
       reviewNote: null,

@@ -1,6 +1,13 @@
 'use client';
 
-import { APPLICATION_FIELD_TYPES, ApplicationFieldInputSchema, type ApplicationField, type ApplicationFieldType } from '@obgyn/types';
+import {
+  APPLICATION_FIELD_TYPES,
+  ApplicationFieldInputSchema,
+  StandardApplicationFieldUpdateSchema,
+  type ApplicationField,
+  type ApplicationFieldType,
+  type StandardApplicationField,
+} from '@obgyn/types';
 import {
   Button,
   Dialog,
@@ -15,11 +22,12 @@ import {
   Textarea,
   toast,
 } from '@obgyn/ui';
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { ConfirmDialog } from '@/components/instructor/confirm-dialog';
 import { ApiClientError, api } from '@/lib/instructor-api';
+import { dangerIconButton, iconButton } from './icon-button';
 import { RequiredLabel } from './required-label';
 
 type Form = {
@@ -36,16 +44,16 @@ type Form = {
 const EMPTY: Form = { id: null, key: '', label: '', labelHi: '', helpText: '', type: 'TEXT', options: '', required: false, active: true };
 
 /** Admin editor for the extra questions on "Become an instructor". */
-/** Built-in application questions (InstructorApplicationInputSchema), in form order. */
-const STANDARD_FIELDS = [
-  { key: 'headline', required: true },
-  { key: 'qualifications', required: true },
-  { key: 'experienceYears', required: true },
-  { key: 'registrationNumber', required: false },
-  { key: 'bio', required: true },
-] as const;
+type StandardForm = { key: StandardApplicationField['key']; label: string; helpText: string; required: boolean };
 
-export function ApplicationFieldsManager({ initial }: { initial: ApplicationField[] }) {
+export function ApplicationFieldsManager({
+  initial,
+  initialStandard,
+}: {
+  initial: ApplicationField[];
+  /** The built-in questions as currently configured. */
+  initialStandard: StandardApplicationField[];
+}) {
   const t = useTranslations('Admin.formFields');
   const tCommon = useTranslations('Common');
   const tApply = useTranslations('BecomeInstructor');
@@ -55,6 +63,63 @@ export function ApplicationFieldsManager({ initial }: { initial: ApplicationFiel
   const [pending, setPending] = useState(false);
   const [deleting, setDeleting] = useState<ApplicationField | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [standard, setStandard] = useState(initialStandard);
+  const [standardForm, setStandardForm] = useState<StandardForm | null>(null);
+  const [hiding, setHiding] = useState<StandardApplicationField | null>(null);
+
+  const standardLabel = (field: Pick<StandardApplicationField, 'key' | 'label'>) => field.label ?? tApply(field.key);
+
+  /** Saves one built-in question's settings (wording, required, hidden). */
+  const putStandard = async (field: StandardApplicationField, changes: Partial<Omit<StandardApplicationField, 'key'>>) => {
+    const parsed = StandardApplicationFieldUpdateSchema.safeParse({
+      label: field.label,
+      helpText: field.helpText,
+      required: field.required,
+      hidden: field.hidden,
+      ...changes,
+    });
+    if (!parsed.success) throw new Error(parsed.error.issues.map((issue) => issue.message).join(' '));
+    setStandard(await api<StandardApplicationField[]>('PUT', `admin/application-fields/standard/${field.key}`, parsed.data));
+  };
+
+  const saveStandard = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!standardForm) return;
+    const field = standard.find((item) => item.key === standardForm.key);
+    if (!field) return;
+    setPending(true);
+    setError(null);
+    try {
+      await putStandard(field, {
+        label: standardForm.label.trim() || null,
+        helpText: standardForm.helpText.trim() || null,
+        required: standardForm.required,
+      });
+      toast.success(t('standardSaved', { label: standardForm.label.trim() || tApply(field.key) }));
+      setStandardForm(null);
+    } catch (requestError) {
+      const code = requestError instanceof ApiClientError ? requestError.body?.code : undefined;
+      setError(
+        code === 'PCPNDT_BLOCKED'
+          ? tCommon('pcpndt')
+          : requestError instanceof ApiClientError || !(requestError instanceof Error)
+            ? t('errors.failed')
+            : requestError.message,
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const setHidden = async (field: StandardApplicationField, hidden: boolean) => {
+    setStatus(null);
+    try {
+      await putStandard(field, { hidden });
+      toast.success(t(hidden ? 'hidden' : 'restored', { label: standardLabel(field) }));
+    } catch {
+      setStatus(t('errors.failed'));
+    }
+  };
 
   const refresh = async () => setFields(await api<ApplicationField[]>('GET', 'admin/application-fields'));
 
@@ -131,19 +196,69 @@ export function ApplicationFieldsManager({ initial }: { initial: ApplicationFiel
         <h2 id="standard-fields" className="font-semibold">{t('standardTitle')}</h2>
         <p className="text-sm text-muted-foreground">{t('standardIntro')}</p>
         <ul className="flex flex-col gap-2">
-          {STANDARD_FIELDS.map(({ key, required }) => (
-            <li key={key} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/40 p-3">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">
-                  {tApply(key)}
-                  {required ? <span className="ms-1 text-destructive" aria-label={t('required')}>*</span> : null}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  <span className="font-mono">{key}</span> · {t('standardBadge')}
-                </p>
-              </div>
-            </li>
-          ))}
+          {standard.map((field) => {
+            const label = standardLabel(field);
+            return (
+              <li
+                key={field.key}
+                className={`flex items-center gap-3 rounded-xl border border-border py-2 ps-3 ${field.hidden ? 'border-dashed bg-card opacity-70' : 'bg-muted/40'}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-medium">
+                    {label}
+                    {field.required && !field.hidden ? (
+                      <span className="ms-1 text-destructive" aria-label={t('required')}>*</span>
+                    ) : null}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    <span className="font-mono">{field.key}</span> · {t('standardBadge')} ·{' '}
+                    {field.hidden ? t('hiddenBadge') : field.required ? t('required') : t('optional')}
+                  </p>
+                  {field.helpText ? <p className="text-xs text-muted-foreground">{field.helpText}</p> : null}
+                </div>
+                <div className="ms-auto flex shrink-0 items-center gap-1 pe-2">
+                  <button
+                    type="button"
+                    className={iconButton}
+                    aria-label={t('edit', { label })}
+                    title={t('editShort')}
+                    onClick={() => {
+                      setError(null);
+                      setStandardForm({
+                        key: field.key,
+                        label: field.label ?? '',
+                        helpText: field.helpText ?? '',
+                        required: field.required,
+                      });
+                    }}
+                  >
+                    <Pencil aria-hidden className="size-4" />
+                  </button>
+                  {field.hidden ? (
+                    <button
+                      type="button"
+                      className={iconButton}
+                      aria-label={t('restore', { label })}
+                      title={t('restoreShort')}
+                      onClick={() => setHidden(field, false)}
+                    >
+                      <RotateCcw aria-hidden className="size-4" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={dangerIconButton}
+                      aria-label={t('delete', { label })}
+                      title={t('deleteShort')}
+                      onClick={() => setHiding(field)}
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </section>
 
@@ -153,9 +268,9 @@ export function ApplicationFieldsManager({ initial }: { initial: ApplicationFiel
       ) : (
         <ol className="flex flex-col gap-2">
           {fields.map((field, index) => (
-            <li key={field.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+            <li key={field.id} className="flex items-center gap-3 rounded-xl border border-border bg-card py-2 ps-3">
               <div className="min-w-0 flex-1">
-                <p className="font-medium">
+                <p className="break-words font-medium">
                   {field.label}
                   {field.required ? <span className="ms-1 text-destructive" aria-label={t('required')}>*</span> : null}
                 </p>
@@ -165,19 +280,19 @@ export function ApplicationFieldsManager({ initial }: { initial: ApplicationFiel
                   {!field.active ? ` · ${t('inactive')}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-1">
-                <Button size="sm" variant="ghost" aria-label={t('moveUp', { label: field.label })} disabled={index === 0} onClick={() => move(index, -1)}>
+              <div className="ms-auto flex shrink-0 items-center gap-1 pe-2">
+                <button type="button" className={iconButton} aria-label={t('moveUp', { label: field.label })} title={t('moveUpShort')} disabled={index === 0} onClick={() => move(index, -1)}>
                   <ArrowUp aria-hidden className="size-4" />
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={t('moveDown', { label: field.label })} disabled={index === fields.length - 1} onClick={() => move(index, 1)}>
+                </button>
+                <button type="button" className={iconButton} aria-label={t('moveDown', { label: field.label })} title={t('moveDownShort')} disabled={index === fields.length - 1} onClick={() => move(index, 1)}>
                   <ArrowDown aria-hidden className="size-4" />
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={t('edit', { label: field.label })} onClick={() => edit(field)}>
+                </button>
+                <button type="button" className={iconButton} aria-label={t('edit', { label: field.label })} title={t('editShort')} onClick={() => edit(field)}>
                   <Pencil aria-hidden className="size-4" />
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={t('delete', { label: field.label })} onClick={() => setDeleting(field)}>
+                </button>
+                <button type="button" className={dangerIconButton} aria-label={t('delete', { label: field.label })} title={t('deleteShort')} onClick={() => setDeleting(field)}>
                   <Trash2 aria-hidden className="size-4" />
-                </Button>
+                </button>
               </div>
             </li>
           ))}
@@ -254,6 +369,63 @@ export function ApplicationFieldsManager({ initial }: { initial: ApplicationFiel
           </DialogContent>
         ) : null}
       </Dialog>
+
+      <Dialog open={standardForm !== null} onOpenChange={(open) => !open && !pending && setStandardForm(null)}>
+        {standardForm ? (
+          <DialogContent keepOpenOnOutsideClick closeLabel={tCommon('close')}>
+            <form onSubmit={saveStandard} noValidate className="flex flex-col gap-4">
+              <DialogHeader>
+                <DialogTitle>{t('editStandardTitle')}</DialogTitle>
+                <DialogDescription>{t('editStandardHint')}</DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="standard-label">{t('label')}</Label>
+                <Input
+                  id="standard-label"
+                  maxLength={120}
+                  value={standardForm.label}
+                  placeholder={t('labelPlaceholder', { label: tApply(standardForm.key) })}
+                  onChange={(e) => setStandardForm({ ...standardForm, label: e.target.value })}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="standard-help">{t('helpText')}</Label>
+                <Input
+                  id="standard-help"
+                  maxLength={300}
+                  value={standardForm.helpText}
+                  onChange={(e) => setStandardForm({ ...standardForm, helpText: e.target.value })}
+                />
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={standardForm.required}
+                  onChange={(e) => setStandardForm({ ...standardForm, required: e.target.checked })}
+                />
+                {t('required')}
+              </label>
+              {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={pending} onClick={() => setStandardForm(null)}>{tCommon('cancel')}</Button>
+                <Button type="submit" disabled={pending}>{pending ? tCommon('saving') : tCommon('save')}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
+      <ConfirmDialog
+        open={hiding !== null}
+        onOpenChange={(open) => !open && setHiding(null)}
+        title={t('hideTitle', { label: hiding ? standardLabel(hiding) : '' })}
+        body={t('hideBody')}
+        confirmLabel={t('hideConfirm')}
+        onConfirm={async () => {
+          if (hiding) await setHidden(hiding, true);
+        }}
+      />
 
       <ConfirmDialog
         open={deleting !== null}

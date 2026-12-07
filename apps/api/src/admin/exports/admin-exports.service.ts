@@ -26,6 +26,11 @@ export class AdminExportsService {
     private readonly audit: AuditService,
   ) {}
 
+  /** Course filter choices: every course, not only the admin's own (see /instructor/courses). */
+  courseOptions(): Promise<{ id: string; title: string }[]> {
+    return this.prisma.course.findMany({ select: { id: true, title: true }, orderBy: { title: 'asc' } });
+  }
+
   async export(admin: AuthUser, kind: AdminExport, options: ExportOptions, res: Response): Promise<void> {
     const contacts = options.includeContacts && EXPORTS_WITH_CONTACTS.includes(kind);
     startCsv(res, `${kind}-${new Date().toISOString().slice(0, 10)}.csv`, HEADERS[kind]);

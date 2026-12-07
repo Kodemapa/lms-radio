@@ -16,9 +16,17 @@ export function AccordionItem({ className, ...props }: ComponentProps<typeof Acc
   );
 }
 
-export function AccordionTrigger({ className, children, ...props }: ComponentProps<typeof AccordionPrimitive.Trigger>) {
+export function AccordionTrigger({
+  className,
+  headerClassName,
+  children,
+  ...props
+}: ComponentProps<typeof AccordionPrimitive.Trigger> & {
+  /** Classes for the heading that wraps the trigger, e.g. `flex-1` when buttons sit beside it. */
+  headerClassName?: string;
+}) {
   return (
-    <AccordionPrimitive.Header className="flex">
+    <AccordionPrimitive.Header className={cn('flex', headerClassName)}>
       <AccordionPrimitive.Trigger
         className={cn(
           'flex flex-1 items-center justify-between gap-3 px-5 py-4 text-left font-semibold transition-colors hover:bg-primary-light/60 focus-visible:outline-2 focus-visible:outline-ring [&[data-state=open]>svg]:rotate-180',

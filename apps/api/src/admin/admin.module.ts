@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ApplicationsModule } from '../applications/applications.module';
 import { AuthModule } from '../auth/auth.module';
 import { DrmModule } from '../drm/drm.module';
 import { AdminController } from './admin.controller';
@@ -22,7 +23,7 @@ import { AdminStatsService } from './stats/admin-stats.service';
 import { AdminUsersModule } from './users/admin-users.module';
 
 @Module({
-  imports: [AuthModule, DrmModule, AdminUsersModule],
+  imports: [AuthModule, DrmModule, AdminUsersModule, ApplicationsModule],
   controllers: [
     AdminController,
     AdminStatsController,

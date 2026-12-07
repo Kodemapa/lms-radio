@@ -1,4 +1,3 @@
-import { InstructorCourseRowSchema } from '@obgyn/types';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { ExportPanel } from '@/components/admin/export-panel';
@@ -10,8 +9,12 @@ export default async function AdminExportsPage({ params }: { params: Promise<{ l
   setRequestLocale(locale);
   await requireAdmin(locale, '/admin/exports');
   const t = await getTranslations('Admin.exports');
-  // For an admin this lists every course.
-  const courses = await apiGet('/instructor/courses', z.array(InstructorCourseRowSchema), { auth: true });
+  // Every course on the platform (/instructor/courses would list only the admin's own).
+  const courses = await apiGet(
+    '/admin/exports/options/courses',
+    z.array(z.object({ id: z.string().uuid(), title: z.string() })),
+    { auth: true },
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -19,7 +22,7 @@ export default async function AdminExportsPage({ params }: { params: Promise<{ l
         <h1 className="text-2xl font-bold md:text-3xl">{t('title')}</h1>
         <p className="text-muted-foreground">{t('intro')}</p>
       </div>
-      <ExportPanel courses={courses.map((course) => ({ id: course.id, title: course.title }))} />
+      <ExportPanel courses={courses} />
     </div>
   );
 }

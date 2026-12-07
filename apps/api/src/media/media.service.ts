@@ -82,7 +82,7 @@ export class MediaService {
         throw new ConflictException({ code: 'MEDIA_PROCESSING', message: 'This video is still being encrypted' });
       }
       this.logger.warn(`Serving ${asset.id} in clear: DRM package is ${pkg?.status ?? 'missing'} (development only)`);
-      if (!pkg && this.packager.autoPackage) void this.packager.enqueue(asset.id);
+      if (!pkg && this.packager.autoPackage) this.packager.enqueueInBackground(asset.id);
     }
 
     await this.logIssued(user, asset.id, 'media.url_issued');

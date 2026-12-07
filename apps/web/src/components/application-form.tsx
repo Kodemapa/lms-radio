@@ -2,9 +2,13 @@
 
 import {
   InstructorApplicationInputSchema,
+  STANDARD_APPLICATION_FIELD_REQUIRED,
+  missingStandardAnswers,
   validateApplicationAnswers,
   type ApplicationField,
   type InstructorApplication,
+  type StandardApplicationField,
+  type StandardApplicationFieldKey,
 } from '@obgyn/types';
 import { Button, Input, Label, Select, Textarea, toast } from '@obgyn/ui';
 import { useTranslations } from 'next-intl';
@@ -13,54 +17,80 @@ import { useState, type FormEvent } from 'react';
 import { bffFetch } from '@/lib/client-fetch';
 import { RequiredLabel } from '@/components/admin/required-label';
 
-/** Built-in fields every application must fill in (see InstructorApplicationInputSchema). */
-const REQUIRED = new Set(['headline', 'qualifications', 'experienceYears', 'bio']);
+type Values = Record<StandardApplicationFieldKey, string>;
 
 export function ApplicationForm({
   initial,
   fields,
+  standard,
 }: {
   initial: InstructorApplication | null;
   fields: ApplicationField[];
+  /** The built-in questions as an admin configured them (Admin → Application form fields). */
+  standard: StandardApplicationField[];
 }) {
   const t = useTranslations('BecomeInstructor');
   const tCommon = useTranslations('Common');
   const router = useRouter();
-  const [values, setValues] = useState({
+  const [values, setValues] = useState<Values>({
     headline: initial?.headline ?? '',
     qualifications: initial?.qualifications ?? '',
-    experienceYears: String(initial?.experienceYears ?? ''),
+    experienceYears: initial?.experienceYears === null || initial?.experienceYears === undefined ? '' : String(initial.experienceYears),
     registrationNumber: initial?.registrationNumber ?? '',
     bio: initial?.bio ?? '',
   });
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
     Object.fromEntries(fields.map((field) => [field.key, String(initial?.answers[field.key] ?? '')])),
   );
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<StandardApplicationFieldKey, string>>>({});
   const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const set = (key: keyof typeof values) => (event: { target: { value: string } }) =>
+  const settings = new Map(standard.map((field) => [field.key, field]));
+  const shown = (key: StandardApplicationFieldKey) => !settings.get(key)?.hidden;
+  const isRequired = (key: StandardApplicationFieldKey) =>
+    settings.get(key)?.required ?? STANDARD_APPLICATION_FIELD_REQUIRED[key];
+  const labelOf = (key: StandardApplicationFieldKey) => settings.get(key)?.label ?? t(key);
+  const hintOf = (key: StandardApplicationFieldKey) =>
+    settings.get(key)?.helpText ?? (key === 'bio' ? t('bioHint') : undefined);
+  const fieldError = (code: string) => (code === 'REQUIRED' ? t('fieldErrors.REQUIRED') : code);
+
+  const set = (key: StandardApplicationFieldKey) => (event: { target: { value: string } }) => {
     setValues((current) => ({ ...current, [key]: event.target.value }));
+    setErrors((current) => ({ ...current, [key]: undefined }));
+  };
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const checkedAnswers = validateApplicationAnswers(fields, answers);
     setAnswerErrors(checkedAnswers.errors);
-    if (Object.keys(checkedAnswers.errors).length) return;
 
+    // Hidden questions aren't asked, so nothing is sent for them.
+    const text = (key: 'headline' | 'qualifications' | 'bio') => (shown(key) ? values[key] : '');
+    const years = values.experienceYears.trim();
     const parsed = InstructorApplicationInputSchema.safeParse({
-      ...values,
-      experienceYears: Number(values.experienceYears),
-      registrationNumber: values.registrationNumber.trim() || null,
+      headline: text('headline'),
+      qualifications: text('qualifications'),
+      bio: text('bio'),
+      experienceYears: shown('experienceYears') && years !== '' ? Number(years) : null,
+      registrationNumber: shown('registrationNumber') ? values.registrationNumber.trim() || null : null,
       answers: checkedAnswers.answers,
     });
+    const next: Partial<Record<StandardApplicationFieldKey, string>> = {};
     if (!parsed.success) {
-      setErrors(Object.fromEntries(parsed.error.issues.map((issue) => [issue.path[0], issue.message])));
-      return;
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as StandardApplicationFieldKey;
+        if (key in values && !next[key]) next[key] = key === 'experienceYears' && Number.isNaN(Number(years)) ? t('fieldErrors.NUMBER') : issue.message;
+      }
+    } else {
+      for (const [key, code] of Object.entries(missingStandardAnswers(standard, parsed.data))) {
+        next[key as StandardApplicationFieldKey] = fieldError(code);
+      }
     }
-    setErrors({});
+    setErrors(next);
+    if (!parsed.success || Object.keys(next).length || Object.keys(checkedAnswers.errors).length) return;
+
     setPending(true);
     setFailed(false);
     const res = await bffFetch('/api/proxy/instructor-applications', {
@@ -70,6 +100,19 @@ export function ApplicationForm({
     });
     setPending(false);
     if (!res.ok) {
+      // The API re-checks every answer; show its per-question errors when it sends them.
+      const body = (await res.json().catch(() => null)) as { fields?: Record<string, string> } | null;
+      if (res.status === 400 && body?.fields) {
+        const fromApi: Partial<Record<StandardApplicationFieldKey, string>> = {};
+        const extra: Record<string, string> = {};
+        for (const [key, code] of Object.entries(body.fields)) {
+          if (key in values) fromApi[key as StandardApplicationFieldKey] = fieldError(code);
+          else extra[key] = code;
+        }
+        setErrors(fromApi);
+        setAnswerErrors(extra);
+        return;
+      }
       toast.error(tCommon('genericError'));
       return setFailed(true);
     }
@@ -77,21 +120,33 @@ export function ApplicationForm({
     router.refresh();
   }
 
-  const field = (key: keyof typeof values, label: string, input: React.ReactNode, hint?: string) => (
-    <div className="flex flex-col gap-2">
-      {REQUIRED.has(key) ? <RequiredLabel htmlFor={`app-${key}`}>{label}</RequiredLabel> : <Label htmlFor={`app-${key}`}>{label}</Label>}
-      {input}
-      {hint ? <p id={`app-${key}-hint`} className="text-xs text-muted-foreground">{hint}</p> : null}
-      {errors[key] ? (
-        <p id={`app-${key}-error`} className="text-sm text-destructive">{errors[key]}</p>
-      ) : null}
-    </div>
-  );
-  const aria = (key: keyof typeof values, hint = false) => ({
+  const field = (key: StandardApplicationFieldKey, input: React.ReactNode) => {
+    if (!shown(key)) return null;
+    const hint = hintOf(key);
+    return (
+      <div className="flex flex-col gap-2">
+        {isRequired(key) ? (
+          <RequiredLabel htmlFor={`app-${key}`}>{labelOf(key)}</RequiredLabel>
+        ) : (
+          <Label htmlFor={`app-${key}`}>{labelOf(key)}</Label>
+        )}
+        {input}
+        {hint ? <p id={`app-${key}-hint`} className="text-xs text-muted-foreground">{hint}</p> : null}
+        {errors[key] ? (
+          <p id={`app-${key}-error`} className="text-sm text-destructive">{errors[key]}</p>
+        ) : null}
+      </div>
+    );
+  };
+  const aria = (key: StandardApplicationFieldKey) => ({
     id: `app-${key}`,
+    required: isRequired(key),
     'aria-invalid': !!errors[key],
-    'aria-describedby': [hint ? `app-${key}-hint` : '', errors[key] ? `app-${key}-error` : ''].join(' ').trim() || undefined,
+    'aria-describedby':
+      [hintOf(key) ? `app-${key}-hint` : '', errors[key] ? `app-${key}-error` : ''].join(' ').trim() || undefined,
   });
+  const showYears = shown('experienceYears');
+  const showRegistration = shown('registrationNumber');
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5 surface p-6">
@@ -99,13 +154,16 @@ export function ApplicationForm({
         <span aria-hidden="true" className="me-1 text-destructive">*</span>
         {t('requiredNote')}
       </p>
-      {field('headline', t('headline'), <Input {...aria('headline')} value={values.headline} onChange={set('headline')} placeholder={t('headlinePlaceholder')} required />)}
-      {field('qualifications', t('qualifications'), <Input {...aria('qualifications')} value={values.qualifications} onChange={set('qualifications')} placeholder={t('qualificationsPlaceholder')} required />)}
-      <div className="grid gap-5 sm:grid-cols-2 sm:items-end">
-        {field('experienceYears', t('experienceYears'), <Input {...aria('experienceYears')} type="number" min={0} max={60} inputMode="numeric" value={values.experienceYears} onChange={set('experienceYears')} required />)}
-        {field('registrationNumber', t('registrationNumber'), <Input {...aria('registrationNumber')} value={values.registrationNumber} onChange={set('registrationNumber')} />)}
-      </div>
-      {field('bio', t('bio'), <Textarea {...aria('bio', true)} rows={6} value={values.bio} onChange={set('bio')} required />, t('bioHint'))}
+      {field('headline', <Input {...aria('headline')} value={values.headline} onChange={set('headline')} placeholder={t('headlinePlaceholder')} />)}
+      {field('qualifications', <Input {...aria('qualifications')} value={values.qualifications} onChange={set('qualifications')} placeholder={t('qualificationsPlaceholder')} />)}
+      {showYears || showRegistration ? (
+        <div className={`grid gap-5 sm:items-end ${showYears && showRegistration ? 'sm:grid-cols-2' : ''}`}>
+          {/* Decimals allowed, e.g. 0.5 for six months. */}
+          {field('experienceYears', <Input {...aria('experienceYears')} type="number" min={0} max={60} step="0.01" inputMode="decimal" value={values.experienceYears} onChange={set('experienceYears')} />)}
+          {field('registrationNumber', <Input {...aria('registrationNumber')} value={values.registrationNumber} onChange={set('registrationNumber')} />)}
+        </div>
+      ) : null}
+      {field('bio', <Textarea {...aria('bio')} rows={6} value={values.bio} onChange={set('bio')} />)}
       {fields.map((applicationField) => {
         const id = `app-extra-${applicationField.id}`;
         const errorId = `${id}-error`;

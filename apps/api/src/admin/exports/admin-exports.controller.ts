@@ -15,6 +15,13 @@ const KINDS = Object.fromEntries(ADMIN_EXPORTS.map((kind) => [kind, kind])) as R
 export class AdminExportsController {
   constructor(private readonly exports: AdminExportsService) {}
 
+  /** Declared before `:kind`; two segments, so it can never be read as an export kind. */
+  @Get('options/courses')
+  @ApiOperation({ summary: 'Every course (any status, any instructor) for the export course filter' })
+  courseOptions(): Promise<{ id: string; title: string }[]> {
+    return this.exports.courseOptions();
+  }
+
   @Get(':kind')
   @ApiOperation({ summary: 'Download a CSV export (streamed; every download is audit-logged)' })
   @ApiParam({ name: 'kind', enum: ADMIN_EXPORTS })

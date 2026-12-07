@@ -1,6 +1,7 @@
 import { ADMIN_DEFAULT_PAGE_SIZE, ADMIN_PAGE_SIZE_COOKIE, ContactMessageListSchema, ContactStatusSchema } from '@obgyn/types';
 import { AdminPager } from '@obgyn/ui';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { redirect } from 'next/navigation';
 import { ContactInbox } from '@/components/admin/contact-inbox';
 import { Link } from '@/i18n/navigation';
 import { requireAdmin } from '@/lib/admin-server';
@@ -28,9 +29,13 @@ export default async function AdminMessagesPage({
     getTranslations('Admin'),
     apiGet(withQuery('/admin/content/contact', { status, page, pageSize }), ContactMessageListSchema, { auth: true }),
   ]);
-  const info = pageWindow(list.total, list.page, pageSize);
   const href = (changes: { status?: string; page?: number }) =>
     withQuery('/admin/messages', { status: 'status' in changes ? changes.status : status, page: changes.page, pageSize });
+  // Past the last page (e.g. its last message was deleted or marked handled): go to the last one.
+  if (list.items.length === 0 && page > 1 && list.total > 0) {
+    redirect(`/${locale}${href({ page: Math.max(1, Math.ceil(list.total / pageSize)) })}`);
+  }
+  const info = pageWindow(list.total, list.page, pageSize);
   const tabs = [
     { href: href({ status: undefined }), label: t('tabs.all'), active: !status },
     { href: href({ status: 'NEW' }), label: t('tabs.new', { count: list.newCount }), active: status === 'NEW' },
@@ -55,7 +60,7 @@ export default async function AdminMessagesPage({
           </Link>
         ))}
       </nav>
-      <ContactInbox key={`${status ?? 'all'}-${info.page}-${pageSize}`} initial={list.items} />
+      <ContactInbox key={`${status ?? 'all'}-${info.page}-${pageSize}`} initial={list.items} filter={status} />
       <AdminPager
         ariaLabel={tAdmin('pages')}
         summary={tAdmin('pageRange', { start: info.start, end: info.end, total: list.total })}

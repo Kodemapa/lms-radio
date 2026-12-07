@@ -1,5 +1,6 @@
 import { PageHero } from '@/components/layout/page-hero';
-import { ApplicationFieldSchema, InstructorApplicationSchema } from '@obgyn/types';
+import { ApplicationFieldSchema,
+  StandardApplicationFieldSchema, InstructorApplicationSchema } from '@obgyn/types';
 import { z } from 'zod';
 import { BookOpen, FileCheck2, Globe2, PenTool, Rocket, ShieldCheck, UserCheck } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -39,13 +40,16 @@ export default async function BecomeInstructorPage({ params }: Props) {
           if (error instanceof ApiError && error.status === 404) return null;
           throw error;
         }),
-        apiGet('/instructor-applications/fields', z.array(ApplicationFieldSchema), { auth: true }).then(
-          (fields) => ({ fields, failed: false }),
-          () => ({ fields: [], failed: true }),
+        Promise.all([
+          apiGet('/instructor-applications/fields', z.array(ApplicationFieldSchema), { auth: true }),
+          apiGet('/instructor-applications/standard-fields', z.array(StandardApplicationFieldSchema), { auth: true }),
+        ]).then(
+          ([fields, standard]) => ({ fields, standard, failed: false }),
+          () => ({ fields: [], standard: [], failed: true }),
         ),
       ])
-    : [null, { fields: [], failed: false }];
-  const fields = fieldResult.fields;
+    : [null, { fields: [], standard: [], failed: false }];
+  const { fields, standard } = fieldResult;
 
   let panel: React.ReactNode;
   if (!me) {
@@ -86,7 +90,7 @@ export default async function BecomeInstructorPage({ params }: Props) {
             ) : null}
           </div>
         ) : null}
-        {!fieldResult.failed ? <ApplicationForm initial={application} fields={fields} /> : null}
+        {!fieldResult.failed ? <ApplicationForm initial={application} fields={fields} standard={standard} /> : null}
       </div>
     );
   }

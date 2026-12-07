@@ -1,4 +1,4 @@
-import { ApplicationFieldSchema } from '@obgyn/types';
+import { ApplicationFieldSchema, StandardApplicationFieldSchema } from '@obgyn/types';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { ApplicationFieldsManager } from '@/components/admin/application-fields-manager';
@@ -10,7 +10,10 @@ export default async function AdminApplicationFieldsPage({ params }: { params: P
   setRequestLocale(locale);
   await requireAdmin(locale, '/admin/application-fields');
   const t = await getTranslations('Admin.formFields');
-  const fields = await apiGet('/admin/application-fields', z.array(ApplicationFieldSchema), { auth: true });
+  const [fields, standard] = await Promise.all([
+    apiGet('/admin/application-fields', z.array(ApplicationFieldSchema), { auth: true }),
+    apiGet('/admin/application-fields/standard', z.array(StandardApplicationFieldSchema), { auth: true }),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -18,7 +21,7 @@ export default async function AdminApplicationFieldsPage({ params }: { params: P
         <h1 className="text-2xl font-bold md:text-3xl">{t('title')}</h1>
         <p className="text-muted-foreground">{t('intro')}</p>
       </div>
-      <ApplicationFieldsManager initial={fields} />
+      <ApplicationFieldsManager initial={fields} initialStandard={standard} />
     </div>
   );
 }
