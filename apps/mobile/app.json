@@ -2,17 +2,46 @@
   "expo": {
     "name": "GIFS e-LMS",
     "slug": "obgyn-elms",
+    "scheme": "obgynelms",
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "backgroundColor": "#2b2036",
+      "resizeMode": "contain"
+    },
     "ios": {
       "bundleIdentifier": "com.example.obgynelms",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Used for live classes and scanning/uploading clinical assignments.",
+        "NSMicrophoneUsageDescription": "Used for live classes audio participation.",
+        "NSPhotoLibraryUsageDescription": "Used to select de-identified images for profile avatar and assignments."
+      }
     },
     "android": {
       "package": "com.example.obgynelms"
     },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#2b2036"
+        }
+      ],
+      "expo-secure-store",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Select de-identified images for your avatar or assignments."
+        }
+      ],
+      "expo-document-picker"
+    ],
     "extra": {
       "apiUrl": "http://localhost:4000"
     }

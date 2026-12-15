@@ -1,29 +1,35 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { usePreventScreenCapture } from 'expo-screen-capture';
-import { StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
+import { CaptureShieldProvider } from './src/components/CaptureShield';
+import { AuthProvider } from './src/context/AuthContext';
+import { ThemeProvider } from './src/context/ThemeContext';
+import { RootNavigator } from './src/navigation/RootNavigator';
+import { usePalette } from './src/theme/tokens';
 
-export default function App() {
-  // CLAUDE.md rule 4: capture blocking is on for the whole app, always.
-  // Android: FLAG_SECURE (screenshots and recordings come out black).
-  // iOS: hides content from screen recording and mirroring.
-  usePreventScreenCapture();
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
+function AppInner() {
+  const palette = usePalette();
   return (
-    <View style={styles.container}>
-      <Text accessibilityRole="header" style={styles.title}>
-        GIFS e-LMS
-      </Text>
-      <Text style={styles.body}>
-        Screen capture is blocked in this app. Sign-in, courses and the protected player are
-        next on the roadmap.
-      </Text>
-      <StatusBar style="auto" />
-    </View>
+    <>
+      <StatusBar style={palette.dark ? 'light' : 'dark'} />
+      <RootNavigator />
+    </>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
-  title: { fontSize: 28, fontWeight: '700' },
-  body: { fontSize: 16, lineHeight: 22 },
-});
+export default function App() {
+  return (
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <ThemeProvider>
+        <CaptureShieldProvider>
+          <AuthProvider>
+            <AppInner />
+          </AuthProvider>
+        </CaptureShieldProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

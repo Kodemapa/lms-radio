@@ -1,3 +1,19 @@
 import base from '@obgyn/config/eslint/base.js';
 
-export default [...base, { ignores: ['.expo/**', 'android/**', 'ios/**'] }];
+export default [
+  ...base,
+  { ignores: ['.expo/**', 'android/**', 'ios/**'] },
+  {
+    files: ['metro.config.js'],
+    languageOptions: {
+      globals: {
+        require: 'readonly',
+        module: 'readonly',
+        __dirname: 'readonly',
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+];
