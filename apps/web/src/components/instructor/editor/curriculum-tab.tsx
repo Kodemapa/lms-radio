@@ -5,7 +5,10 @@ import {
   type InstructorChapter,
   type InstructorCourse,
   type InstructorLesson,
+  type LessonAttachment,
+  LESSON_ATTACHMENT_TYPES,
   LESSON_DOCUMENT_TYPES,
+  MAX_LESSON_ATTACHMENTS,
 } from '@obgyn/types';
 import {
   Button,
@@ -27,6 +30,7 @@ import {
   ClipboardList,
   FileText,
   HelpCircle,
+  ImageIcon,
   Info,
   ListChecks,
   Pencil,
@@ -35,6 +39,7 @@ import {
   ScanLine,
   Trash2,
   Video,
+  X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -230,6 +235,9 @@ export function CurriculumTab({
                                 </span>
                               ) : null}
                               {lesson.skippable ? <span>{t('skippable')}</span> : null}
+                              {lesson.kind === 'ASSIGNMENT' && lesson.attachments.length > 0 ? (
+                                <span>{t('referenceCount', { count: lesson.attachments.length })}</span>
+                              ) : null}
                               {needsFile ? (
                                 lesson.media?.status === 'READY' ? (
                                   <span className="text-success">{t('fileReady')}</span>
@@ -574,7 +582,7 @@ function LessonDialog({
   /** The course has no video or preview lesson yet: a new video starts as a free preview. */
   firstVideo: boolean;
   onClose: () => void;
-  onSave: (values: LessonValues) => Promise<void>;
+  onSave: (values: LessonValues & { attachmentAssetIds?: string[] }) => Promise<void>;
 }) {
   const t = useTranslations('Instructor.editor');
   const tCommon = useTranslations('Common');
@@ -596,6 +604,8 @@ function LessonDialog({
     exam: existing?.exam ?? null,
   });
   const [fileName, setFileName] = useState(existing?.media?.originalName ?? null);
+  /** ASSIGNMENT: optional reference files for learners. */
+  const [attachments, setAttachments] = useState<LessonAttachment[]>(existing?.attachments ?? []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (patch: Partial<LessonValues>) => setValues((current) => ({ ...current, ...patch }));
@@ -612,6 +622,8 @@ function LessonDialog({
         ...values,
         title: values.title.trim(),
         description: values.description?.trim() || null,
+        // Other lesson types have no reference files; the API clears any left over.
+        ...(values.kind === 'ASSIGNMENT' ? { attachmentAssetIds: attachments.map((a) => a.assetId) } : {}),
       });
     } catch (e) {
       setError((e as { messageText?: string }).messageText ?? tCommon('genericError'));
@@ -869,7 +881,7 @@ function LessonDialog({
           {values.kind === 'ASSIGNMENT' ? (
             <>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="lesson-instructions">{t('instructions')}</Label>
+                <Label htmlFor="lesson-instructions" required>{t('instructions')}</Label>
                 <Textarea
                   id="lesson-instructions"
                   rows={5}
@@ -914,8 +926,50 @@ function LessonDialog({
                   </label>
                 </fieldset>
               </div>
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium">{t('referenceFiles')}</span>
+                <p className="text-xs text-muted-foreground">{t('referenceFilesHint', { max: MAX_LESSON_ATTACHMENTS })}</p>
+                {attachments.length > 0 ? (
+                  <ul className="flex flex-col gap-2" aria-label={t('referenceFiles')}>
+                    {attachments.map((attachment) => (
+                      <li key={attachment.assetId} className="flex items-center gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
+                        {attachment.mimeType.startsWith('image/') ? (
+                          <ImageIcon aria-hidden className="size-4 shrink-0 text-primary" />
+                        ) : (
+                          <FileText aria-hidden className="size-4 shrink-0 text-primary" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
+                        <button
+                          type="button"
+                          className="rounded p-1 text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          aria-label={t('removeReferenceFile', { name: attachment.name })}
+                          onClick={() => setAttachments((current) => current.filter((a) => a.assetId !== attachment.assetId))}
+                        >
+                          <X aria-hidden className="size-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {attachments.length < MAX_LESSON_ATTACHMENTS ? (
+                  <FileUpload
+                    // A fresh box after each upload, ready for the next file.
+                    key={attachments.length}
+                    kind="PDF"
+                    accept={[...LESSON_ATTACHMENT_TYPES]}
+                    label={t('addReferenceFile')}
+                    onUploaded={({ assetId, fileName: name }) =>
+                      setAttachments((current) => [
+                        ...current,
+                        { assetId, name, mimeType: name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/*' },
+                      ])
+                    }
+                  />
+                ) : null}
+              </div>
             </>
           ) : null}
+
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="lesson-description">{t('lessonDescription')}</Label>

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   InstructorApplicationInputSchema,
+  LESSON_ATTACHMENT_TYPES,
+  LessonInputSchema,
+  MAX_LESSON_ATTACHMENTS,
   missingStandardAnswers,
   resolveStandardApplicationFields,
   StandardApplicationFieldUpdateSchema,
@@ -95,5 +98,36 @@ describe('missingStandardAnswers', () => {
 
   it('never requires a hidden question, and accepts 0 years', () => {
     expect(missingStandardAnswers(fields, { ...application, experienceYears: 0, registrationNumber: 'MMC 1234', bio: '' })).toEqual({});
+  });
+});
+
+describe('LessonInputSchema reference files', () => {
+  const lesson = {
+    title: 'Logbook',
+    description: null,
+    kind: 'ASSIGNMENT',
+    isPreview: false,
+    mediaAssetId: null,
+    skippable: false,
+    passPercent: null,
+    instructions: 'Upload ten scans.',
+    points: 10,
+    submissionKinds: ['IMAGE'],
+  };
+  const id = '6f1c2a3b-0000-4000-8000-000000000001';
+
+  it('is optional: leaving it out keeps the current files', () => {
+    const parsed = LessonInputSchema.parse(lesson);
+    expect(parsed.attachmentAssetIds).toBeUndefined();
+  });
+
+  it(`takes up to ${MAX_LESSON_ATTACHMENTS} file ids`, () => {
+    expect(LessonInputSchema.safeParse({ ...lesson, attachmentAssetIds: [id] }).success).toBe(true);
+    expect(LessonInputSchema.safeParse({ ...lesson, attachmentAssetIds: Array(MAX_LESSON_ATTACHMENTS + 1).fill(id) }).success).toBe(false);
+    expect(LessonInputSchema.safeParse({ ...lesson, attachmentAssetIds: ['not-a-uuid'] }).success).toBe(false);
+  });
+
+  it('allows PDF and images only (what the protected viewers show)', () => {
+    expect([...LESSON_ATTACHMENT_TYPES]).toEqual(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
   });
 });

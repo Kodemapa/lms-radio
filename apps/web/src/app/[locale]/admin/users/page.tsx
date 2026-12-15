@@ -1,7 +1,7 @@
 import { ADMIN_USERS_DEFAULT_PAGE_SIZE, AdminUserListResponseSchema, AdminUsersQuerySchema } from '@obgyn/types';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
-import { InstructorCreateForm } from '@/components/admin/instructor-create-form';
+import { AccountCreateForm } from '@/components/admin/account-create-form';
 import { UsersTable } from '@/components/admin/users-table';
 import { requireAdmin } from '@/lib/admin-server';
 import { rememberedPageSize } from '@/lib/admin-page-size';
@@ -50,11 +50,14 @@ export default async function AdminUsersPage({
         <h1 className="text-2xl font-bold md:text-3xl">{t('usersTitle')}</h1>
         <p className="text-muted-foreground">{t('usersIntro')}</p>
       </div>
-      <InstructorCreateForm />
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <AccountCreateForm kind="learner" endpoint="admin/users/learners" />
+        <AccountCreateForm kind="instructor" endpoint="admin/users/instructors" />
+      </div>
       {/*
         The list then updates in place (search as you type, filters on "Search users").
         The key remounts it with fresh data when the server re-renders this page, e.g.
-        after "Add instructor" creates a user.
+        after "Add user" or "Add instructor" creates one.
       */}
       <UsersTable
         key={`${result.total}:${result.items.map((user) => `${user.id}.${user.role}.${user.status}`).join(',')}`}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { QuestionInputSchema, progressPercent, unlockedUntilSec } from './learning.js';
-import { submissionProblems } from './submission.js';
+import { LESSON_FILES_REQUIRED, submissionProblems } from './submission.js';
 
 describe('QuestionInputSchema', () => {
   const base = { text: 'Q', explanation: null, allowMultiple: false };
@@ -58,6 +58,20 @@ describe('submissionProblems for quizzes and assignments', () => {
     });
     expect(problems).toEqual(['QUIZ_EMPTY', 'ASSIGNMENT_EMPTY']);
   });
+  const lessons = (items: Parameters<typeof submissionProblems>[0]['chapters'][number]['lessons']) =>
+    submissionProblems({ ...course, chapters: [{ title: 'c', description: null, lessons: items }] }).problems;
+
+  it('keeps video and PDF files optional (LESSON_FILES_REQUIRED is off), and assignment reference files too', () => {
+    expect(LESSON_FILES_REQUIRED).toBe(false);
+    expect(
+      lessons([
+        { title: 'v', description: null, kind: 'VIDEO', media: null },
+        { title: 'p', description: null, kind: 'PDF', media: { status: 'PENDING', deidentified: true } },
+        { title: 'a', description: null, kind: 'ASSIGNMENT', media: null, instructions: 'Upload ten scans.' },
+      ]),
+    ).toEqual([]);
+  });
+
   it('screens quiz text for PC-PNDT', () => {
     const { problems } = submissionProblems({
       ...course,

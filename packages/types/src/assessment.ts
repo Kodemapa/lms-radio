@@ -346,7 +346,8 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim() !== ''));
 }
 
-const cellText = (cell: SheetCell): string =>
+/** A spreadsheet cell as trimmed text (dates as YYYY-MM-DD). */
+export const cellText = (cell: SheetCell): string =>
   cell === null || cell === undefined
     ? ''
     : cell instanceof Date

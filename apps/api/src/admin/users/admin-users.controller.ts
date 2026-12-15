@@ -26,7 +26,7 @@ import { CurrentUser } from '../../auth/current-user.decorator';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { Roles } from '../../auth/roles.decorator';
 import { RolesGuard } from '../../auth/roles.guard';
-import { AdminCreateInstructorDto, AdminUserReasonDto, AdminUsersQueryDto, AdminUserRoleDto } from './admin-users.dto';
+import { AdminCreateInstructorDto, AdminCreateLearnerDto, AdminUserReasonDto, AdminUsersQueryDto, AdminUserRoleDto } from './admin-users.dto';
 import { AdminUsersService } from './admin-users.service';
 
 @ApiTags('admin users')
@@ -54,6 +54,15 @@ export class AdminUsersController {
     @Body() dto: AdminCreateInstructorDto,
   ): Promise<{ id: string }> {
     return this.users.createInstructor(admin, dto);
+  }
+
+  @Post('learners')
+  @HttpCode(201)
+  @ApiOperation({ summary: 'Create a learner account with a temporary password' })
+  @ApiBody({ type: AdminCreateLearnerDto })
+  @ApiOkResponse({ description: 'The new user id. 409 if the email or mobile is already used.' })
+  createLearner(@CurrentUser() admin: AuthUser, @Body() dto: AdminCreateLearnerDto): Promise<{ id: string }> {
+    return this.users.createLearner(admin, dto);
   }
 
   @Get(':id')

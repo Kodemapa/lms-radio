@@ -2,6 +2,8 @@ import { InstructorCourseRowSchema } from '@obgyn/types';
 import { Plus } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
+import { AccountCreateForm } from '@/components/admin/account-create-form';
+import { CourseImportButton } from '@/components/instructor/course-import-button';
 import { CoursesTable } from '@/components/instructor/courses-table';
 import { Link } from '@/i18n/navigation';
 import { apiGet } from '@/lib/server-api';
@@ -20,10 +22,15 @@ export default async function InstructorCoursesPage({ params }: { params: Promis
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold md:text-3xl">{t('coursesTitle')}</h1>
-        <Link href="/instructor/courses/new" className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 font-medium text-primary-foreground hover:bg-primary-hover">
-          <Plus aria-hidden className="size-4" />
-          {t('nav.newCourse')}
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Instructors can add learner accounts (temporary password shared privately). */}
+          <AccountCreateForm kind="learner" endpoint="instructor/learners" />
+          <CourseImportButton />
+          <Link href="/instructor/courses/new" className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 font-medium text-primary-foreground hover:bg-primary-hover">
+            <Plus aria-hidden className="size-4" />
+            {t('nav.newCourse')}
+          </Link>
+        </div>
       </div>
       {courses.length > 0 ? (
         <CoursesTable courses={courses} />

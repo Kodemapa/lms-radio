@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { Prisma } from '@prisma/client';
 import {
   type AdminCreateInstructor,
+  type AdminCreateLearner,
   type AdminUserDetail,
   type AdminUserListItem,
   type AdminUserListResponse,
@@ -12,7 +13,8 @@ import { AuditService } from '../../audit/audit.service';
 import { type AuthUser } from '../../auth/auth-user';
 import { hashPassword } from '../../common/password';
 import { MailService } from '../../mail/mail.service';
-import { instructorAccountEmail } from '../../mail/templates';
+import { type MailMessage } from '../../mail/mail-message';
+import { instructorAccountEmail, learnerAccountEmail } from '../../mail/templates';
 import { LIVE_LESSON } from '../../common/soft-delete';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../../users/users.service';
@@ -440,10 +442,38 @@ export class AdminUsersService {
    * admin shares privately. 409 PHONE_IN_USE / EMAIL_IN_USE if either is taken.
    */
   async createInstructor(admin: AuthUser, input: AdminCreateInstructor): Promise<{ id: string }> {
+    return this.createAccount(admin, input, 'FACULTY', 'admin.instructor_created', (email, name) =>
+      instructorAccountEmail(email, name),
+    );
+  }
+
+  /**
+   * A learner account with a temporary password. Admins (Users screen) and
+   * instructors (Courses screen) can do this; only the role differs in the audit trail.
+   */
+  async createLearner(actor: AuthUser, input: AdminCreateLearner): Promise<{ id: string }> {
+    const byAdmin = actor.role === 'ADMIN';
+    return this.createAccount(
+      actor,
+      input,
+      'LEARNER',
+      byAdmin ? 'admin.learner_created' : 'instructor.learner_created',
+      (email, name) => learnerAccountEmail(email, name, byAdmin ? 'administrator' : 'instructor'),
+    );
+  }
+
+  private async createAccount(
+    actor: AuthUser,
+    input: AdminCreateLearner & { headline?: string },
+    role: 'FACULTY' | 'LEARNER',
+    action: string,
+    welcome: (email: string, name: string) => MailMessage,
+  ): Promise<{ id: string }> {
     const now = new Date();
     const email = input.email.trim().toLowerCase();
     const phone = input.phone.trim();
-    // Say exactly which detail is taken, so the admin can fix the right field.
+    const displayName = input.displayName.trim();
+    // Say exactly which detail is taken, so the right field can be fixed.
     const [phoneOwner, emailOwner] = await Promise.all([
       this.prisma.user.findUnique({ where: { phone }, select: { id: true } }),
       this.prisma.user.findUnique({ where: { email }, select: { id: true } }),
@@ -453,25 +483,25 @@ export class AdminUsersService {
     try {
       const user = await this.prisma.user.create({
         data: {
-          displayName: input.displayName.trim(),
+          displayName,
           email,
           phone,
           headline: input.headline?.trim() || null,
-          role: 'FACULTY',
+          role,
           passwordHash: await hashPassword(input.password),
           passwordChangedAt: now,
         },
         select: { id: true },
       });
       await this.audit.log({
-        actorId: admin.userId,
-        action: 'admin.instructor_created',
+        actorId: actor.userId,
+        action,
         resource: 'user',
         resourceId: user.id,
         metadata: { withPhone: true },
       });
-      // The temporary password is never emailed; the admin shares it privately.
-      this.mail.sendInBackground([instructorAccountEmail(input.email.trim().toLowerCase(), input.displayName.trim())]);
+      // The temporary password is never emailed; it is shared privately.
+      this.mail.sendInBackground([welcome(email, displayName)]);
       return user;
     } catch (error) {
       // Taken by a request that raced this one: work out which field from the unique index.

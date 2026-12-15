@@ -4,9 +4,11 @@ import {
   ReviewQueueItemSchema,
 } from '@obgyn/types';
 import { AdminPager } from '@obgyn/ui';
+import { Plus } from 'lucide-react';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { CourseThumbnail } from '@/components/course/course-thumbnail';
+import { CourseImportButton } from '@/components/instructor/course-import-button';
 import { ReviewActions } from '@/components/instructor/review-actions';
 import { ReviewActivityTable } from '@/components/admin/review-activity-table';
 import { Link } from '@/i18n/navigation';
@@ -57,9 +59,23 @@ export default async function AdminCourseReviewPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold md:text-3xl">{t('reviewTitle')}</h1>
-        <p className="text-muted-foreground">{t('reviewIntro')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold md:text-3xl">{t('reviewTitle')}</h1>
+          <p className="text-muted-foreground">{t('reviewIntro')}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Admins can import courses for any instructor (instructor_email column). */}
+          <CourseImportButton />
+          {/* An admin who creates a course owns it and edits it in the course editor. */}
+          <Link
+            href="/instructor/courses/new"
+            className="flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 font-medium text-primary-foreground hover:bg-primary-hover"
+          >
+            <Plus aria-hidden className="size-4" />
+            {tAdmin('createCourse')}
+          </Link>
+        </div>
       </div>
       {queue.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border bg-card p-10 text-center text-muted-foreground">

@@ -115,6 +115,39 @@ describe('AdminUsersService', () => {
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [ADMIN, 'admin.learner_created', 'An administrator created'],
+    [{ ...ADMIN, role: 'FACULTY' } as AuthUser, 'instructor.learner_created', 'An instructor created'],
+  ])('creates a learner account and audits who made it (%#)', async (actor, action, mailLine) => {
+    const { service, prisma, audit } = setup();
+    const mail = (service as unknown as { mail: { sendInBackground: jest.Mock } }).mail;
+    const password = 'Temporary1pass';
+
+    await service.createLearner(actor, { displayName: ' Ravi Kumar ', email: 'Ravi@Example.com', phone: '+919811111111', password });
+
+    const create = prisma.user.create.mock.calls[0]?.[0];
+    expect(create).toMatchObject({
+      data: { displayName: 'Ravi Kumar', email: 'ravi@example.com', phone: '+919811111111', role: 'LEARNER', headline: null },
+    });
+    expect(create?.data.passwordHash).toMatch(/^scrypt\$/);
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ actorId: actor.userId, action, resourceId: TARGET_ID }));
+    const sent = JSON.stringify(mail.sendInBackground.mock.calls);
+    expect(sent).toContain(mailLine);
+    expect(sent).not.toContain(password);
+    expect(JSON.stringify(audit.log.mock.calls)).not.toContain(password);
+  });
+
+  it('refuses a learner whose email is already registered', async () => {
+    const { service, prisma } = setup();
+    prisma.user.findUnique.mockImplementation(async (args: { where: Record<string, string> }) =>
+      args.where.email === 'ravi@example.com' ? { id: 'someone-else' } : null,
+    );
+    await expect(
+      service.createLearner(ADMIN, { displayName: 'Ravi', email: 'ravi@example.com', phone: '+919811111111', password: 'Temporary1pass' }),
+    ).rejects.toMatchObject({ status: 409, response: { code: 'EMAIL_IN_USE' } });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
   it('masks contact details in the paged user list', async () => {
     const { service, prisma } = setup();
     const result = await service.list(AdminUsersQuerySchema.parse({}));

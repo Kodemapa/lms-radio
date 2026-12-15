@@ -63,6 +63,19 @@ export const ChapterInputSchema = z.object({
 });
 export type ChapterInput = z.infer<typeof ChapterInputSchema>;
 
+/** Reference files an assignment may carry. */
+export const MAX_LESSON_ATTACHMENTS = 10;
+/** What an assignment attachment may be: the protected viewers show PDF and images only. */
+export const LESSON_ATTACHMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] as const;
+
+/** An assignment's reference file, as the editor and the player list it. */
+export const LessonAttachmentSchema = z.object({
+  assetId: z.string().uuid(),
+  name: z.string(),
+  mimeType: z.string(),
+});
+export type LessonAttachment = z.infer<typeof LessonAttachmentSchema>;
+
 export const LessonInputSchema = z.object({
   title: z.string().trim().min(1).max(150),
   description: z.string().trim().max(2000).nullable(),
@@ -74,6 +87,11 @@ export const LessonInputSchema = z.object({
   instructions: z.string().trim().max(10_000).nullable(),
   points: z.number().int().min(0).max(1000).nullable(),
   submissionKinds: z.array(z.enum(['IMAGE', 'PDF'])).max(2),
+  /**
+   * ASSIGNMENT only: reference files (PDF or image uploads) for learners, in order.
+   * Omitted = keep the current ones (e.g. the Excel import never changes them).
+   */
+  attachmentAssetIds: z.array(z.string().uuid()).max(MAX_LESSON_ATTACHMENTS).optional(),
   /** QUIZ only: make it a timed (optionally proctored) exam; null = practice quiz. */
   exam: ExamSettingsSchema.nullable().default(null),
 });
@@ -97,6 +115,8 @@ export const InstructorLessonSchema = z.object({
   submissionKinds: z.array(z.enum(['IMAGE', 'PDF'])),
   questionCount: z.number().int(),
   exam: ExamSettingsSchema.nullable(),
+  /** ASSIGNMENT: reference files for learners. */
+  attachments: z.array(LessonAttachmentSchema).default([]),
   media: z
     .object({
       status: z.enum(['PENDING', 'READY']),

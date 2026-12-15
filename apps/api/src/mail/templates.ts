@@ -119,6 +119,20 @@ export function instructorAccountEmail(to: string, name: string): MailMessage {
   };
 }
 
+/** A learner account an admin or instructor created; the temporary password is shared separately. */
+export function learnerAccountEmail(to: string, name: string, by: 'administrator' | 'instructor'): MailMessage {
+  return {
+    to,
+    subject: `Your ${APP_NAME} account`,
+    lines: [
+      greet(name),
+      `An ${by} created a learner account for you on ${APP_NAME}.`,
+      'They will give you your temporary password separately. Sign in and change it straight away.',
+    ],
+    action: { label: 'Sign in', href: '/en/login' },
+  };
+}
+
 export function contactReceivedEmail(to: string, fromName: string, subject: string): MailMessage {
   return {
     to,

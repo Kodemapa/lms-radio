@@ -1,4 +1,4 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ConflictException, Injectable, PayloadTooLargeException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
@@ -221,6 +221,15 @@ export class StorageService {
       return Buffer.from(await object.Body!.transformToByteArray());
     }
     return readFile(this.localPath(key));
+  }
+
+  /** Deletes one stored object (missing objects are fine). */
+  async remove(key: string): Promise<void> {
+    if (this.s3) {
+      await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+      return;
+    }
+    await rm(this.localPath(key), { force: true });
   }
 
   /** Local driver only: removes a directory of packaged files before re-packaging. */

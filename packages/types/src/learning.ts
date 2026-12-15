@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CertificateTemplateSchema } from './assessment.js';
 import { CourseSummarySchema, LessonKindSchema } from './course.js';
 import { ImagingCasePublicSchema } from './imaging.js';
+import { LessonAttachmentSchema } from './instructor.js';
 import { ResourceLinkSchema } from './resources.js';
 
 // ---- Player -----------------------------------------------------------------
@@ -181,6 +182,8 @@ export const PlayerLessonDetailSchema = z.object({
       instructions: z.string(),
       points: z.number().int().nullable(),
       submissionKinds: z.array(z.enum(['IMAGE', 'PDF'])),
+      /** Reference files from the instructor; opened through signed URLs in the protected viewers. */
+      attachments: z.array(LessonAttachmentSchema).default([]),
       submission: MySubmissionSchema.nullable(),
     })
     .nullable(),

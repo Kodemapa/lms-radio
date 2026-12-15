@@ -185,6 +185,10 @@ export const AdminCreateInstructorSchema = z.object({
 });
 export type AdminCreateInstructor = z.infer<typeof AdminCreateInstructorSchema>;
 
+/** A learner account created by an admin (Users screen) or an instructor (Courses screen). */
+export const AdminCreateLearnerSchema = AdminCreateInstructorSchema.omit({ headline: true });
+export type AdminCreateLearner = z.infer<typeof AdminCreateLearnerSchema>;
+
 /** Cookie names used by the web BFF. All are httpOnly. */
 export const ACCESS_TOKEN_COOKIE = 'elms_at';
 export const REFRESH_TOKEN_COOKIE = 'elms_rt';

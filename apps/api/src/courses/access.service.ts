@@ -171,7 +171,7 @@ export class AccessService {
     if (owned > 0) return;
     const courseSelect = { select: { id: true, status: true, instructorId: true } } as const;
     const lessonCourse = { select: { id: true, status: true, instructorId: true, entranceTestEnabled: true } } as const;
-    const [lessons, previews, submissions, caseImages, imagingAttempts, workingFiles, references] = await Promise.all([
+    const [lessons, previews, submissions, caseImages, imagingAttempts, workingFiles, references, attachments] = await Promise.all([
       this.prisma.lesson.findMany({
         where: { mediaAssetId: assetId, ...LIVE_LESSON },
         select: { isPreview: true, course: lessonCourse },
@@ -204,9 +204,21 @@ export class AccessService {
         where: { referenceSrAssetId: assetId },
         select: { lesson: { select: { course: courseSelect } } },
       }),
+      // Assignment reference files: same rules as lesson media.
+      this.prisma.lessonAttachment.findMany({
+        where: { assetId, lesson: LIVE_LESSON },
+        select: { lesson: { select: { isPreview: true, course: lessonCourse } } },
+      }),
     ]);
     if (
-      lessons.length + previews.length + submissions.length + caseImages.length + imagingAttempts.length + workingFiles.length + references.length ===
+      lessons.length +
+        previews.length +
+        submissions.length +
+        caseImages.length +
+        imagingAttempts.length +
+        workingFiles.length +
+        references.length +
+        attachments.length ===
       0
     ) {
       throw new NotFoundException();
@@ -218,7 +230,7 @@ export class AccessService {
     for (const reference of references) {
       if (await this.isManager(user, reference.lesson.course)) return;
     }
-    lessons.push(...caseImages.map((image) => image.lesson));
+    lessons.push(...caseImages.map((image) => image.lesson), ...attachments.map((attachment) => attachment.lesson));
 
     for (const submission of submissions) {
       if (submission.userId === user.userId || await this.isManager(user, submission.course)) return;

@@ -80,6 +80,7 @@ export function FileUpload({
   disabled = false,
   scope = 'instructor',
   accept,
+  required = false,
 }: {
   kind: UploadKind;
   label: string;
@@ -91,6 +92,8 @@ export function FileUpload({
   scope?: 'instructor' | 'learner';
   /** Overrides the accepted MIME types (e.g. several kinds for assignments). */
   accept?: string[];
+  /** Red asterisk on the label. */
+  required?: boolean;
 }) {
   const t = useTranslations('Instructor.upload');
   const id = useId();
@@ -155,7 +158,14 @@ export function FileUpload({
 
   return (
     <div className="flex flex-col gap-2">
-      <span id={`${id}-label`} className="text-sm font-medium">{label}</span>
+      <span id={`${id}-label`} className="text-sm font-medium">
+        {label}
+        {required ? (
+          <span aria-hidden="true" className="ms-1 text-destructive">
+            *
+          </span>
+        ) : null}
+      </span>
       {needsAttestation ? (
         <label className="flex items-start gap-2.5 text-sm">
           <input

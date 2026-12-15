@@ -1,8 +1,15 @@
 'use client';
 
-import { canEditCourse, ownsCourse, type CategoryNode, type InstructorCourse } from '@obgyn/types';
+import {
+  canEditCourse,
+  ownsCourse,
+  submissionProblems,
+  type CategoryNode,
+  type InstructorCourse,
+  type SubmissionProblem,
+} from '@obgyn/types';
 import { Button, Progress, Tabs, TabsContent, TabsList, TabsTrigger } from '@obgyn/ui';
-import { ArrowLeft, ArrowRight, Check, Lock, Pencil } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -50,6 +57,18 @@ const BUILD_TABS: BuildTab[] = [
   'publish',
 ];
 const TEACH_TABS: TeachTab[] = ['live', 'students', 'reports', 'analytics', 'team', 'trash'];
+/**
+ * What each setup step must have before the next step opens: the same checks
+ * "Submit for review" runs, placed on the step where they are filled in.
+ * Question bank, entrance test and certificate design are optional.
+ * (PC-PNDT wording can be anywhere, so it stays on the Publish step.)
+ */
+const STEP_REQUIREMENTS: Partial<Record<BuildTab, SubmissionProblem[]>> = {
+  details: ['TITLE', 'SHORT_DESCRIPTION', 'CATEGORY', 'THUMBNAIL', 'LEARNINGS'],
+  curriculum: ['NO_LESSONS', 'QUIZ_EMPTY', 'ASSIGNMENT_EMPTY', 'MEDIA_MISSING'],
+  pricing: ['PRICING'],
+};
+
 /** Owner-only build steps; the rest of the build tabs need edit rights. */
 const OWNER_TABS = new Set<Tab>(['pricing', 'publish']);
 
@@ -102,6 +121,42 @@ export function CourseEditor({
   const onStep = buildTabs.includes(tab as BuildTab);
   const locked = course.status === 'IN_REVIEW' || course.status === 'RETIRED';
 
+  // Steps open in order: a later step stays shut while an earlier one misses something it
+  // needs (checked on what is saved). Going back is always allowed; a locked course is
+  // read-only, so nothing is gated there.
+  const problems = useMemo(
+    () =>
+      submissionProblems({
+        ...course,
+        chapters: course.chapters.map((chapter) => ({
+          ...chapter,
+          lessons: chapter.lessons.map((lesson) => ({ ...lesson, media: lesson.media })),
+        })),
+      }).problems,
+    [course],
+  );
+  const missingFor = (step: BuildTab) =>
+    locked ? [] : (STEP_REQUIREMENTS[step] ?? []).filter((problem) => problems.includes(problem));
+  /** The step to stop at on the way to `target`, if one before it is incomplete. */
+  const blockerBefore = (target: Tab): BuildTab | null => {
+    const index = buildTabs.indexOf(target as BuildTab);
+    if (index < 0) return null;
+    return buildTabs.slice(0, index).find((step) => missingFor(step).length > 0) ?? null;
+  };
+  /** The step whose missing items are listed (after a blocked "Next step" or step click). */
+  const [stoppedAt, setStoppedAt] = useState<BuildTab | null>(null);
+  const goTo = (target: Tab) => {
+    const blocker = blockerBefore(target);
+    if (blocker) {
+      setStoppedAt(blocker);
+      setTab(blocker);
+      return;
+    }
+    setStoppedAt(null);
+    setTab(target);
+  };
+  const stillMissing = stoppedAt && stoppedAt === tab ? missingFor(stoppedAt) : [];
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -126,7 +181,7 @@ export function CourseEditor({
         </p>
       ) : null}
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+      <Tabs value={tab} onValueChange={(value) => goTo(value as Tab)}>
         {buildTabs.length ? (
           <section aria-labelledby="setup-progress" className="flex flex-col gap-3 surface p-4 md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -139,12 +194,12 @@ export function CourseEditor({
               <div className="flex gap-2">
                 {onStep ? (
                   <>
-                    <Button variant="outline" size="sm" disabled={stepIndex === 0} onClick={() => setTab(buildTabs[stepIndex - 1]!)}>
+                    <Button variant="outline" size="sm" disabled={stepIndex === 0} onClick={() => goTo(buildTabs[stepIndex - 1]!)}>
                       <ArrowLeft aria-hidden className="size-4" />
                       {t('editor.previousStep')}
                     </Button>
                     {stepIndex < buildTabs.length - 1 ? (
-                      <Button size="sm" onClick={() => setTab(buildTabs[stepIndex + 1]!)}>
+                      <Button size="sm" onClick={() => goTo(buildTabs[stepIndex + 1]!)}>
                         {t('editor.nextStep')}
                         <ArrowRight aria-hidden className="size-4" />
                       </Button>
@@ -157,6 +212,19 @@ export function CourseEditor({
                 )}
               </div>
             </div>
+            {stillMissing.length > 0 ? (
+              <div role="alert" className="flex gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+                <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                <div className="flex flex-col gap-1">
+                  <p className="font-medium">{t('editor.stepIncomplete')}</p>
+                  <ul className="list-disc ps-5">
+                    {stillMissing.map((problem) => (
+                      <li key={problem}>{t(`editor.problems.${problem}`, { matches: '' })}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : null}
             <Progress
               value={((stepIndex + 1) / buildTabs.length) * 100}
               aria-label={t('editor.stepOf', { current: stepIndex + 1, total: buildTabs.length })}
@@ -209,7 +277,15 @@ export function CourseEditor({
             locked={locked}
             onSaved={(updated) => {
               setCourse(updated);
-              setTab('curriculum');
+              // Move on once the details are complete; otherwise say what is still missing.
+              const { problems: left } = submissionProblems(updated);
+              // (`updated`, not the state above, which still holds the course before saving.)
+              if (STEP_REQUIREMENTS.details!.some((problem) => left.includes(problem))) {
+                setStoppedAt('details');
+              } else {
+                setStoppedAt(null);
+                setTab('curriculum');
+              }
             }}
           />
         </TabsContent>

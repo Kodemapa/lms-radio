@@ -7,6 +7,7 @@ import { type NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { useCourseImportBodyLimit } from './authoring/course-import.controller';
 import { AppConfigService } from './config/app-config.service';
 import { AppLogger } from './observability/app-logger';
 import { requestLogger } from './observability/request-logger';
@@ -32,6 +33,8 @@ async function bootstrap(): Promise<void> {
   });
   // First middleware: every later log line of a request carries its trace ID.
   app.use(requestLogger(logger, { logRequests: config.get('LOG_REQUESTS') }));
+  // Before Nest's own body parser: the bulk course import alone may send up to 8 MB of JSON.
+  useCourseImportBodyLimit(app);
   // Nothing is cacheable unless an endpoint says so (public catalogue reads via @CachedPublic,
   // public files). A CDN or proxy in front of the API can therefore never store a
   // per-user answer by accident.

@@ -184,6 +184,13 @@ export class LessonDto {
   @IsIn(['IMAGE', 'PDF'], { each: true })
   submissionKinds: ('IMAGE' | 'PDF')[];
 
+  /** ASSIGNMENT: reference files (PDF / image asset ids) for learners, in order. Omitted = unchanged. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  attachmentAssetIds?: string[];
+
   /** QUIZ: timed / proctored exam settings (ExamSettingsSchema, checked in the service); null = practice quiz. */
   @IsOptional()
   exam?: unknown;

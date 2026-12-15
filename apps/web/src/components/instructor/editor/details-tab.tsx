@@ -93,7 +93,7 @@ export function DetailsTab({
             <Input id="title" aria-required="true" value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} required />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="short">{t('shortDescription')}</Label>
+            <Label htmlFor="short" required>{t('shortDescription')}</Label>
             <Textarea
               id="short"
               rows={2}
@@ -101,6 +101,7 @@ export function DetailsTab({
               value={form.shortDescription}
               onChange={(e) => set('shortDescription', e.target.value)}
               aria-describedby="short-hint"
+              aria-required="true"
             />
             <p id="short-hint" className="text-xs text-muted-foreground">
               {t('shortDescriptionHint')} ({form.shortDescription.length}/300)
@@ -108,8 +109,8 @@ export function DetailsTab({
           </div>
           <div className="grid gap-6 md:grid-cols-3">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="category">{t('category')}</Label>
-              <Select id="category" value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
+              <Label htmlFor="category" required>{t('category')}</Label>
+              <Select id="category" aria-required="true" value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)}>
                 <option value="">{t('selectCategory')}</option>
                 {flatten(categories).map((option) => (
                   <option key={option.id} value={option.id}>{option.label}</option>
@@ -162,6 +163,7 @@ export function DetailsTab({
           <ListEditor
             id="learnings"
             label={t('learnings')}
+            required
             items={form.learnings}
             onChange={(items) => set('learnings', items)}
             placeholder={t('pointPlaceholder')}
@@ -192,6 +194,7 @@ export function DetailsTab({
             <FileUpload
               kind="IMAGE"
               label={t('thumbnail')}
+              required
               hint={t('thumbnailHint')}
               currentName={form.thumbnailAssetId ? t('fileReady') : null}
               disabled={locked}

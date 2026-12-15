@@ -274,6 +274,9 @@ model Course {
   entranceMaxAttempts   Int?
   /// Only bank questions in this topic are drawn (null = whole bank).
   entranceTopicId       String?       @db.Uuid
+  /// Bulk import: the workbook's course_key (lower-cased). A re-upload by the same
+  /// instructor updates this course while it is a DRAFT instead of creating another.
+  importKey             String?
   submittedAt           DateTime?
   publishedAt           DateTime?
   createdAt             DateTime      @default(now())
@@ -302,6 +305,7 @@ model Course {
   entranceTopic       QuestionTopic?         @relation("EntranceTopic", fields: [entranceTopicId], references: [id], onDelete: SetNull)
   liveClasses         LiveClass[]
 
+  @@unique([instructorId, importKey])
   @@index([status, publishedAt])
   @@index([instructorId])
 }
@@ -312,12 +316,17 @@ model Chapter {
   position    Int
   title       String
   description String?
+  /// Bulk import: the workbook's chapter_key, or the lower-cased title when it has none.
+  /// Set only on chapters the import created, so a re-upload never touches chapters
+  /// added in the editor; import-created chapters left empty go to the trash.
+  importKey   String?
   /// Soft delete (curriculum trash): hidden everywhere, restorable for 30 days.
   deletedAt   DateTime?
 
   course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   lessons Lesson[]
 
+  @@unique([courseId, importKey])
   @@index([courseId, position])
 }
 
@@ -362,6 +371,9 @@ model Lesson {
   examAutoWarn     Boolean     @default(false)
   /// Exam: reaching this many warnings ends the exam (answers so far submitted). 0 = no limit.
   examMaxWarnings  Int         @default(0)
+  /// Bulk import: the workbook's lesson_key (lower-cased), unique within the course.
+  /// A re-upload updates this lesson and keeps its file; dropped keys go to the trash.
+  importKey        String?
   /// Soft delete (curriculum trash). Learner progress and attempts are kept.
   deletedAt        DateTime?
 
@@ -375,10 +387,13 @@ model Lesson {
   imagingCase      ImagingCase?
   imagingImages    ImagingImage[]
   imagingAttempts  ImagingAttempt[]
+  /// ASSIGNMENT: reference documents / images for learners.
+  attachments      LessonAttachment[]
   examSessions     ExamSession[]
   liveClasses      LiveClass[]
   liveQuizLaunches LiveQuizLaunch[]
 
+  @@unique([courseId, importKey])
   @@index([chapterId, position])
   @@index([courseId])
 }
@@ -510,16 +525,17 @@ model MediaAsset {
   ownerId      String?     @db.Uuid
   createdAt    DateTime    @default(now())
 
-  owner            User?                  @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  lessons          Lesson[]
-  courseThumbnails Course[]               @relation("CourseThumbnail")
-  coursePreviews   Course[]               @relation("CoursePreview")
-  avatarOf         User[]                 @relation("UserAvatar")
-  submissions      AssignmentSubmission[]
-  drmPackage       DrmPackage?
-  imagingImages    ImagingImage[]
-  imagingAttempts  ImagingAttempt[]
-  referenceFor     ImagingCase[]
+  owner             User?                  @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  lessons           Lesson[]
+  courseThumbnails  Course[]               @relation("CourseThumbnail")
+  coursePreviews    Course[]               @relation("CoursePreview")
+  avatarOf          User[]                 @relation("UserAvatar")
+  submissions       AssignmentSubmission[]
+  drmPackage        DrmPackage?
+  imagingImages     ImagingImage[]
+  imagingAttempts   ImagingAttempt[]
+  referenceFor      ImagingCase[]
+  lessonAttachments LessonAttachment[]
 }
 
 /// An IMAGING lesson's answer key. Clinical values (reference drawings,
@@ -535,6 +551,22 @@ model ImagingCase {
 
   lesson      Lesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   referenceSr MediaAsset? @relation(fields: [referenceSrAssetId], references: [id], onDelete: SetNull)
+}
+
+/// ASSIGNMENT reference files (PDF or image) the instructor attaches, in order. Optional.
+/// Learners open them like lesson media: signed ≤5-minute URLs, watermarked viewer,
+/// same access rules (enrolled, course staff, or free preview).
+model LessonAttachment {
+  id       String @id @default(uuid()) @db.Uuid
+  lessonId String @db.Uuid
+  assetId  String @db.Uuid
+  position Int
+
+  lesson Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  asset  MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, assetId])
+  @@index([assetId])
 }
 
 model ImagingImage {
@@ -659,6 +691,8 @@ model QuizQuestion {
   bankQuestionId String? @db.Uuid
   /// Topic used for strengths / weaknesses reports.
   topicId        String? @db.Uuid
+  /// Came from the bulk import's Questions sheet: a re-upload replaces it.
+  imported       Boolean @default(false)
 
   lesson            Lesson             @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   topic             QuestionTopic?     @relation(fields: [topicId], references: [id], onDelete: SetNull)
@@ -705,6 +739,9 @@ model BankQuestion {
   allowMultiple Boolean  @default(false)
   /// [{ text, isCorrect }]
   options       Json
+  /// Came from the bulk course import's Questions sheet: a re-upload replaces it.
+  /// Questions added in the editor or by the question-bank import are never touched.
+  imported      Boolean  @default(false)
   createdAt     DateTime @default(now())
 
   course Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)

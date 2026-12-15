@@ -20,3 +20,4 @@ export * from './notifications.js';
 export * from './exam.js';
 export * from './live.js';
 export * from './payments.js';
+export * from './course-import.js';

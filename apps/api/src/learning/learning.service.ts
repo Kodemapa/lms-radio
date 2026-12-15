@@ -218,6 +218,14 @@ export class LearningService {
               instructions: lesson.instructions ?? '',
               points: lesson.points,
               submissionKinds: lesson.submissionKinds.filter((k): k is 'IMAGE' | 'PDF' => k === 'IMAGE' || k === 'PDF'),
+              // Ids and names only: each file is opened through a signed URL (media/:id/url).
+              attachments: (
+                await this.prisma.lessonAttachment.findMany({
+                  where: { lessonId, asset: { status: 'READY' } },
+                  orderBy: { position: 'asc' },
+                  select: { assetId: true, asset: { select: { originalName: true, mimeType: true } } },
+                })
+              ).map((a) => ({ assetId: a.assetId, name: a.asset.originalName ?? 'Reference file', mimeType: a.asset.mimeType })),
               submission: submission ? this.toSubmission(submission) : null,
             }
           : null,

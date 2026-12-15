@@ -14,6 +14,7 @@ import {
   type InstructorCourseRow,
   type InstructorDashboard,
   type TrashItem,
+  LESSON_ATTACHMENT_TYPES,
   LESSON_DOCUMENT_TYPES,
 } from '@obgyn/types';
 import { type MediaKind, Prisma } from '@prisma/client';
@@ -46,6 +47,10 @@ const AUTHORING_INCLUDE = {
         include: {
           mediaAsset: { select: { status: true, originalName: true, deidentified: true } },
           _count: { select: { questions: true } },
+          attachments: {
+            orderBy: { position: 'asc' },
+            select: { assetId: true, asset: { select: { originalName: true, mimeType: true } } },
+          },
         },
       },
     },
@@ -149,6 +154,11 @@ function toInstructorCourse(course: AuthoringCourse, myRole: CourseRole): Instru
         points: lesson.points,
         submissionKinds: lesson.submissionKinds.filter((k): k is 'IMAGE' | 'PDF' => k === 'IMAGE' || k === 'PDF'),
         questionCount: lesson._count.questions,
+        attachments: lesson.attachments.map((attachment) => ({
+          assetId: attachment.assetId,
+          name: attachment.asset.originalName ?? 'Reference file',
+          mimeType: attachment.asset.mimeType,
+        })),
         exam: lesson.kind === 'QUIZ' && lesson.examMode
           ? {
               opensAt: lesson.examOpensAt?.toISOString() ?? null,
@@ -475,6 +485,7 @@ export class AuthoringService {
   async addLesson(user: AuthUser, chapterId: string, dto: LessonDto): Promise<InstructorCourse> {
     const chapter = await this.ownedChapter(user, chapterId);
     const durationSec = await this.lessonMedia(user, dto, chapter.courseId);
+    const attachments = await this.lessonAttachments(user, dto, chapter.courseId);
     const last = await this.prisma.lesson.findFirst({
       where: { chapterId: chapter.id, deletedAt: null },
       orderBy: { position: 'desc' },
@@ -486,6 +497,9 @@ export class AuthoringService {
         chapterId: chapter.id,
         position: (last?.position ?? 0) + 1,
         ...this.lessonData(dto, durationSec),
+        ...(attachments?.length
+          ? { attachments: { create: attachments.map((assetId, index) => ({ assetId, position: index + 1 })) } }
+          : {}),
       },
     });
     await this.log(user, 'lesson.created', chapter.courseId);
@@ -495,6 +509,7 @@ export class AuthoringService {
   async updateLesson(user: AuthUser, lessonId: string, dto: LessonDto): Promise<InstructorCourse> {
     const lesson = await this.ownedLesson(user, lessonId);
     const durationSec = await this.lessonMedia(user, dto, lesson.courseId);
+    const attachments = await this.lessonAttachments(user, dto, lesson.courseId);
     // Questions belong to the lesson's type: in-video questions have a time, quiz
     // questions don't. A video's questions become the quiz's questions when it turns
     // into a quiz; any other type change with questions would hide them from learners.
@@ -512,6 +527,20 @@ export class AuthoringService {
       ...(questionCount > 0 && videoToQuiz
         ? [this.prisma.quizQuestion.updateMany({ where: { lessonId }, data: { atSec: null } })]
         : []),
+      // Only assignments (or a lesson that was one) have reference files to replace;
+      // undefined means the form didn't send the list, so the current ones stay.
+      ...(attachments === undefined || (dto.kind !== 'ASSIGNMENT' && lesson.kind !== 'ASSIGNMENT')
+        ? []
+        : [
+            this.prisma.lessonAttachment.deleteMany({ where: { lessonId } }),
+            ...(attachments.length > 0
+              ? [
+                  this.prisma.lessonAttachment.createMany({
+                    data: attachments.map((assetId, index) => ({ lessonId, assetId, position: index + 1 })),
+                  }),
+                ]
+              : []),
+          ]),
     ]);
     await this.log(user, 'lesson.updated', lesson.courseId);
     return this.getCourse(user, lesson.courseId);
@@ -687,6 +716,34 @@ export class AuthoringService {
       throw new BadRequestException('Lesson documents must be PDF. Save PowerPoint slides as PDF first.');
     }
     return asset.durationSec;
+  }
+
+  /**
+   * An assignment's reference files, checked: PDFs or images that finished uploading and were
+   * confirmed de-identified, the caller's own or already used in this course. Other lesson
+   * types have none ([] clears them); undefined keeps the current list.
+   */
+  private async lessonAttachments(user: AuthUser, dto: LessonDto, courseId: string): Promise<string[] | undefined> {
+    if (dto.kind !== 'ASSIGNMENT') return [];
+    if (dto.attachmentAssetIds === undefined) return undefined;
+    const ids = [...new Set(dto.attachmentAssetIds)];
+    const assets = await this.prisma.mediaAsset.findMany({ where: { id: { in: ids } } });
+    for (const id of ids) {
+      const asset = assets.find((a) => a.id === id);
+      const inCourse =
+        !!asset &&
+        (await this.prisma.lessonAttachment.count({ where: { assetId: id, lesson: { courseId } } })) > 0;
+      if (!asset || (asset.ownerId !== user.userId && user.role !== 'ADMIN' && !inCourse)) {
+        throw new BadRequestException('Unknown file');
+      }
+      if (asset.status !== 'READY') throw new BadRequestException('File upload has not finished');
+      if (!(LESSON_ATTACHMENT_TYPES as readonly string[]).includes(asset.mimeType)) {
+        throw new BadRequestException('Reference files must be PDF or JPEG/PNG/WebP images');
+      }
+      // CLAUDE.md rule 6: learners see these, so they must be confirmed de-identified.
+      if (!asset.deidentified) throw new BadRequestException('Confirm the file is de-identified when uploading it');
+    }
+    return ids;
   }
 
   /** The uploader's own file, or one already used by this course (so co-instructors can re-save lessons). */

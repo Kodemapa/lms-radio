@@ -14,6 +14,7 @@ export function ListEditor({
   addLabel,
   removeLabel,
   max = 20,
+  required = false,
 }: {
   id: string;
   label: string;
@@ -23,6 +24,8 @@ export function ListEditor({
   addLabel: string;
   removeLabel: string;
   max?: number;
+  /** Red asterisk: needed before the course can go further. */
+  required?: boolean;
 }) {
   const [draft, setDraft] = useState('');
   const add = () => {
@@ -33,7 +36,14 @@ export function ListEditor({
   };
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <legend className="mb-2 text-sm font-medium">
+        {label}
+        {required ? (
+          <span aria-hidden="true" className="ms-1 text-destructive">
+            *
+          </span>
+        ) : null}
+      </legend>
       {items.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {items.map((item, index) => (

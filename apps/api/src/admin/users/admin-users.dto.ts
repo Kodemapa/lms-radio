@@ -1,5 +1,5 @@
 import { ADMIN_USER_STATUSES, ROLES, type AdminUserStatus, type Role } from '@obgyn/types';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { INDIAN_MOBILE_REGEX } from '@obgyn/types';
@@ -95,3 +95,6 @@ export class AdminCreateInstructorDto {
   @IsStrongPassword()
   password: string;
 }
+
+/** Same fields as an instructor account, without the headline. */
+export class AdminCreateLearnerDto extends OmitType(AdminCreateInstructorDto, ['headline'] as const) {}

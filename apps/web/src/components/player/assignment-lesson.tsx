@@ -5,8 +5,11 @@ import { Button, Label, Textarea, toast } from '@obgyn/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { FileText, ImageIcon } from 'lucide-react';
 import { api } from '@/lib/instructor-api';
 import { FileUpload } from '../instructor/editor/file-upload';
+import { PdfLesson } from './pdf-lesson';
+import { ProtectedImage } from './protected-image';
 
 type Assignment = NonNullable<PlayerLessonDetail['assignment']>;
 
@@ -72,6 +75,8 @@ export function AssignmentLesson({
         <p className="whitespace-pre-line">{assignment.instructions}</p>
       </section>
 
+      {assignment.attachments.length > 0 ? <ReferenceFiles attachments={assignment.attachments} /> : null}
+
       {submission ? (
         <div role="status" className={`rounded-xl p-4 text-sm ${STATUS_TONE[submission.status]}`}>
           <p className="font-medium">{t(`status.${submission.status}`)}</p>
@@ -104,5 +109,48 @@ export function AssignmentLesson({
         </form>
       ) : null}
     </div>
+  );
+}
+
+type Attachment = NonNullable<PlayerLessonDetail['assignment']>['attachments'][number];
+
+/** The instructor's reference files: pick one to open it in the protected viewer. */
+function ReferenceFiles({ attachments }: { attachments: Attachment[] }) {
+  const t = useTranslations('Assignment');
+  const [open, setOpen] = useState<Attachment | null>(null);
+  return (
+    <section aria-labelledby="assignment-references" className="flex flex-col gap-3 surface p-5">
+      <h2 id="assignment-references" className="font-semibold">{t('references')}</h2>
+      <ul className="flex flex-wrap gap-2">
+        {attachments.map((attachment) => {
+          const isImage = attachment.mimeType.startsWith('image/');
+          const Icon = isImage ? ImageIcon : FileText;
+          const current = open?.assetId === attachment.assetId;
+          return (
+            <li key={attachment.assetId}>
+              <Button
+                type="button"
+                variant={current ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={current}
+                onClick={() => setOpen(current ? null : attachment)}
+              >
+                <Icon aria-hidden className="size-4" />
+                {attachment.name}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {open ? (
+        open.mimeType.startsWith('image/') ? (
+          <ProtectedImage key={open.assetId} assetId={open.assetId} alt={open.name} />
+        ) : (
+          <PdfLesson key={open.assetId} assetId={open.assetId} title={open.name} />
+        )
+      ) : (
+        <p className="text-sm text-muted-foreground">{t('referencesHint')}</p>
+      )}
+    </section>
   );
 }
