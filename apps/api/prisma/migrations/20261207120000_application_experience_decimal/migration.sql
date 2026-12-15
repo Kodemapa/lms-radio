@@ -2,4 +2,3 @@
 ALTER TABLE "InstructorApplication"
   ALTER COLUMN "experienceYears" TYPE DOUBLE PRECISION USING "experienceYears"::double precision,
   ALTER COLUMN "experienceYears" DROP NOT NULL;
-ges
