@@ -52,6 +52,10 @@ const nextConfig: NextConfig = {
   // Hindi was removed: old /hi links (bookmarks, search results) open the English page.
   async redirects() {
     return [
+      // The site is English only, so "/" always means "/en". A permanent (308) redirect tells
+      // search engines to credit links to "/" to the home page; next-intl's own is a 307.
+      // If a second language is added, remove this so next-intl picks the visitor's language.
+      { source: '/', destination: '/en', permanent: true },
       { source: '/hi', destination: '/en', permanent: false },
       { source: '/hi/:path*', destination: '/en/:path*', permanent: false },
     ];

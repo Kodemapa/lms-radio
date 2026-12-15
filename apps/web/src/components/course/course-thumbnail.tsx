@@ -15,18 +15,24 @@ export function CourseThumbnail({
   title,
   seed,
   className = '',
+  alt = '',
 }: {
   assetId: string | null;
   title: string;
   seed: string;
   className?: string;
+  /**
+   * Empty by default: in cards and lists the course title is printed next to the image,
+   * so screen readers would hear it twice. Pages where the image stands alone pass the title.
+   */
+  alt?: string;
 }) {
   if (assetId) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- served by the API, not next/image
       <img
         src={fileUrl(assetId)}
-        alt=""
+        alt={alt}
         loading="lazy"
         className={`aspect-video w-full rounded-2xl bg-muted object-cover ${className}`}
       />

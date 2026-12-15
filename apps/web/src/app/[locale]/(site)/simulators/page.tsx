@@ -1,5 +1,6 @@
 import { Activity, AudioLines, Ruler, ScanLine, Siren, Stethoscope } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { publicPageMetadata } from '@/lib/page-metadata';
 import { PageHero } from '@/components/layout/page-hero';
 
 // Tones reuse the landing page's pathway palette so the two pages read as one family.
@@ -17,7 +18,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'Simulators' });
-  return { title: t('title') };
+  return publicPageMetadata(locale, '/simulators', { title: t('title'), description: t('intro') });
 }
 
 export default async function SimulatorsPage({ params }: Props) {

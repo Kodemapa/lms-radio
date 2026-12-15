@@ -1,7 +1,16 @@
 import { FaqSchema } from '@obgyn/types';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
+import { JsonLd } from '@/components/seo/json-ld';
+import { publicPageMetadata } from '@/lib/page-metadata';
+import { faqJsonLd } from '@/lib/seo';
 import { apiGet } from '@/lib/server-api';
+
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: 'PublicContent' });
+  return publicPageMetadata(locale, '/faq', { title: t('faqTitle') });
+}
 
 export default async function FaqPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -12,6 +21,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
   ]);
   return (
     <section className="container section-gap max-w-3xl">
+      <JsonLd data={faqJsonLd(faqs)} />
       <h1 className="section-title mb-8">{t('faqTitle')}</h1>
       {faqs.length ? (
         <div className="flex flex-col gap-3">

@@ -3,15 +3,22 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { CourseCard, CourseGrid } from '@/components/course/course-card';
 import { getCourses, getInstructor, getWishlistIds } from '@/lib/catalog';
+import { publicPageMetadata } from '@/lib/page-metadata';
+import { fileUrl } from '@/lib/public-env';
 import { AvatarContent } from '@/components/account/avatar';
 import { Link } from '@/i18n/navigation';
 
 type Props = { params: Promise<{ locale: string; id: string }> };
 
 export async function generateMetadata({ params }: Props) {
-  const { id } = await params;
+  const { locale, id } = await params;
   const instructor = /^[0-9a-f-]{36}$/i.test(id) ? await getInstructor(id) : null;
-  return instructor ? { title: instructor.displayName, description: instructor.headline } : {};
+  if (!instructor) return {};
+  return publicPageMetadata(locale, `/instructors/${id}`, {
+    title: instructor.displayName,
+    description: instructor.headline,
+    image: instructor.avatarAssetId ? fileUrl(instructor.avatarAssetId) : null,
+  });
 }
 
 export default async function InstructorPage({ params }: Props) {

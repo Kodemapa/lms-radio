@@ -6,14 +6,19 @@ import { PageHero } from '@/components/layout/page-hero';
 import { Link, redirect } from '@/i18n/navigation';
 import { getCategories } from '@/lib/catalog';
 import { categoryPath, findCategory } from '@/lib/categories';
+import { publicPageMetadata } from '@/lib/page-metadata';
 import { CourseCatalogue, type CatalogueQuery } from './course-catalogue';
 
 /** Looks the category up for metadata; null when it doesn't exist (or isn't at this URL). */
-export async function categoryMeta(mainSlug: string, subSlug?: string) {
+export async function categoryMeta(locale: string, mainSlug: string, subSlug?: string) {
   const match = findCategory(await getCategories(true), mainSlug, subSlug);
   if (match.kind !== 'found') return null;
   const shown = match.sub ?? match.main;
-  return { title: shown.name, description: shown.description ?? undefined };
+  // Canonical is the category's own path, even when it was reached by another one.
+  return publicPageMetadata(locale, categoryPath(match.main.slug, match.sub?.slug), {
+    title: shown.name,
+    description: shown.description,
+  });
 }
 
 /**

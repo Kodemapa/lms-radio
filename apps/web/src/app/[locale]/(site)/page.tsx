@@ -10,14 +10,26 @@ import { InstructorCommunity } from '@/components/home/instructor-community';
 import { PracticeBand } from '@/components/home/practice-band';
 import { TopicMarquee } from '@/components/home/topic-marquee';
 import { WhyChooseUs } from '@/components/home/why-choose-us';
+import { JsonLd } from '@/components/seo/json-ld';
 import { getCourses, getInstructors } from '@/lib/catalog';
+import { getSiteIdentity, publicPageMetadata } from '@/lib/page-metadata';
+import { organizationJsonLd, websiteJsonLd } from '@/lib/seo';
+import { SITE_URL } from '@/lib/site-settings';
 import '@/components/home/home.css';
 
-export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
+type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props) {
+  const { locale } = await params;
+  return publicPageMetadata(locale, '');
+}
+
+export default async function HomePage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const [t, newest, free, instructors] = await Promise.all([
+  const [t, site, newest, free, instructors] = await Promise.all([
     getTranslations('Home'),
+    getSiteIdentity(locale),
     getCourses({ sort: 'newest', pageSize: 4 }),
     getCourses({ price: 'free', sort: 'popular', pageSize: 4 }),
     getInstructors(),
@@ -25,6 +37,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   return (
     <div className="clinical-home">
+      <JsonLd
+        data={[
+          organizationJsonLd(SITE_URL, site.appName, site.description, site.settings),
+          websiteJsonLd(SITE_URL, locale, site.appName),
+        ]}
+      />
       <div className="lp-progress" aria-hidden />
       <Hero
         stats={{

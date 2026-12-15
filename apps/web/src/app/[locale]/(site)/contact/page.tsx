@@ -1,12 +1,13 @@
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ContactForm } from '@/components/contact-form';
+import { publicPageMetadata } from '@/lib/page-metadata';
 import { getPublicSiteSettings } from '@/lib/site-settings';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'Contact' });
-  return { title: t('title') };
+  return publicPageMetadata(locale, '/contact', { title: t('title'), description: t('intro') });
 }
 
 export default async function ContactPage({ params }: { params: Promise<{ locale: string }> }) {

@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { publicPageMetadata } from '@/lib/page-metadata';
 import { InstructorCard } from '@/components/instructor-card';
 import { PageHero } from '@/components/layout/page-hero';
 import { getInstructors } from '@/lib/catalog';
@@ -8,7 +9,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'Instructors' });
-  return { title: t('title') };
+  return publicPageMetadata(locale, '/instructors', { title: t('title'), description: t('subtitle') });
 }
 
 export default async function InstructorsPage({ params }: Props) {

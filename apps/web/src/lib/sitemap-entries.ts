@@ -1,6 +1,7 @@
 import {
   CategoryTreeSchema,
   CourseListResponseSchema,
+  type CourseSummary,
   PublicPageRefSchema,
   type CategoryNode,
   type PublicPageRef,
@@ -24,8 +25,9 @@ async function getJson<T>(path: string, schema: z.ZodType<T, z.ZodTypeDef, unkno
   return schema.parse(await response.json());
 }
 
-async function publishedCourses(): Promise<Course[]> {
-  const courses: Course[] = [];
+/** Every published course (public catalogue), page by page. */
+export async function publishedCourses(): Promise<CourseSummary[]> {
+  const courses: CourseSummary[] = [];
   for (let page = 1; page <= MAX_COURSE_PAGES; page++) {
     const result = await getJson(`/courses?page=${page}&pageSize=${PAGE_SIZE}`, CourseListResponseSchema);
     courses.push(...result.items);

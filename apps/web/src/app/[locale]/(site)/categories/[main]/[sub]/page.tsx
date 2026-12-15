@@ -8,8 +8,8 @@ type Props = {
 };
 
 export async function generateMetadata({ params }: Props) {
-  const { main, sub } = await params;
-  return (await categoryMeta(main, sub)) ?? {};
+  const { locale, main, sub } = await params;
+  return (await categoryMeta(locale, main, sub)) ?? {};
 }
 
 export default async function SubCategoryPage({ params, searchParams }: Props) {

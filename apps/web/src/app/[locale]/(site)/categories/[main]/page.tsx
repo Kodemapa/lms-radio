@@ -5,8 +5,8 @@ import { type CatalogueQuery } from '@/components/course/course-catalogue';
 type Props = { params: Promise<{ locale: string; main: string }>; searchParams: Promise<CatalogueQuery> };
 
 export async function generateMetadata({ params }: Props) {
-  const { main } = await params;
-  return (await categoryMeta(main)) ?? {};
+  const { locale, main } = await params;
+  return (await categoryMeta(locale, main)) ?? {};
 }
 
 export default async function MainCategoryPage({ params, searchParams }: Props) {

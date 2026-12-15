@@ -4,6 +4,7 @@ import { ApplicationFieldSchema,
 import { z } from 'zod';
 import { BookOpen, FileCheck2, Globe2, PenTool, Rocket, ShieldCheck, UserCheck } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { publicPageMetadata } from '@/lib/page-metadata';
 import { ApplicationForm } from '@/components/application-form';
 import { Link } from '@/i18n/navigation';
 import { getMe } from '@/lib/catalog';
@@ -14,7 +15,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'BecomeInstructor' });
-  return { title: t('title') };
+  return publicPageMetadata(locale, '/become-instructor', { title: t('title'), description: t('subtitle') });
 }
 
 const BENEFITS = [

@@ -33,6 +33,11 @@ import { WishlistButton } from '@/components/course/wishlist-button';
 import { Link } from '@/i18n/navigation';
 import { getCategories, getCourse, getEnrollmentStatus, getMe, getWishlistIds } from '@/lib/catalog';
 import { categoryHref } from '@/lib/categories';
+import { JsonLd } from '@/components/seo/json-ld';
+import { publicPageMetadata } from '@/lib/page-metadata';
+import { fileUrl } from '@/lib/public-env';
+import { breadcrumbJsonLd, courseJsonLd } from '@/lib/seo';
+import { SITE_URL } from '@/lib/site-settings';
 import { apiGet } from '@/lib/server-api';
 import { effectivePricePaise, EntranceStatusSchema, LiveClassListSchema, PaymentConfigSchema, ReviewListSchema } from '@obgyn/types';
 import { LiveClassList } from '@/components/live/live-class-list';
@@ -42,13 +47,14 @@ import { AvatarContent } from '@/components/account/avatar';
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
 export async function generateMetadata({ params }: Props) {
-  const { slug } = await params;
+  const { locale, slug } = await params;
   const course = await getCourse(slug);
   if (!course) return {};
-  return {
-    title: course.metaTitle ?? course.title,
-    description: course.metaDescription ?? course.shortDescription,
-  };
+  return publicPageMetadata(locale, `/courses/${course.slug}`, {
+    title: course.metaTitle || course.title,
+    description: course.metaDescription || course.shortDescription,
+    image: course.thumbnailAssetId ? fileUrl(course.thumbnailAssetId) : null,
+  });
 }
 
 export default async function CoursePage({ params }: Props) {
@@ -86,11 +92,24 @@ export default async function CoursePage({ params }: Props) {
     !!me && !needsEntrance && (enrolled || isPreview || course.price.isFree);
 
   const thumbnail = (
-    <CourseThumbnail assetId={course.thumbnailAssetId} title={course.title} seed={course.slug} />
+    <CourseThumbnail assetId={course.thumbnailAssetId} title={course.title} seed={course.slug} alt={course.title} />
   );
+
+  const courseUrl = `${SITE_URL}/${locale}/courses/${course.slug}`;
+  const structuredData = [
+    courseJsonLd(SITE_URL, locale, course, course.thumbnailAssetId ? `${SITE_URL}${fileUrl(course.thumbnailAssetId)}` : undefined),
+    breadcrumbJsonLd([
+      { name: tCommon('courses'), url: `${SITE_URL}/${locale}/courses` },
+      ...(course.category
+        ? [{ name: course.category.name, url: `${SITE_URL}/${locale}${categoryHref(categories, course.category.slug)}` }]
+        : []),
+      { name: course.title, url: courseUrl },
+    ]),
+  ];
 
   return (
     <>
+      <JsonLd data={structuredData} />
       <section className="page-hero">
         <div className="page-hero-orb" aria-hidden />
         <div className="container grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">

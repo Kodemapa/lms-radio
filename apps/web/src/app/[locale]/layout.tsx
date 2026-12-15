@@ -10,6 +10,7 @@ import { NavigationLoader } from '@/components/layout/navigation-progress';
 import { RouterCacheSync } from '@/components/layout/router-cache-sync';
 import { ThemeScript } from '@/components/theme/theme-script';
 import { routing } from '@/i18n/routing';
+import { getSiteIdentity } from '@/lib/page-metadata';
 import { getPublicSiteSettings, SITE_URL } from '@/lib/site-settings';
 import '../globals.css';
 
@@ -29,21 +30,19 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Omit<Props, 'children'>): Promise<Metadata> {
   const { locale } = await params;
-  const [t, settings] = await Promise.all([
-    getTranslations({ locale, namespace: 'Common' }),
-    getPublicSiteSettings(),
-  ]);
-  const appName = settings.seoTitle || t('appName');
-  const description = settings.seoDescription || t('tagline');
-  const images = settings.ogImageUrl ? [{ url: settings.ogImageUrl }] : undefined;
+  // The short brand name ends every page title ("Courses · GIFS e-LMS"). The admin's SEO
+  // title is the full home-page title, so it is the default only, never the suffix.
+  // Public pages override these with their own (lib/page-metadata.ts); signed-in areas keep them.
+  const { settings, appName, homeTitle, description, image } = await getSiteIdentity(locale);
+  const images = image ? [{ url: image }] : undefined;
   return {
     metadataBase: new URL(SITE_URL),
-    title: { default: appName, template: `%s · ${appName}` },
+    title: { default: homeTitle, template: `%s · ${appName}` },
     description,
-    openGraph: { siteName: appName, title: appName, description, locale, type: 'website', images },
+    openGraph: { siteName: appName, title: homeTitle, description, locale, type: 'website', images },
     twitter: {
       card: images ? 'summary_large_image' : 'summary',
-      title: appName,
+      title: homeTitle,
       description,
       images: images?.map((image) => image.url),
     },
