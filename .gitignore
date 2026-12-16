@@ -47,3 +47,7 @@ tools/bin/
 
 # Server deploy marker (scripts/deploy-web.sh)
 .deployed-web-sha
+
+# Server deploy markers and overrides (scripts/deploy.sh)
+.deployed-api-sha
+.deploy.env

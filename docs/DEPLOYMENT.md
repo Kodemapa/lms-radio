@@ -1,67 +1,57 @@
-# Web deployment to aaPanel
+# Deployment to aaPanel
 
-The `Deploy web` GitHub Actions workflow deploys commits pushed to `main`. It updates
-the server checkout, installs the frozen pnpm dependencies, builds `@obgyn/web` and
-restarts the existing PM2 process named `gifs-web`. A manual run is also available
-from the repository's **Actions** tab.
+Every push to `main` runs the **Deploy** GitHub Actions workflow
+(`.github/workflows/deploy-web.yml`). It connects to the server over SSH, and the server runs
+`scripts/deploy.sh`, which:
 
-This deployment covers the **web app only**. It does not configure or deploy the API,
-database migrations, production storage, or secrets. Those services must be configured
-separately before production use.
+1. fast-forwards the server checkout to `origin/main` (it refuses if files were edited on the
+   server, or if the server has commits GitHub doesn't);
+2. runs `pnpm install --frozen-lockfile`;
+3. builds the API and the web app (nothing is restarted until both have built);
+4. applies database migrations (`prisma migrate deploy`);
+5. restarts `gifs-api`, checks `/health`, restarts `gifs-web`, checks `/en`.
 
-## One-time server setup
+The script works out the site folder from its own location, so it runs from whichever
+checkout it lives in. PM2 names, ports and Node version are set at the top of
+`scripts/deploy.sh`; override them in `<site folder>/.deploy.env` (not committed), e.g.
+`DEPLOY_API=false` to deploy the web app only. A manual run is available from
+**Actions → Deploy → Run workflow**, and on the server with `bash scripts/deploy.sh`.
 
-The server is expected to have the repository at
-`/www/wwwroot/gifs.kodemapa.in`, Node 22 managed by root's nvm, pnpm 10, and the web
-app already running under root's PM2 as `gifs-web` on port `3100`.
+## One-time setup (also after moving to a new server)
 
-1. Pull a commit containing this workflow and `scripts/deploy-web.sh` onto the server.
-2. Make the deploy script executable:
+The server needs the repository checked out on `main`, Node 22 (root's nvm or aaPanel's Node
+manager), pnpm 10, PM2, `apps/api/.env`, and both apps already running under root's PM2 as
+`gifs-web` (port 3100) and `gifs-api` (port 4000).
 
-   ```bash
-   chmod 700 /www/wwwroot/gifs.kodemapa.in/scripts/deploy-web.sh
-   ```
+1. In the aaPanel terminal, as root, in the site folder: `git pull --ff-only origin main`.
+2. Run `bash scripts/setup-auto-deploy.sh`. It creates an SSH key that can only run
+   `scripts/deploy.sh`, adds it to `/root/.ssh/authorized_keys`, and prints this server's
+   public IP, SSH port and host keys.
+3. In **GitHub → Kodemapa/lms-radio → Settings → Secrets and variables → Actions**, enter what
+   it printed:
+   - Variable `DEPLOY_HOST`: the printed public IP. **It must be the IP shown at the top of
+     aaPanel**; otherwise every push deploys to another machine.
+   - Variable `DEPLOY_PORT`: the printed SSH port.
+   - Secret `DEPLOY_KNOWN_HOSTS`: the printed host-key lines.
+   - Secret `DEPLOY_SSH_KEY`: the output of `cat /root/.ssh/gifs_actions_deploy` (private key;
+     never commit or share it).
+4. Run **Actions → Deploy → Run workflow** and check that it ends with "Deployment succeeded".
+5. Make PM2 start the apps after a reboot: `pm2 startup`, run the command it prints, `pm2 save`.
 
-3. Ensure PM2 starts saved processes after a server reboot. Run `pm2 startup`, execute
-   the command it prints, then run `pm2 save`.
-4. Generate a **separate key used only by GitHub Actions to request deployments**:
+### When a deployment fails
 
-   ```bash
-   ssh-keygen -t ed25519 -f /root/.ssh/gifs_actions_deploy -N "" -C github-actions-gifs-web
-   ```
+The Actions log shows the server's output. Common causes:
 
-5. Add the public key to root's `authorized_keys`, restricted to the deployment script.
-   Replace the placeholder with the complete one-line output of
-   `cat /root/.ssh/gifs_actions_deploy.pub`:
-
-   ```bash
-   printf '%s\n' 'command="/www/wwwroot/gifs.kodemapa.in/scripts/deploy-web.sh",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty <PUBLIC_KEY_LINE>' >> /root/.ssh/authorized_keys
-   chmod 600 /root/.ssh/authorized_keys
-   ```
-
-   Do not add the private key to `authorized_keys`. This key cannot open an interactive
-   shell or forward ports; SSH always runs the deployment script.
-
-6. In GitHub, open **Kodemapa/lms-radio → Settings → Secrets and variables → Actions**.
-   Add:
-
-   - Repository secret `DEPLOY_SSH_KEY`: the full contents of
-     `/root/.ssh/gifs_actions_deploy` (private key). Never commit or share it.
-   - Repository secret `DEPLOY_KNOWN_HOSTS`: the server's verified SSH host-key line(s),
-     obtained from a trusted source. Do not blindly trust an unverified `ssh-keyscan`
-     result.
-   - Repository variable `DEPLOY_HOST`: the server IP address or SSH hostname.
-   - Repository variable `DEPLOY_PORT`: the SSH port (usually `22`).
-
-7. Push a commit to `main`, or run **Actions → Deploy web → Run workflow**. Confirm that
-   the job succeeds and that `https://gifs.kodemapa.in` loads.
-
-The deployment refuses a non-fast-forward checkout and serializes concurrent runs.
-If the build or health check fails, inspect the GitHub Actions log and server PM2 logs:
-
-```bash
-pm2 logs gifs-web --lines 100
-```
+- *Host key verification failed* / *timed out*: `DEPLOY_HOST`, `DEPLOY_PORT` or
+  `DEPLOY_KNOWN_HOSTS` don't match the server; run step 2 again.
+- *The server did not run scripts/deploy.sh*: the key in `authorized_keys` has no
+  `command="…/scripts/deploy.sh"`; run step 2 again.
+- *Files were edited on the server*: commit the change to GitHub instead, then
+  `git checkout -- <file>` on the server.
+- *Database migration failed*: the old API keeps running. If Prisma names a failed migration
+  that has since been fixed in the repository, mark it rolled back and deploy again:
+  `cd apps/api && npx prisma migrate resolve --rolled-back <migration_name>`.
+- Logs: `pm2 logs gifs-api --lines 100`, `pm2 logs gifs-web --lines 100`.
 
 ## Live classes (Zoom)
 

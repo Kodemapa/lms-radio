@@ -1,4 +1,4 @@
-name: Deploy web
+name: Deploy
 
 on:
   push:
@@ -9,17 +9,19 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-web-main
+  group: deploy-main
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Deploy to aaPanel server
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          # Accepted as a variable or a secret.
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || secrets.DEPLOY_PORT }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
@@ -28,17 +30,28 @@ jobs:
           : "${DEPLOY_SSH_KEY:?Set the DEPLOY_SSH_KEY repository secret}"
           : "${DEPLOY_KNOWN_HOSTS:?Set the DEPLOY_KNOWN_HOSTS repository secret}"
           DEPLOY_PORT="${DEPLOY_PORT:-22}"
+          echo "Deploying ${GITHUB_SHA::7} to $DEPLOY_HOST:$DEPLOY_PORT"
+          echo "If this is not the server in aaPanel, run scripts/setup-auto-deploy.sh there and update DEPLOY_HOST."
 
           install -m 700 -d "$HOME/.ssh"
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
 
+          # The server's authorized_keys forces this key to run scripts/deploy.sh,
+          # whatever command is sent; its output appears in this log.
           ssh \
             -i "$HOME/.ssh/deploy_key" \
             -p "$DEPLOY_PORT" \
             -o BatchMode=yes \
             -o IdentitiesOnly=yes \
+            -o ConnectTimeout=20 \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            "root@$DEPLOY_HOST" true
+            "root@$DEPLOY_HOST" deploy | tee deploy.log
+
+          # Without the forced command the ssh call "succeeds" but deploys nothing.
+          grep -qE 'Deployment succeeded|Already up to date' deploy.log || {
+            echo "::error::The server did not run scripts/deploy.sh. Re-run scripts/setup-auto-deploy.sh on the server."
+            exit 1
+          }
