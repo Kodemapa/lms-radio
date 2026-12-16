@@ -9,8 +9,7 @@ import { DrmService } from '../drm/drm.service';
 import { DASH_MANIFEST, HLS_MASTER, isManifest, packageContentType, safePackagePath } from '../drm/packaging';
 import { clearKeyLicense, type ClearKeyLicense } from '../drm/providers/clearkey.provider';
 import { PrismaService } from '../prisma/prisma.service';
-import { type StreamQueryDto } from './dto/stream-query.dto';
-import { type MediaGrant, MediaSignerService } from './media-signer.service';
+import { type IssuedGrant, type MediaGrant, MediaSignerService } from './media-signer.service';
 import { StorageService, type ReadTarget } from '../storage/storage.service';
 
 export type PackageFile = ReadTarget | { type: 'buffer'; body: Buffer };
@@ -60,7 +59,7 @@ export class MediaService {
     if (asset.kind === 'VIDEO' && this.drm.enabled && this.drm.provider) {
       const pkg = asset.drmPackage;
       if (pkg?.status === 'READY') {
-        const token = this.signer.toToken(grant);
+        const { token } = grant;
         const base = new URL(`/media/drm/${encodeURIComponent(token)}`, this.config.get('PUBLIC_API_URL')).toString();
         const license = await this.drm.provider.licenseConfig({ token, licenseBaseUrl: `${base}/license`, keyId: pkg.keyId });
         await this.logIssued(user, asset.id, 'media.drm_playback_issued');
@@ -90,18 +89,17 @@ export class MediaService {
   }
 
   /**
-   * Checks a grant (signature, expiry, session still live) and returns where
-   * to read the bytes: a 60-second object-store URL, or a local file in
-   * development. Players hit this on every range request.
+   * Opens a token (decrypts it, checks expiry and that the session is still live) and
+   * returns where to read the bytes. The API streams them, so the storage location never
+   * leaves the server. Players hit this on every range request.
    */
-  async resolveStream(query: StreamQueryDto): Promise<ReadTarget & { mimeType: string }> {
-    const grant = { assetId: query.a, sessionId: query.s, expiresAt: query.e };
-    if (!this.signer.verify(grant, query.sig)) throw new ForbiddenException();
+  async resolveStream(token: string): Promise<{ target: ReadTarget; mimeType: string }> {
+    const grant = this.signer.verifyToken(token);
+    if (!grant) throw new ForbiddenException();
     await this.liveSession(grant);
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: grant.assetId } });
     if (!asset || asset.status !== 'READY') throw new NotFoundException();
-    const target = await this.storage.readTarget(asset.storageKey, asset.mimeType);
-    return { ...target, mimeType: asset.mimeType };
+    return { target: this.storage.readTarget(asset.storageKey), mimeType: asset.mimeType };
   }
 
   /**
@@ -125,7 +123,7 @@ export class MediaService {
       });
       return { file: { type: 'buffer', body }, contentType };
     }
-    return { file: await this.storage.readTarget(key, contentType), contentType };
+    return { file: this.storage.readTarget(key), contentType };
   }
 
   /**
@@ -155,14 +153,9 @@ export class MediaService {
     return session;
   }
 
-  private progressiveUrl(grant: MediaGrant & { signature: string }): { url: string; expiresAt: string } {
-    const url = new URL('/media/stream', this.config.get('PUBLIC_API_URL'));
-    url.search = new URLSearchParams({
-      a: grant.assetId,
-      s: grant.sessionId,
-      e: String(grant.expiresAt),
-      sig: grant.signature,
-    }).toString();
+  /** `/media/s/<token>`: the link holds nothing but the encrypted grant. */
+  private progressiveUrl(grant: IssuedGrant): { url: string; expiresAt: string } {
+    const url = new URL(`/media/s/${grant.token}`, this.config.get('PUBLIC_API_URL'));
     return { url: url.toString(), expiresAt: new Date(grant.expiresAt * 1000).toISOString() };
   }
 

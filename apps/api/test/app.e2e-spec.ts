@@ -1,13 +1,15 @@
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { ForbiddenException, type INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import request from 'supertest';
 import { JwtAuthGuard } from '../src/auth/jwt-auth.guard';
 import { HealthController } from '../src/health/health.controller';
 import { MediaController } from '../src/media/media.controller';
 import { MediaService } from '../src/media/media.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { StorageReadError, StorageService } from '../src/storage/storage.service';
 
 /**
  * HTTP-level tests that need no database: Prisma and the media service are
@@ -17,6 +19,7 @@ describe('API (e2e)', () => {
   let app: INestApplication;
   const prisma = { $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]), session: { findUnique: jest.fn() } };
   const media = { issueUrl: jest.fn(), resolveStream: jest.fn() };
+  const storage = { openObject: jest.fn() };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -24,6 +27,7 @@ describe('API (e2e)', () => {
       providers: [
         { provide: PrismaService, useValue: prisma },
         { provide: MediaService, useValue: media },
+        { provide: StorageService, useValue: storage },
         { provide: JwtService, useValue: new JwtService({ secret: 'x'.repeat(32) }) },
         JwtAuthGuard,
       ],
@@ -48,47 +52,50 @@ describe('API (e2e)', () => {
       .get('/media/6f1c2a3b-0000-4000-8000-000000000001/url')
       .expect(401));
 
-  it('GET /media/stream rejects malformed grants before touching storage', async () => {
-    await request(app.getHttpServer()).get('/media/stream?a=nope&s=nope&e=x&sig=').expect(400);
-    expect(media.resolveStream).not.toHaveBeenCalled();
+  it('GET /media/s/:token refuses a bad token before touching storage', async () => {
+    media.resolveStream.mockRejectedValueOnce(new ForbiddenException());
+    await request(app.getHttpServer()).get('/media/s/garbage').expect(403);
+    expect(media.resolveStream).toHaveBeenCalledWith('garbage');
   });
 
-  it('GET /media/stream redirects valid grants without caching', async () => {
-    media.resolveStream.mockResolvedValueOnce({
-      type: 'redirect',
-      url: 'https://storage.example/obj?sig=1',
-      mimeType: 'video/mp4',
+  it('GET /media/s/:token streams object storage through the API (production)', async () => {
+    media.resolveStream.mockResolvedValueOnce({ target: { type: 'object', key: 'uploads/u/a.mp4' }, mimeType: 'video/mp4' });
+    storage.openObject.mockResolvedValueOnce({
+      body: Readable.from([Buffer.from('0123456789')]),
+      status: 206,
+      contentLength: 10,
+      contentRange: 'bytes 0-9/100',
     });
-    const res = await request(app.getHttpServer())
-      .get('/media/stream')
-      .query({
-        a: '6f1c2a3b-0000-4000-8000-000000000001',
-        s: '6f1c2a3b-0000-4000-8000-000000000002',
-        e: 1,
-        sig: 'abc',
-      })
-      .expect(302);
-    expect(res.headers.location).toBe('https://storage.example/obj?sig=1');
+    const res = await request(app.getHttpServer()).get('/media/s/token').set('Range', 'bytes=0-9').expect(206);
+    expect(storage.openObject).toHaveBeenCalledWith('uploads/u/a.mp4', 'bytes=0-9');
+    expect(res.headers.location).toBeUndefined();
+    expect(res.headers['content-range']).toBe('bytes 0-9/100');
+    expect(res.headers['accept-ranges']).toBe('bytes');
+    expect(res.headers['content-type']).toMatch(/^video\/mp4/);
     expect(res.headers['cache-control']).toBe('no-store');
+    expect(JSON.stringify(res.headers)).not.toContain('uploads/');
   });
 
-  it('GET /media/stream serves local files with Range support (dev storage)', async () => {
+  it('GET /media/s/:token answers 404 and 416 from storage errors', async () => {
+    media.resolveStream.mockResolvedValue({ target: { type: 'object', key: 'k' }, mimeType: 'video/mp4' });
+    storage.openObject.mockRejectedValueOnce(new StorageReadError(404));
+    await request(app.getHttpServer()).get('/media/s/token').expect(404);
+    storage.openObject.mockRejectedValueOnce(new StorageReadError(416));
+    await request(app.getHttpServer()).get('/media/s/token').set('Range', 'bytes=999-').expect(416);
+    media.resolveStream.mockReset();
+  });
+
+  it('GET /media/s/:token streams with Range support and never redirects', async () => {
     media.resolveStream.mockResolvedValueOnce({
-      type: 'file',
       // Inside a dot-folder, like dev uploads in .storage/.
-      path: path.join(__dirname, '.fixtures', 'clip.mp4'),
+      target: { type: 'file', path: path.join(__dirname, '.fixtures', 'clip.mp4') },
       mimeType: 'video/mp4',
     });
     const res = await request(app.getHttpServer())
-      .get('/media/stream')
-      .query({
-        a: '6f1c2a3b-0000-4000-8000-000000000001',
-        s: '6f1c2a3b-0000-4000-8000-000000000002',
-        e: 1,
-        sig: 'abc',
-      })
+      .get('/media/s/token')
       .set('Range', 'bytes=0-9')
       .expect(206);
+    expect(res.headers.location).toBeUndefined();
     expect(res.headers['content-range']).toMatch(/^bytes 0-9\//);
     expect(res.headers['cache-control']).toBe('no-store');
   });

@@ -11,8 +11,6 @@ import { pipeline } from 'node:stream/promises';
 import { safeEqual } from '../common/crypto';
 import { AppConfigService } from '../config/app-config.service';
 
-/** Seconds an object-store GET URL lives after the gateway has checked a grant. */
-export const STORAGE_GET_TTL_SECONDS = 60;
 /** Seconds the uploader has to *start* an upload. */
 export const UPLOAD_TTL_SECONDS = 15 * 60;
 
@@ -22,11 +20,26 @@ export interface UploadTarget {
   expiresAt: Date;
 }
 
-export type ReadTarget = { type: 'redirect'; url: string } | { type: 'file'; path: string };
+/**
+ * Where the bytes of a stored file are read from. Both kinds are streamed by this API, so a
+ * browser never sees a storage address or object key.
+ */
+export type ReadTarget = { type: 'object'; key: string } | { type: 'file'; path: string };
+
+/** An object being read from S3/Garage, whole or one byte range. */
+export interface OpenedObject {
+  body: Readable;
+  status: 200 | 206;
+  contentLength?: number;
+  contentRange?: string;
+}
+
+/** A single `bytes=` range (the only form media players send). */
+const SINGLE_RANGE = /^bytes=(\d*)-(\d*)$/;
 
 /**
  * One storage API over two drivers:
- * - `s3`: presigned PUT/GET against S3 or MinIO (production).
+ * - `s3`: S3, Garage or MinIO (production). Reads are streamed through this API.
  * - `local`: files on disk, uploads PUT to this API with an HMAC-signed URL
  *   (development, so nothing else has to be running).
  */
@@ -152,22 +165,31 @@ export class StorageService {
     }
   }
 
-  async readTarget(key: string, mimeType: string, ttlSeconds = STORAGE_GET_TTL_SECONDS): Promise<ReadTarget> {
-    if (this.s3) {
-      const url = await getSignedUrl(
-        this.s3,
-        new GetObjectCommand({
-          Bucket: this.bucket,
-          Key: key,
-          ResponseContentType: mimeType,
-          ResponseContentDisposition: 'inline',
-          ResponseCacheControl: 'no-store',
-        }),
-        { expiresIn: ttlSeconds },
-      );
-      return { type: 'redirect', url };
+  readTarget(key: string): ReadTarget {
+    return this.s3 ? { type: 'object', key } : { type: 'file', path: this.localPath(key) };
+  }
+
+  /**
+   * Opens a stored object for streaming, honouring one `Range: bytes=a-b` header so video
+   * seeking works. Throws StorageReadError (404 / 416) for a missing object or a bad range.
+   */
+  async openObject(key: string, range?: string): Promise<OpenedObject> {
+    if (!this.s3) throw new Error('openObject is for the s3 driver');
+    const wanted = range && SINGLE_RANGE.test(range.trim()) && range.trim() !== 'bytes=-' ? range.trim() : undefined;
+    try {
+      const object = await this.s3.send(new GetObjectCommand({ Bucket: this.bucket, Key: key, Range: wanted }));
+      return {
+        body: object.Body as Readable,
+        status: wanted && object.ContentRange ? 206 : 200,
+        contentLength: object.ContentLength,
+        contentRange: object.ContentRange,
+      };
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+      if (status === 404 || (error as Error).name === 'NoSuchKey') throw new StorageReadError(404);
+      if (status === 416 || (error as Error).name === 'InvalidRange') throw new StorageReadError(416);
+      throw error;
     }
-    return { type: 'file', path: this.localPath(key) };
   }
 
   /** Stores a file produced on this machine (e.g. by the DRM packager). */
@@ -248,5 +270,11 @@ export class StorageService {
     return createHmac('sha256', this.config.get('MEDIA_SIGNING_SECRET'))
       .update(`upload.${assetId}.${expiresAt}`)
       .digest('base64url');
+  }
+}
+
+export class StorageReadError extends Error {
+  constructor(readonly status: 404 | 416) {
+    super(status === 404 ? 'Stored object not found' : 'Requested range not satisfiable');
   }
 }

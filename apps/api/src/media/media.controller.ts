@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { type Playback, type SignedMediaUrl } from '@obgyn/types';
@@ -7,7 +7,8 @@ import { type AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { type ClearKeyLicense } from '../drm/providers/clearkey.provider';
-import { StreamQueryDto } from './dto/stream-query.dto';
+import { sendStored } from '../storage/send-stored';
+import { StorageService } from '../storage/storage.service';
 import { MediaService } from './media.service';
 
 const NO_STORE = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' };
@@ -16,7 +17,10 @@ const MAX_LICENSE_BODY = 16 * 1024;
 @ApiTags('media')
 @Controller('media')
 export class MediaController {
-  constructor(private readonly media: MediaService) {}
+  constructor(
+    private readonly media: MediaService,
+    private readonly storage: StorageService,
+  ) {}
 
   /** Get a short-lived, session-bound URL for a protected asset (PDFs, images, clear video). */
   @Get(':assetId/url')
@@ -41,20 +45,19 @@ export class MediaController {
     return this.media.playback(user, assetId);
   }
 
-  /** Media gateway: validates a signed grant and redirects to storage. */
-  @Get('stream')
+  /**
+   * Media gateway: opens an encrypted, ≤5-minute token and streams the file (Range
+   * supported). The link reveals no asset id, session or storage path.
+   */
+  @Get('s/:token')
   @SkipThrottle()
-  async stream(@Query() query: StreamQueryDto, @Res() res: Response): Promise<void> {
-    const target = await this.media.resolveStream(query);
-    res.set(NO_STORE);
-    if (target.type === 'redirect') {
-      res.redirect(302, target.url);
-      return;
-    }
-    // sendFile handles Range requests, which video seeking needs.
-    res.sendFile(target.path, {
-      dotfiles: 'allow',
-      headers: { 'Content-Type': target.mimeType, 'Content-Disposition': 'inline' },
+  @ApiOperation({ summary: 'Stream a protected file under a short-lived encrypted token' })
+  async stream(@Param('token') token: string, @Req() req: Request, @Res() res: Response): Promise<void> {
+    const { target, mimeType } = await this.media.resolveStream(token);
+    await sendStored(this.storage, req, res, target, {
+      ...NO_STORE,
+      'Content-Type': mimeType,
+      'Content-Disposition': 'inline',
     });
   }
 
@@ -71,16 +74,18 @@ export class MediaController {
   @Get('drm/:token/*path')
   @SkipThrottle()
   @ApiOperation({ summary: 'Encrypted DASH/HLS manifest or segment' })
-  async packageFile(@Param('token') token: string, @Param('path') path: string[], @Res() res: Response): Promise<void> {
+  async packageFile(
+    @Param('token') token: string,
+    @Param('path') path: string[],
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
     const { file, contentType } = await this.media.packageFile(token, Array.isArray(path) ? path : [path]);
-    res.set(NO_STORE);
     if (file.type === 'buffer') {
-      res.type(contentType).send(file.body);
-    } else if (file.type === 'redirect') {
-      res.redirect(302, file.url);
-    } else {
-      res.sendFile(file.path, { dotfiles: 'allow', headers: { 'Content-Type': contentType } });
+      res.set(NO_STORE).type(contentType).send(file.body);
+      return;
     }
+    await sendStored(this.storage, req, res, file, { ...NO_STORE, 'Content-Type': contentType });
   }
 }
 

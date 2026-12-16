@@ -60,13 +60,17 @@ not read request headers just to create a trace.
 ## Protected media (CLAUDE.md rule 2)
 
 ```
-player ─► GET /media/:id/url (JWT) ─► { url: /media/stream?a&s&e&sig, watermark }
-player ─► GET /media/stream?… ─► check HMAC, expiry ≤ 300 s, session live
-                                ─► 302 to a 60-second S3 presigned URL
+player ─► GET /media/:id/url (JWT) ─► { url: /media/s/<token>, watermark }
+player ─► GET /media/s/<token> ─► decrypt token, expiry ≤ 300 s, session live
+                               ─► API streams the bytes from storage (Range supported)
 ```
 
-The grant names the asset and session and is HMAC-signed, so it can't be moved to
-another asset or used after logout. The player fetches a new URL when one expires.
+The token is the grant (asset, session, expiry) sealed with AES-256-GCM under a key derived
+from `MEDIA_SIGNING_SECRET`: a link shows no asset id, session, storage path or expiry, any
+altered character invalidates it, and it stops working after 5 minutes or at logout. Video
+segments (`/media/drm/<token>/…`) and public images (`/files/<id>`) are streamed the same way,
+so browsers never receive a storage host, bucket, object key or storage signature. Files
+are stored on the server itself (Garage S3 on 127.0.0.1 in production).
 
 ## Course authoring (Phase 1)
 
@@ -292,7 +296,8 @@ Razorpay ─► POST /payments/razorpay/webhook (HMAC of raw body) ─┴► fet
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-11-15 | Pinned stable majors: Next 15.5, NestJS 11, Prisma 6, TypeScript 5.9, Zod 3, Expo SDK 54, Electron 38                                                                                                                                                                                      | Newer majors (TS 7, Prisma 7/8, Nest 12, Zod 4) are too recent to trust their tooling together; upgrade one at a time                                                                                                               |
 | 2026-11-15 | Web uses a BFF with httpOnly cookies, not tokens in browser storage                                                                                                                                                                                                                        | XSS can't steal tokens                                                                                                                                                                                                              |
-| 2026-11-15 | Media served through an API gateway that redirects to 60-second storage URLs                                                                                                                                                                                                               | Lets URLs be bound to a session (S3 presigning can't do that alone)                                                                                                                                                                 |
+| 2026-12-16 | Media links are opaque AES-GCM tokens and the API streams the bytes (no redirect to storage) | Shared links must not expose ids or storage paths; storage is on the same server, so streaming costs little |
+| 2026-11-15 | (Superseded 2026-12-16) Media served through an API gateway that redirects to 60-second storage URLs                                                                                                                                                                                                               | Lets URLs be bound to a session (S3 presigning can't do that alone)                                                                                                                                                                 |
 | 2026-11-15 | Progressive MP4 for now; Shaka Player + multi-DRM later                                                                                                                                                                                                                                    | DRM licence provider not chosen (paid service, rule 10)                                                                                                                                                                             |
 | 2026-11-15 | SMS uses configured 2Factor.in delivery; email OTP remains console-only in development and production fails closed                                                                                                                                                                         | No real email delivery provider has been selected or approved                                                                                                                                                                       |
 | 2026-11-17 | Public sign-up verifies a required mobile OTP, accepts an optional email, and always assigns Learner                                                                                                                                                                                       | Supports users without email and prevents public privilege assignment                                                                                                                                                               |

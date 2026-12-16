@@ -63,7 +63,8 @@ describe('safeUrlPath', () => {
     expect(safeUrlPath('/media/stream?a=1&s=2&e=3&sig=secret')).toBe('/media/stream');
   });
 
-  it('masks DRM grant tokens in the path', () => {
+  it('masks media grant tokens in the path', () => {
+    expect(safeUrlPath('/media/s/AQx7fZk3_secretToken-9')).toBe('/media/s/[redacted]');
     expect(safeUrlPath('/media/drm/eyJhbGciOi.secret/video/seg-1.m4s')).toBe('/media/drm/[redacted]/video/seg-1.m4s');
   });
 });

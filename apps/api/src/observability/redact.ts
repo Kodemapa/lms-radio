@@ -1,10 +1,11 @@
 /**
  * URLs as they may appear in logs and traces. Media grants travel in the URL (the
- * `/media/stream` query and the `/media/drm/<token>/…` path), so the query string is
+ * `/media/s/<token>` and `/media/drm/<token>/…` paths), so the query string is
  * dropped and path tokens are masked: a log line must never be a working media link.
  */
 const SECRET_PATH_SEGMENTS: ReadonlyArray<[RegExp, string]> = [
   [/^(\/media\/drm\/)[^/]+/, '$1[redacted]'],
+  [/^(\/media\/s\/)[^/]+/, '$1[redacted]'],
 ];
 
 export function safeUrlPath(url: string): string {
