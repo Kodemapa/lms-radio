@@ -65,6 +65,9 @@ describe('uploadErrorMessage', () => {
   it('uses the server’s explanation for refused files, and a specific message otherwise', () => {
     expect(uploadErrorMessage(new UploadError('rejected', 'File is larger than 100 MB'), t)).toBe('File is larger than 100 MB');
     expect(uploadErrorMessage(new UploadError('network'), t)).toBe('t:errors.network');
+    expect(uploadErrorMessage(new UploadError('storage', "The file couldn't be saved to storage (NoSuchBucket)."), t)).toBe('t:errors.storage [NoSuchBucket]');
+    expect(uploadErrorMessage(new UploadError('storage', "The file couldn't be saved to storage (unknown)."), t)).toBe('t:errors.storage');
+    expect(uploadErrorMessage(new UploadError('storage'), t)).toBe('t:errors.storage');
     expect(uploadErrorMessage(new Error('boom'), t)).toBe('t:errors.server');
   });
 });

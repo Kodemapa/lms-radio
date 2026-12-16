@@ -194,5 +194,9 @@ export async function uploadFile(options: UploadOptions): Promise<{ assetId: str
 export function uploadErrorMessage(error: unknown, t: (key: string) => string): string {
   if (!(error instanceof UploadError)) return t('errors.server');
   if (error.reason === 'rejected' && error.detail) return error.detail;
+  // Storage failures carry the storage provider's error name, e.g. "(NoSuchBucket)": show it,
+  // so an administrator can tell a wrong bucket from wrong keys without reading server logs.
+  const storageCode = error.reason === 'storage' ? /\(([\w.-]{1,60})\)\.?\s*$/.exec(error.detail ?? '')?.[1] : undefined;
+  if (storageCode && storageCode !== 'unknown') return `${t('errors.storage')} [${storageCode}]`;
   return t(`errors.${error.reason}`);
 }
