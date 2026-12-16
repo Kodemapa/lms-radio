@@ -52,6 +52,40 @@ describe('uploadFile', () => {
     expect(sent).toEqual(['https://storage.example/bucket/x', `/api/upload/${ASSET}?offset=0`]);
   });
 
+  it('re-sends through our own site when a direct upload was answered "OK" but never stored', async () => {
+    let completes = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      if (input.endsWith('/complete')) {
+        completes += 1;
+        return completes === 1
+          ? new Response(JSON.stringify({ code: 'UPLOAD_MISSING', message: 'missing' }), { status: 409 })
+          : new Response(JSON.stringify({ status: 'READY' }), { status: 200 });
+      }
+      return new Response(JSON.stringify(ticket), { status: 200 });
+    }));
+    const file = new File(['x'.repeat(10)], 'thumb.png', { type: 'image/png' });
+    const sent = stubXhr((url, body) =>
+      url.startsWith('https://storage.example') ? { status: 200 } : { status: 200, body: JSON.stringify({ received: Number(new URL(url, 'https://site').searchParams.get('offset')) + body.size }) },
+    );
+    const result = await uploadFile({ base: 'instructor/uploads', file, kind: 'IMAGE', mimeType: 'image/png', deidentified: true });
+    expect(result.assetId).toBe(ASSET);
+    expect(completes).toBe(2);
+    expect(sent).toEqual(['https://storage.example/bucket/x', `/api/upload/${ASSET}?offset=0`]);
+  });
+
+  it('does not retry when the file is missing after an upload through our own site', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string) =>
+      input.endsWith('/complete')
+        ? new Response(JSON.stringify({ code: 'UPLOAD_MISSING', message: 'missing' }), { status: 409 })
+        : new Response(JSON.stringify(ticket), { status: 200 }),
+    ));
+    const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });
+    stubXhr((url, body) =>
+      url.startsWith('https://storage.example') ? { status: 0 } : { status: 200, body: JSON.stringify({ received: body.size }) },
+    );
+    await expect(uploadFile({ base: 'uploads', file, kind: 'PDF', mimeType: 'application/pdf', deidentified: true })).rejects.toMatchObject({ reason: 'missing' });
+  });
+
   it('reports a specific reason when the server refuses the file size', async () => {
     stubApi({ '/api/proxy/uploads': ticket });
     const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });

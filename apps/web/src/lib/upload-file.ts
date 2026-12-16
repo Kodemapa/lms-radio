@@ -171,17 +171,28 @@ export async function uploadFile(options: UploadOptions): Promise<{ assetId: str
 
   // Straight to storage first: fastest, and doesn't load our server.
   const direct = await put(ticket.uploadUrl, file, ticket.headers, (loaded) => onProgress((loaded / Math.max(1, file.size)) * 100));
-  if (direct.status < 200 || direct.status >= 300) {
+  const sentDirect = direct.status >= 200 && direct.status < 300;
+  if (!sentDirect) {
     // Blocked or refused (bucket CORS, unreachable or http storage address, proxy size
     // limit, expired link): send it through our own site instead.
     onProgress(0);
     await uploadInChunks(ticket.assetId, file, onProgress);
   }
 
+  const complete = () => api<{ dicom?: unknown }>('POST', `${base}/${ticket.assetId}/complete`, options.complete ?? {});
   options.onFinishing?.();
   try {
-    const done = await api<{ dicom?: unknown }>('POST', `${base}/${ticket.assetId}/complete`, options.complete ?? {});
-    return { assetId: ticket.assetId, done };
+    return { assetId: ticket.assetId, done: await complete() };
+  } catch (error) {
+    // Something in front of storage (a proxy, cache or firewall page) answered the direct
+    // upload with "OK" without storing it. Send the file through our own site and confirm again.
+    if (!(sentDirect && fromApiError(error).reason === 'missing')) throw fromApiError(error);
+  }
+  onProgress(0);
+  await uploadInChunks(ticket.assetId, file, onProgress);
+  options.onFinishing?.();
+  try {
+    return { assetId: ticket.assetId, done: await complete() };
   } catch (error) {
     throw fromApiError(error);
   }

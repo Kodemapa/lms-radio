@@ -152,17 +152,23 @@ export class StorageService {
     return path.join(tmpdir(), 'elms-uploads', `${assetId}.part`);
   }
 
-  /** Size of a stored object, or null if it doesn't exist. */
+  /**
+   * Size of a stored object, or null if it doesn't exist. Any other storage error (wrong
+   * keys, bucket or region; storage down) is thrown, so it isn't mistaken for a missing file.
+   */
   async size(key: string): Promise<number | null> {
-    try {
-      if (this.s3) {
+    if (this.s3) {
+      try {
         const head = await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
         return head.ContentLength ?? null;
+      } catch (error) {
+        const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+        const name = (error as Error).name;
+        if (status === 404 || name === 'NotFound' || name === 'NoSuchKey') return null;
+        throw error;
       }
-      return (await stat(this.localPath(key))).size;
-    } catch {
-      return null;
     }
+    return stat(this.localPath(key)).then((info) => info.size, () => null);
   }
 
   readTarget(key: string): ReadTarget {

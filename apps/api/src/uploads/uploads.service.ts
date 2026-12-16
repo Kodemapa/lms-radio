@@ -114,7 +114,13 @@ export class UploadsService {
       const reason = error instanceof Error ? error.name : 'unknown';
       throw new BadGatewayException({ code: 'STORAGE_FAILED', message: `The file couldn't be saved to storage (${reason}).` });
     }
-    const size = await this.storage.size(asset.storageKey);
+    let size: number | null;
+    try {
+      size = await this.storage.size(asset.storageKey);
+    } catch (error) {
+      const reason = error instanceof Error ? error.name : 'unknown';
+      throw new BadGatewayException({ code: 'STORAGE_FAILED', message: `The file couldn't be checked in storage (${reason}).` });
+    }
     if (size === null) {
       throw new ConflictException({ code: 'UPLOAD_MISSING', message: "The file didn't reach storage. Please upload it again." });
     }

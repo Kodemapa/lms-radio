@@ -151,6 +151,23 @@ describe('UploadsService.complete', () => {
     await service.complete(user, 'a1', {});
     expect(packager.enqueue).not.toHaveBeenCalled();
   });
+
+  it('says the file is missing only when storage has no such object', async () => {
+    const { service, prisma, storage } = setup();
+    prisma.mediaAsset.findUnique.mockResolvedValue(asset('IMAGE'));
+    storage.size.mockResolvedValueOnce(null);
+    await expect(service.complete(user, 'a1', {})).rejects.toMatchObject({ response: { code: 'UPLOAD_MISSING' } });
+    expect(prisma.mediaAsset.update).not.toHaveBeenCalled();
+  });
+
+  it('reports a storage error by name instead of calling the file missing', async () => {
+    const { service, prisma, storage } = setup();
+    prisma.mediaAsset.findUnique.mockResolvedValue(asset('IMAGE'));
+    storage.size.mockRejectedValueOnce(Object.assign(new Error('denied'), { name: 'AccessDenied' }));
+    await expect(service.complete(user, 'a1', {})).rejects.toMatchObject({
+      response: { code: 'STORAGE_FAILED', message: expect.stringContaining('AccessDenied') },
+    });
+  });
 });
 
 describe('UploadsService.receiveChunk', () => {
