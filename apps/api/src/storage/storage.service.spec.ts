@@ -67,3 +67,62 @@ describe('StorageService (local driver)', () => {
     );
   });
 });
+
+describe('StorageService (s3 driver, self-hosted storage such as Garage)', () => {
+  let server: import('node:http').Server;
+  let endpoint: string;
+  let dir: string;
+  const seen: { method?: string; headers: import('node:http').IncomingHttpHeaders; url?: string }[] = [];
+
+  beforeAll(async () => {
+    const http = await import('node:http');
+    server = http.createServer((req, res) => {
+      seen.push({ method: req.method, headers: req.headers, url: req.url });
+      req.resume();
+      req.on('end', () => {
+        res.setHeader('ETag', '"etag"');
+        res.end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address() as { port: number };
+    endpoint = `http://127.0.0.1:${address.port}`;
+    dir = await mkdtemp(path.join(os.tmpdir(), 'elms-s3-'));
+  });
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const s3Storage = () =>
+    new StorageService(
+      fakeConfig({
+        STORAGE_DRIVER: 's3',
+        S3_ENDPOINT: endpoint,
+        S3_REGION: 'garage',
+        S3_BUCKET: 'elms-media',
+        S3_FORCE_PATH_STYLE: true,
+        S3_ACCESS_KEY_ID: 'GKtest',
+        S3_SECRET_ACCESS_KEY: 'secret',
+      }),
+    );
+
+  it('streams uploads as a plain body, without the aws-chunked checksum trailer Garage rejects', async () => {
+    const file = path.join(dir, 'clip.bin');
+    await import('node:fs/promises').then((fs) => fs.writeFile(file, Buffer.alloc(64 * 1024, 1)));
+    seen.length = 0;
+    await s3Storage().putFile('uploads/u/clip.mp4', file, 'video/mp4');
+    const put = seen.find((request) => request.method === 'PUT');
+    expect(put?.url?.split('?')[0]).toBe('/elms-media/uploads/u/clip.mp4');
+    expect(put?.headers['x-amz-trailer']).toBeUndefined();
+    expect(String(put?.headers['content-encoding'] ?? '')).not.toContain('aws-chunked');
+    expect(put?.headers['x-amz-sdk-checksum-algorithm']).toBeUndefined();
+    expect(put?.headers['content-length']).toBe(String(64 * 1024));
+  });
+
+  it('issues browser upload links without a checksum the browser cannot send', async () => {
+    const target = await s3Storage().createUploadTarget(ASSET, 'uploads/u/t.png', 'image/png');
+    expect(target.url.startsWith(`${endpoint}/elms-media/uploads/u/t.png?`)).toBe(true);
+    expect(target.url).not.toMatch(/x-amz-checksum|x-amz-sdk-checksum-algorithm/i);
+  });
+});

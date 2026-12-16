@@ -62,6 +62,12 @@ export class StorageService {
         endpoint: config.get('S3_ENDPOINT'),
         forcePathStyle: config.get('S3_FORCE_PATH_STYLE'),
         credentials: accessKeyId && secretAccessKey ? { accessKeyId, secretAccessKey } : undefined,
+        // Since SDK 3.729 every upload carries a CRC32 checksum, streamed uploads as an
+        // aws-chunked trailer. Garage, MinIO and other self-hosted S3 servers don't all accept
+        // that, and answer in a way the SDK reports as "Unknown". Send checksums only when
+        // an operation requires them (the behaviour before 3.729, still fine on AWS).
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
       });
     }
   }
