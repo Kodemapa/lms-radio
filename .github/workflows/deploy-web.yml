@@ -40,6 +40,7 @@ jobs:
 
           # The server's authorized_keys forces this key to run scripts/deploy.sh,
           # whatever command is sent; its output appears in this log.
+          status=0
           ssh \
             -i "$HOME/.ssh/deploy_key" \
             -p "$DEPLOY_PORT" \
@@ -48,7 +49,21 @@ jobs:
             -o ConnectTimeout=20 \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
-            "root@$DEPLOY_HOST" deploy | tee deploy.log
+            "root@$DEPLOY_HOST" deploy 2>&1 | tee deploy.log || status=$?
+
+          if grep -qE 'Connection timed out|Connection refused|No route to host' deploy.log; then
+            echo "::error::Cannot reach $DEPLOY_HOST:$DEPLOY_PORT from GitHub. A firewall (aaPanel Security, Hostinger VPS firewall or fail2ban) is blocking GitHub's IP $(curl -fsS https://api.ipify.org || echo '?'); allow SSH from any address. See docs/DEPLOYMENT.md."
+            exit 1
+          fi
+          if grep -qE 'Host key verification failed|REMOTE HOST IDENTIFICATION' deploy.log; then
+            echo "::error::DEPLOY_KNOWN_HOSTS does not match the server. Re-run scripts/setup-auto-deploy.sh and update the secret."
+            exit 1
+          fi
+          if grep -q 'Permission denied' deploy.log; then
+            echo "::error::The server refused DEPLOY_SSH_KEY. Re-run scripts/setup-auto-deploy.sh and paste the key from 'cat /root/.ssh/gifs_actions_deploy'."
+            exit 1
+          fi
+          [ "$status" -eq 0 ] || { echo "::error::scripts/deploy.sh failed on the server; see its output above."; exit 1; }
 
           # Without the forced command the ssh call "succeeds" but deploys nothing.
           grep -qE 'Deployment succeeded|Already up to date' deploy.log || {

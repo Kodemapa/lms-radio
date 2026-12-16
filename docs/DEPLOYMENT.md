@@ -42,8 +42,12 @@ manager), pnpm 10, PM2, `apps/api/.env`, and both apps already running under roo
 
 The Actions log shows the server's output. Common causes:
 
-- *Host key verification failed* / *timed out*: `DEPLOY_HOST`, `DEPLOY_PORT` or
-  `DEPLOY_KNOWN_HOSTS` don't match the server; run step 2 again.
+- *Connection timed out*: GitHub can't reach SSH. Check `DEPLOY_HOST`/`DEPLOY_PORT`, then the
+  firewalls: aaPanel **Security** (port 22 open to all sources, no country/region rule that
+  drops US traffic), Hostinger hPanel **VPS → Security → Firewall** (TCP 22 from any), and
+  `fail2ban-client status sshd` (unban GitHub's IP). GitHub Actions runners use changing
+  addresses worldwide, so SSH can't be limited to a fixed IP list.
+- *Host key verification failed*: `DEPLOY_KNOWN_HOSTS` doesn't match the server; run step 2 again.
 - *The server did not run scripts/deploy.sh*: the key in `authorized_keys` has no
   `command="…/scripts/deploy.sh"`; run step 2 again.
 - *Files were edited on the server*: commit the change to GitHub instead, then
