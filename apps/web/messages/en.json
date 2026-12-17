@@ -134,9 +134,7 @@
     "terms": "Terms & conditions",
     "refund": "Refund policy",
     "copyright": "© {year} {appName}. All rights reserved.",
-    "contact": "Contact us",
-    "designedBy": "Designed by",
-    "opensInNewTab": "opens in a new tab"
+    "contact": "Contact us"
   },
   "PublicContent": {
     "faqTitle": "Frequently asked questions",
