@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { adminApi } from '../../api/admin-endpoints';
 import { AppScrollView } from '../../components/AppScrollView';
 import {
+  AppBackdrop,
   AppButton,
   AppInput,
   Badge,
@@ -279,7 +280,7 @@ export function AdminContentScreen() {
                 },
               ]}
             >
-              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 {label}
               </Text>
             </TouchableOpacity>
@@ -308,8 +309,8 @@ export function AdminContentScreen() {
             <Card key={p.id}>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>{p.title}</Text>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>/{p.slug}</Text>
+                  <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>{p.title}</Text>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>/{p.slug}</Text>
                 </View>
                 <Badge label={p.published ? 'PUBLISHED' : 'DRAFT'} tone={p.published ? 'success' : 'neutral'} />
               </View>
@@ -357,12 +358,12 @@ export function AdminContentScreen() {
           {faqs.map((f) => (
             <Card key={f.id}>
               <View style={styles.rowBetween}>
-                <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '800', flex: 1 }}>
+                <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                   {f.question}
                 </Text>
                 <Badge label={f.published ? 'LIVE' : 'HIDDEN'} tone={f.published ? 'success' : 'neutral'} />
               </View>
-              <Text style={{ color: palette.mutedForeground, fontSize: 13 }} numberOfLines={3}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }} numberOfLines={3}>
                 {f.answer}
               </Text>
               <View style={styles.actionsRow}>
@@ -429,7 +430,7 @@ export function AdminContentScreen() {
             value={settings.ogImageUrl}
             onChangeText={(ogImageUrl) => setSettings({ ...settings, ogImageUrl })}
           />
-          <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Default theme</Text>
+          <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Default theme</Text>
           <View style={styles.chipsRow}>
             {THEME_PREFERENCES.map((tp: ThemePreference) => {
               const active = settings.defaultTheme === tp;
@@ -445,7 +446,7 @@ export function AdminContentScreen() {
                     },
                   ]}
                 >
-                  <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                     {tp}
                   </Text>
                 </TouchableOpacity>
@@ -453,7 +454,7 @@ export function AdminContentScreen() {
             })}
           </View>
           <View style={styles.switchRow}>
-            <Text style={{ color: palette.foreground, fontSize: 13 }}>Allow search engine indexing</Text>
+            <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Allow search engine indexing</Text>
             <Switch
               value={settings.allowIndexing}
               onValueChange={(allowIndexing) => setSettings({ ...settings, allowIndexing })}
@@ -489,16 +490,16 @@ export function AdminContentScreen() {
           {overrides.map((o) => (
             <Card key={o.key}>
               <View style={styles.rowBetween}>
-                <Text style={{ color: palette.primary, fontSize: 13, fontWeight: '700', flex: 1 }}>
+                <Text style={{ color: palette.primary, fontSize: 13, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                   {o.key}
                 </Text>
                 <TouchableOpacity onPress={() => void saveOverride(o.key, null)}>
-                  <Text style={{ color: palette.destructive, fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: palette.destructive, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                     Restore default
                   </Text>
                 </TouchableOpacity>
               </View>
-              <Text style={{ color: palette.foreground, fontSize: 13 }}>{o.value}</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{o.value}</Text>
             </Card>
           ))}
         </>
@@ -513,13 +514,13 @@ export function AdminContentScreen() {
             </View>
             <Badge label={mail.enabled ? 'ENABLED' : 'DISABLED'} tone={mail.enabled ? 'success' : 'accent'} />
           </View>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Host: {mail.host ?? 'Not set'} · Port: {mail.port ?? '—'} · TLS: {mail.secure ? 'Yes' : 'No'}
           </Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             From: {mail.from ?? '—'}
           </Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             APP_URL: {mail.appUrl ?? '—'}
           </Text>
           <AppInput
@@ -539,6 +540,7 @@ export function AdminContentScreen() {
 
       <Modal visible={pageModal} animationType="slide" onRequestClose={() => setPageModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>{editPage ? 'Edit page' : 'New page'}</Text>
             <TouchableOpacity onPress={() => setPageModal(false)} style={{ padding: 8 }}>
@@ -550,7 +552,7 @@ export function AdminContentScreen() {
             <AppInput label="Title *" value={pageTitle} onChangeText={setPageTitle} autoCapitalize="sentences" />
             <AppInput label="Markdown body *" value={pageBody} onChangeText={setPageBody} multiline autoCapitalize="sentences" />
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 14 }}>Published</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>Published</Text>
               <Switch value={pagePublished} onValueChange={setPagePublished} />
             </View>
             <AppButton title="Save page" loading={saving} onPress={savePage} />
@@ -560,6 +562,7 @@ export function AdminContentScreen() {
 
       <Modal visible={faqModal} animationType="slide" onRequestClose={() => setFaqModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>{editFaq ? 'Edit FAQ' : 'Add FAQ'}</Text>
             <TouchableOpacity onPress={() => setFaqModal(false)} style={{ padding: 8 }}>
@@ -571,7 +574,7 @@ export function AdminContentScreen() {
             <AppInput label="Answer *" value={faqA} onChangeText={setFaqA} multiline autoCapitalize="sentences" />
             <AppInput label="Position" value={faqPos} onChangeText={setFaqPos} keyboardType="number-pad" />
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 14 }}>Published</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>Published</Text>
               <Switch value={faqPublished} onValueChange={setFaqPublished} />
             </View>
             <AppButton title="Save FAQ" loading={saving} onPress={saveFaq} />
@@ -585,8 +588,8 @@ export function AdminContentScreen() {
 const styles = StyleSheet.create({
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chipsRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
+  sectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   iconBtn: {
@@ -607,6 +610,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

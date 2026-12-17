@@ -152,7 +152,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
         <Card tone="accent">
           <View style={styles.inlineRow}>
             <Lock size={15} color={palette.accentDeep} />
-            <Text style={{ color: palette.foreground, fontSize: 13, flex: 1 }}>
+            <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>
               Locked while in review or retired.
             </Text>
           </View>
@@ -161,7 +161,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
         <Card tone="wash">
           <View style={styles.inlineRow}>
             <Pencil size={15} color={palette.primary} />
-            <Text style={{ color: palette.primary, fontSize: 13, fontWeight: '600', flex: 1 }}>
+            <Text style={{ color: palette.primary, fontSize: 13, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
               This course is published — saved changes update the live course.
             </Text>
           </View>
@@ -169,7 +169,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
       ) : null}
 
       {course.myRole === 'ADMIN' ? (
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
           Viewing as Admin (review/grading access; only course instructors edit content).
         </Text>
       ) : null}
@@ -178,7 +178,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
       {buildSteps.length > 0 ? (
         <Card>
           <View style={styles.rowBetween}>
-            <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+            <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
               Step {stepIndex + 1} of {buildSteps.length}: {activeStepMeta?.label ?? ''}
             </Text>
             <View style={styles.inlineRow}>
@@ -251,7 +251,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
                       <Text
                         style={{
                           fontSize: 10,
-                          fontWeight: '800',
+                          fontFamily: 'Inter_600SemiBold',
                           color: active ? palette.primaryForeground : palette.foreground,
                         }}
                       >
@@ -263,7 +263,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
                     style={{
                       color: active ? palette.primaryForeground : palette.foreground,
                       fontSize: 12,
-                      fontWeight: '700',
+                      fontFamily: 'Inter_600SemiBold',
                     }}
                   >
                     {s.label}
@@ -300,7 +300,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
                 style={{
                   color: active ? palette.secondaryForeground : palette.foreground,
                   fontSize: 12,
-                  fontWeight: '700',
+                  fontFamily: 'Inter_600SemiBold',
                 }}
               >
                 {t.label}
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },

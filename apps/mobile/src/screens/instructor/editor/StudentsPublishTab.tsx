@@ -146,7 +146,7 @@ export function PublishTab({
             <CheckCircle2 size={22} color={palette.success} />
             <Text style={[styles.heading, { color: palette.foreground }]}>Your course is published</Text>
           </View>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Edits update the published course live.
           </Text>
           <AppButton
@@ -162,7 +162,7 @@ export function PublishTab({
             <Clock size={20} color={palette.primary} />
             <Text style={[styles.heading, { color: palette.foreground }]}>Submitted for review</Text>
           </View>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Our team is reviewing clinical accuracy & PC-PNDT compliance.
           </Text>
           {owner ? (
@@ -172,20 +172,20 @@ export function PublishTab({
       ) : (
         <Card>
           <Text style={[styles.heading, { color: palette.foreground }]}>Submit for review</Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Our team reviews every course for accuracy and PC-PNDT compliance before publishing.
           </Text>
           {course.reviewNote ? (
             <Banner tone="destructive" message={`Reviewer note: ${course.reviewNote}`} />
           ) : null}
 
-          <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700', marginTop: 4 }}>
+          <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold', marginTop: 4 }}>
             Before you submit
           </Text>
           {problems.length === 0 ? (
             <View style={styles.rowIcon}>
               <CheckCircle2 size={16} color={palette.success} />
-              <Text style={{ color: palette.success, fontSize: 13, fontWeight: '700' }}>
+              <Text style={{ color: palette.success, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                 Everything is ready to submit.
               </Text>
             </View>
@@ -194,7 +194,7 @@ export function PublishTab({
               {problems.map((p) => (
                 <View key={p} style={styles.problemRow}>
                   <AlertCircle size={15} color={palette.destructive} />
-                  <Text style={{ color: palette.foreground, fontSize: 13, flex: 1 }}>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>
                     {PROBLEM_LABELS[p]}
                     {p === 'PCPNDT' && pcpndtMatches.length > 0 ? ` (${pcpndtMatches.join(', ')})` : ''}
                   </Text>
@@ -228,11 +228,11 @@ export function PublishTab({
           <Text style={[styles.heading, { color: palette.foreground }]}>Review history</Text>
           {course.reviewHistory.map((ev) => (
             <View key={ev.id} style={[styles.subRow, { borderTopColor: palette.border }]}>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                 {ev.kind} · {ev.actorName ?? 'System'}
               </Text>
-              {ev.note ? <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{ev.note}</Text> : null}
-              <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>{formatDateTime(ev.createdAt)}</Text>
+              {ev.note ? <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{ev.note}</Text> : null}
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{formatDateTime(ev.createdAt)}</Text>
             </View>
           ))}
         </Card>
@@ -289,11 +289,11 @@ export function CourseLiveTab({
           <Card key={cls.id}>
             <View style={styles.rowBetween}>
               <Badge label={cls.status} tone={cls.status === 'LIVE' ? 'destructive' : 'primary'} />
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {formatDateTime(cls.startsAt)} · {cls.durationMin}m
               </Text>
             </View>
-            <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700' }}>{cls.title}</Text>
+            <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>{cls.title}</Text>
             <AppButton
               title={cls.status === 'LIVE' ? 'Host classroom' : 'Open classroom'}
               variant="secondary"
@@ -374,7 +374,7 @@ export function StudentsTab({
               },
             ]}
           >
-            <Text style={{ color: sort === s ? palette.primaryForeground : palette.foreground, fontSize: 11, fontWeight: '700' }}>
+            <Text style={{ color: sort === s ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
               {s}
             </Text>
           </TouchableOpacity>
@@ -398,10 +398,10 @@ export function StudentsTab({
           >
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>
+                <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>
                   {st.displayName}
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   {st.email ?? '—'} · {st.progressPercent}% ({st.completedLessons}/{st.totalLessons})
                 </Text>
               </View>
@@ -450,7 +450,7 @@ export function ReportsTab({
             style={[styles.subRow, { borderTopColor: palette.border }]}
           >
             <View style={styles.rowBetween}>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700', flex: 1 }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                 {a.title} ({a.kind})
               </Text>
               <Badge
@@ -458,7 +458,7 @@ export function ReportsTab({
                 tone="primary"
               />
             </View>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               {a.passedLearners}/{a.learners} passed · Pass mark {a.passPercent}%
             </Text>
           </TouchableOpacity>
@@ -467,11 +467,11 @@ export function ReportsTab({
 
       {selectedReport ? (
         <View style={[styles.reportBox, { backgroundColor: palette.muted, borderColor: palette.border }]}>
-          <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '800' }}>
+          <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>
             {selectedReport.summary.title} — Item analysis
           </Text>
           {selectedReport.items.map((it) => (
-            <Text key={it.id} style={{ color: palette.foreground, fontSize: 12 }}>
+            <Text key={it.id} style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               • {it.label}: {it.correctPercent}% correct ({it.answered} answered)
             </Text>
           ))}
@@ -506,7 +506,7 @@ export function AnalyticsTab({
         <BarChart3 size={16} color={palette.primary} />
         <Text style={[styles.heading, { color: palette.foreground }]}>Analytics funnel</Text>
       </View>
-      <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
         {analytics.enrolled} enrolled · {analytics.started} started · {analytics.completedAll} completed ·{' '}
         {analytics.certificates} certificates · {analytics.activeLast7Days} active (7d)
       </Text>
@@ -514,10 +514,10 @@ export function AnalyticsTab({
       {analytics.lessons.map((l) => (
         <View key={l.lessonId} style={{ gap: 4 }}>
           <View style={styles.rowBetween}>
-            <Text style={{ color: palette.foreground, fontSize: 12, fontWeight: '600', flex: 1 }} numberOfLines={1}>
+            <Text style={{ color: palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold', flex: 1 }} numberOfLines={1}>
               {l.title}
             </Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>{l.completionPercent}%</Text>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{l.completionPercent}%</Text>
           </View>
           <ProgressBar percent={l.completionPercent} />
         </View>
@@ -615,10 +615,10 @@ export function TeamTab({
         <View key={c.id} style={[styles.subRow, { borderTopColor: palette.border }]}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>
                 {c.user.displayName}
               </Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {c.user.email ?? '—'} · {c.role} · {c.status}
               </Text>
             </View>
@@ -647,7 +647,7 @@ export function TeamTab({
                   },
                 ]}
               >
-                <Text style={{ color: role === r ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                <Text style={{ color: role === r ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                   {r}
                 </Text>
               </TouchableOpacity>
@@ -718,7 +718,7 @@ export function TrashTab({
   return (
     <Card>
       <Text style={[styles.heading, { color: palette.foreground }]}>Trash ({trash.length})</Text>
-      <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
         Deleted chapters and lessons are kept for 30 days before automatic purge.
       </Text>
       {trash.length === 0 ? (
@@ -728,10 +728,10 @@ export function TrashTab({
           <View key={item.id} style={[styles.subRow, { borderTopColor: palette.border }]}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>
+                <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>
                   {item.title} ({item.kind})
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   Deleted {formatDateTime(item.deletedAt)}
                 </Text>
               </View>
@@ -754,12 +754,12 @@ export function TrashTab({
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 16, fontWeight: '800' },
+  heading: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   rowIcon: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   problemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 11, paddingVertical: 6 },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 11, paddingVertical: 6 },
   subRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 3 },
   reportBox: { borderWidth: 1, borderRadius: radii.md, padding: 10, gap: 4, marginTop: 4 },
 });

@@ -7,7 +7,8 @@ import {
 } from '@obgyn/types';
 import { useFocusEffect } from '@react-navigation/native';
 import { type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useVideoPlayer, VideoView } from 'expo-video';
+import { useVideoPlayer } from 'expo-video';
+import { StatusBar } from 'expo-status-bar';
 import {
   Award,
   BookOpen,
@@ -26,12 +27,12 @@ import {
   X,
 } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import { catalogueApi, learningApi, mediaApi, userApi } from '../../api/endpoints';
 import { CourseThumbnail } from '../../components/CourseThumbnail';
-import { ProtectedSurface } from '../../components/ProtectedSurface';
+import { ProtectedVideoStage } from '../../components/ProtectedVideoStage';
 import {
   AppButton,
   AppInput,
@@ -43,7 +44,7 @@ import {
 } from '../../components/ui';
 import { publicFileUrl } from '../../config/env';
 import { type AppStackParamList } from '../../navigation/types';
-import { radii, usePalette } from '../../theme/tokens';
+import { fonts, radii, typography, usePalette } from '../../theme/tokens';
 import { formatDateTime, formatDurationShort, formatPriceLabel } from '../../utils/format';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'CourseDetail'>;
@@ -73,6 +74,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
   // Preview clip modal state
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewFullscreen, setPreviewFullscreen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -154,7 +156,14 @@ export function CourseDetailScreen({ route, navigation }: Props) {
     setError(null);
     try {
       const pb = await mediaApi.playback(course.previewAssetId);
-      setPreviewUri(pb.kind === 'progressive' ? pb.url : pb.hlsUrl);
+      if (pb.kind === 'progressive') {
+        setPreviewUri(pb.url);
+      } else if (Platform.OS === 'ios') {
+        setPreviewUri(pb.hlsUrl);
+      } else {
+        const signed = await mediaApi.signedUrl(course.previewAssetId);
+        setPreviewUri(signed.url);
+      }
     } catch {
       setPreviewUri(publicFileUrl(course.previewAssetId));
     } finally {
@@ -252,7 +261,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
             style={[styles.previewPill, { backgroundColor: palette.secondary }]}
           >
             <Play size={13} color={palette.secondaryForeground} />
-            <Text style={{ color: palette.secondaryForeground, fontSize: 12, fontWeight: '700' }}>
+            <Text style={{ color: palette.secondaryForeground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
               {previewLoading ? 'Loading preview…' : 'Watch preview'}
             </Text>
           </TouchableOpacity>
@@ -260,7 +269,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
       </View>
 
       <Text style={[styles.title, { color: palette.foreground }]}>{course.title}</Text>
-      <Text style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 20 }}>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20 }}>
         {course.shortDescription}
       </Text>
 
@@ -269,23 +278,23 @@ export function CourseDetailScreen({ route, navigation }: Props) {
         {course.rating.average !== null ? (
           <View style={styles.inlineIcon}>
             <Star size={14} color={palette.rating} fill={palette.rating} />
-            <Text style={{ color: palette.foreground, fontWeight: '800', fontSize: 13 }}>
+            <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 }}>
               {course.rating.average.toFixed(1)}
             </Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               ({course.rating.count} reviews)
             </Text>
           </View>
         ) : null}
         <View style={styles.inlineIcon}>
           <Users size={14} color={palette.mutedForeground} />
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             {course.studentCount} {course.studentCount === 1 ? 'learner' : 'learners'}
           </Text>
         </View>
         <View style={styles.inlineIcon}>
           <Clock size={14} color={palette.mutedForeground} />
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             {formatDurationShort(course.totalDurationSec)}
           </Text>
         </View>
@@ -300,9 +309,9 @@ export function CourseDetailScreen({ route, navigation }: Props) {
             })
           }
         >
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Taught by{' '}
-            <Text style={{ color: palette.primary, fontWeight: '700' }}>
+            <Text style={{ color: palette.primary, fontFamily: 'Inter_600SemiBold' }}>
               {course.instructor.displayName} →
             </Text>
           </Text>
@@ -355,20 +364,20 @@ export function CourseDetailScreen({ route, navigation }: Props) {
           <Text style={[styles.includesHeading, { color: palette.foreground }]}>This course includes</Text>
           <View style={styles.bulletRow}>
             <BookOpen size={14} color={palette.primary} />
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
               {course.lessonCount} lessons · {formatDurationShort(course.totalDurationSec)} total
             </Text>
           </View>
           <View style={styles.bulletRow}>
             <Globe size={14} color={palette.primary} />
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
               Protected mobile playback (DRM & capture shield)
             </Text>
           </View>
           {course.certificateEnabled ? (
             <View style={styles.bulletRow}>
               <Award size={14} color={palette.primary} />
-              <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                 Verified completion certificate
               </Text>
             </View>
@@ -383,8 +392,8 @@ export function CourseDetailScreen({ route, navigation }: Props) {
           {openClasses.map((cls) => (
             <View key={cls.id} style={styles.liveRow}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.foreground, fontWeight: '700', fontSize: 14 }}>{cls.title}</Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{formatDateTime(cls.startsAt)}</Text>
+                <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{cls.title}</Text>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{formatDateTime(cls.startsAt)}</Text>
               </View>
               <AppButton
                 title="Register"
@@ -423,7 +432,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                 style={{
                   color: active ? palette.primary : palette.mutedForeground,
                   fontSize: 12,
-                  fontWeight: '700',
+                  fontFamily: 'Inter_600SemiBold',
                 }}
               >
                 {label}
@@ -441,7 +450,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
               {course.learnings.map((item, idx) => (
                 <View key={idx} style={styles.bulletRow}>
                   <CheckCircle2 size={15} color={palette.success} />
-                  <Text style={{ color: palette.foreground, fontSize: 13, flex: 1, lineHeight: 19 }}>{item}</Text>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1, lineHeight: 19 }}>{item}</Text>
                 </View>
               ))}
             </Card>
@@ -452,8 +461,8 @@ export function CourseDetailScreen({ route, navigation }: Props) {
               <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Requirements</Text>
               {course.requirements.map((item, idx) => (
                 <View key={idx} style={styles.bulletRow}>
-                  <Text style={{ color: palette.primary, fontWeight: '800' }}>•</Text>
-                  <Text style={{ color: palette.foreground, fontSize: 13, flex: 1, lineHeight: 19 }}>{item}</Text>
+                  <Text style={{ color: palette.primary, fontFamily: 'Inter_600SemiBold' }}>•</Text>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1, lineHeight: 19 }}>{item}</Text>
                 </View>
               ))}
             </Card>
@@ -462,7 +471,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
           {course.description ? (
             <Card>
               <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Course description</Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 14, lineHeight: 21 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 21 }}>
                 {course.description}
               </Text>
             </Card>
@@ -480,7 +489,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                     }
                     style={[styles.tagChip, { backgroundColor: palette.muted, borderColor: palette.border }]}
                   >
-                    <Text style={{ color: palette.primary, fontSize: 12, fontWeight: '700' }}>#{tag}</Text>
+                    <Text style={{ color: palette.primary, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>#{tag}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
@@ -494,7 +503,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
           <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Curriculum</Text>
           {course.chapters.map((ch) => (
             <View key={ch.id} style={styles.chapterBlock}>
-              <Text style={{ color: palette.foreground, fontWeight: '700', fontSize: 14 }}>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>
                 {ch.position + 1}. {ch.title}
               </Text>
               {ch.lessons.map((l) => {
@@ -517,9 +526,9 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                     ) : (
                       <Lock size={13} color={palette.mutedForeground} />
                     )}
-                    <Text style={{ color: palette.foreground, fontSize: 13, flex: 1 }}>{l.title}</Text>
+                    <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>{l.title}</Text>
                     {l.durationSec ? (
-                      <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+                      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                         {formatDurationShort(l.durationSec)}
                       </Text>
                     ) : null}
@@ -541,11 +550,11 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                   <UserCheck size={22} color={palette.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.foreground, fontSize: 17, fontWeight: '800' }}>
+                  <Text style={{ color: palette.foreground, fontSize: 17, fontFamily: 'Inter_600SemiBold' }}>
                     {course.instructor.displayName}
                   </Text>
                   {course.instructor.headline ? (
-                    <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                    <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                       {course.instructor.headline}
                     </Text>
                   ) : null}
@@ -563,7 +572,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
               />
             </>
           ) : (
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
               Faculty details are published by the academic team.
             </Text>
           )}
@@ -578,10 +587,10 @@ export function CourseDetailScreen({ route, navigation }: Props) {
               {reviews?.average !== null && reviews?.average !== undefined ? (
                 <View style={styles.inlineIcon}>
                   <Star size={16} color={palette.rating} fill={palette.rating} />
-                  <Text style={{ color: palette.foreground, fontWeight: '800', fontSize: 16 }}>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>
                     {reviews.average.toFixed(1)}
                   </Text>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                     ({reviews.count})
                   </Text>
                 </View>
@@ -595,7 +604,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                   const pct = Math.round((count / reviews.count) * 100);
                   return (
                     <View key={stars} style={styles.distRow}>
-                      <Text style={{ color: palette.foreground, fontSize: 12, width: 32, fontWeight: '700' }}>
+                      <Text style={{ color: palette.foreground, fontSize: 12, width: 32, fontFamily: 'Inter_600SemiBold' }}>
                         {stars} ★
                       </Text>
                       <View style={[styles.distTrack, { backgroundColor: palette.chartTrack }]}>
@@ -606,7 +615,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                           ]}
                         />
                       </View>
-                      <Text style={{ color: palette.mutedForeground, fontSize: 11, width: 32, textAlign: 'right' }}>
+                      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12, width: 32, textAlign: 'right' }}>
                         {count}
                       </Text>
                     </View>
@@ -614,7 +623,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                 })}
               </View>
             ) : (
-              <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                 No learner reviews yet.
               </Text>
             )}
@@ -675,17 +684,17 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                 >
                   <View style={styles.rowBetween}>
                     <View style={styles.inlineIcon}>
-                      <Text style={{ color: palette.foreground, fontWeight: '700', fontSize: 13 }}>
+                      <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 }}>
                         {r.authorName}
                       </Text>
                       {r.mine ? <Badge label="You" tone="primary" /> : null}
                     </View>
-                    <Text style={{ color: palette.rating, fontWeight: '800', fontSize: 12 }}>
+                    <Text style={{ color: palette.rating, fontFamily: 'Inter_600SemiBold', fontSize: 12 }}>
                       {'★'.repeat(r.rating)}
                     </Text>
                   </View>
                   {r.comment ? (
-                    <Text style={{ color: palette.mutedForeground, fontSize: 13, lineHeight: 19 }}>
+                    <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>
                       {r.comment}
                     </Text>
                   ) : null}
@@ -693,11 +702,11 @@ export function CourseDetailScreen({ route, navigation }: Props) {
                     <View style={[styles.replyBox, { backgroundColor: palette.muted, borderColor: palette.border }]}>
                       <View style={styles.inlineIcon}>
                         <MessageSquare size={12} color={palette.primary} />
-                        <Text style={{ color: palette.primary, fontSize: 11, fontWeight: '700' }}>
+                        <Text style={{ color: palette.primary, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                           Instructor reply
                         </Text>
                       </View>
-                      <Text style={{ color: palette.foreground, fontSize: 12, lineHeight: 18 }}>
+                      <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18 }}>
                         {r.reply}
                       </Text>
                     </View>
@@ -712,10 +721,25 @@ export function CourseDetailScreen({ route, navigation }: Props) {
       <Modal
         visible={previewUri !== null}
         animationType="slide"
-        onRequestClose={() => setPreviewUri(null)}
+        onRequestClose={() => {
+          if (previewFullscreen) {
+            setPreviewFullscreen(false);
+          } else {
+            setPreviewUri(null);
+          }
+        }}
       >
         {previewUri ? (
-          <PreviewVideoModal uri={previewUri} title={course.title} onClose={() => setPreviewUri(null)} />
+          <PreviewVideoModal
+            uri={previewUri}
+            title={course.title}
+            isFullscreen={previewFullscreen}
+            onFullscreenChange={setPreviewFullscreen}
+            onClose={() => {
+              setPreviewFullscreen(false);
+              setPreviewUri(null);
+            }}
+          />
         ) : null}
       </Modal>
     </Screen>
@@ -725,10 +749,14 @@ export function CourseDetailScreen({ route, navigation }: Props) {
 function PreviewVideoModal({
   uri,
   title,
+  isFullscreen,
+  onFullscreenChange,
   onClose,
 }: {
   uri: string;
   title: string;
+  isFullscreen: boolean;
+  onFullscreenChange: (fullscreen: boolean) => void;
   onClose: () => void;
 }) {
   const palette = usePalette();
@@ -737,14 +765,23 @@ function PreviewVideoModal({
     p.play();
   });
 
+  const handleShielded = useCallback(() => {
+    player.pause();
+  }, [player]);
+
   return (
     <View
       style={[
         styles.modalRoot,
-        { backgroundColor: '#000000', paddingTop: insets.top, paddingBottom: insets.bottom },
+        {
+          backgroundColor: '#000000',
+          paddingTop: isFullscreen ? 0 : insets.top,
+          paddingBottom: isFullscreen ? 0 : insets.bottom,
+        },
       ]}
     >
-      <ProtectedSurface>
+      {isFullscreen ? <StatusBar hidden animated /> : null}
+      {!isFullscreen ? (
         <View style={styles.modalHeader}>
           <Text style={styles.modalTitle} numberOfLines={1}>
             Preview · {title}
@@ -753,7 +790,16 @@ function PreviewVideoModal({
             <X size={20} color="#ffffff" />
           </TouchableOpacity>
         </View>
-        <VideoView player={player} style={styles.modalVideo} nativeControls contentFit="contain" />
+      ) : null}
+      <ProtectedVideoStage
+        player={player}
+        onShielded={handleShielded}
+        localFullscreenMode
+        isFullscreen={isFullscreen}
+        onFullscreenChange={onFullscreenChange}
+        style={isFullscreen ? undefined : styles.modalVideo}
+      />
+      {!isFullscreen ? (
         <View style={{ padding: 16 }}>
           <AppButton
             title="Close preview"
@@ -762,7 +808,7 @@ function PreviewVideoModal({
             style={{ backgroundColor: palette.card }}
           />
         </View>
-      </ProtectedSurface>
+      ) : null}
     </View>
   );
 }
@@ -770,7 +816,7 @@ function PreviewVideoModal({
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flex: 1, minWidth: 0 },
-  wishBtn: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  wishBtn: { width: 42, height: 42, borderRadius: radii.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   thumbWrap: { position: 'relative' },
   previewPill: {
     position: 'absolute',
@@ -779,19 +825,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  title: { fontSize: 22, fontWeight: '800', lineHeight: 28 },
+  title: { ...typography.pageTitle },
   heroStats: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
   inlineIcon: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 10 },
-  priceBig: { fontSize: 22, fontWeight: '800' },
-  priceStrike: { fontSize: 15, textDecorationLine: 'line-through' },
+  priceBig: { fontFamily: fonts.bold, fontSize: 21, letterSpacing: -0.3 },
+  priceStrike: { fontFamily: fonts.regular, fontSize: 15, textDecorationLine: 'line-through' },
   includesBox: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, marginTop: 4, gap: 6 },
-  includesHeading: { fontSize: 13, fontWeight: '700' },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  includesHeading: { ...typography.label, fontFamily: fonts.semibold },
+  sectionTitle: { ...typography.heading },
   bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   liveRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   tabsBar: {
@@ -799,7 +845,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 4,
     padding: 4,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     borderWidth: 1,
   },
   tabBtn: {
@@ -808,18 +854,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 8,
     paddingHorizontal: 10,
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
   },
   tagsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tagChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  tagChip: { borderWidth: 1, borderRadius: radii.sm, paddingHorizontal: 10, paddingVertical: 5 },
   chapterBlock: { gap: 8, marginTop: 4 },
   lessonRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingLeft: 4 },
   instructorHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   instructorAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   distList: { gap: 6 },
   distRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  distTrack: { flex: 1, height: 8, borderRadius: radii.pill, overflow: 'hidden' },
-  distFill: { height: '100%', borderRadius: radii.pill },
+  distTrack: { flex: 1, height: 6, borderRadius: radii.sm, overflow: 'hidden' },
+  distFill: { height: '100%', borderRadius: radii.sm },
   starPickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   reviewActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   reviewBox: { borderTopWidth: 1, paddingTop: 10, gap: 6 },
@@ -832,7 +878,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
   },
-  modalTitle: { color: '#ffffff', fontSize: 15, fontWeight: '700', flex: 1, paddingRight: 10 },
+  modalTitle: { color: '#ffffff', fontFamily: fonts.semibold, fontSize: 15, flex: 1, paddingRight: 10 },
   modalCloseBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
   modalVideo: { width: '100%', aspectRatio: 16 / 9 },
 });

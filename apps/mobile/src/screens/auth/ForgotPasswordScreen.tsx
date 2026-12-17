@@ -6,7 +6,7 @@ import { ApiError } from '../../api/client';
 import { authApi } from '../../api/endpoints';
 import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
 import { type AuthStackParamList } from '../../navigation/types';
-import { usePalette } from '../../theme/tokens';
+import { typography, usePalette } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
 
@@ -18,6 +18,7 @@ export function ForgotPasswordScreen({ navigation }: Props) {
   const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [doneMessage, setDoneMessage] = useState<string | null>(null);
 
   const requestReset = async () => {
@@ -44,7 +45,9 @@ export function ForgotPasswordScreen({ navigation }: Props) {
     }
     const pw = PasswordSchema.safeParse(newPassword);
     if (!pw.success) {
-      setError(pw.error.issues[0]?.message ?? 'Password does not meet requirements.');
+      const issue = pw.error.issues[0]?.message ?? 'Password does not meet requirements';
+      setPasswordError(`${issue}. At least 8 characters with 1 letter and 1 number.`);
+      setError(`New password: ${issue} (at least 8 characters with 1 letter and 1 number).`);
       return;
     }
     setBusy(true);
@@ -84,16 +87,26 @@ export function ForgotPasswordScreen({ navigation }: Props) {
             <AppInput
               label="6-digit reset code"
               value={code}
-              onChangeText={setCode}
+              onChangeText={(text) => {
+                setCode(text.replace(/\D/g, '').slice(0, 6));
+                setError(null);
+              }}
               keyboardType="number-pad"
               placeholder="123456"
+              maxLength={6}
             />
             <AppInput
               label="New password"
               value={newPassword}
-              onChangeText={setNewPassword}
+              onChangeText={(text) => {
+                setNewPassword(text);
+                setPasswordError(null);
+                setError(null);
+              }}
               secureTextEntry
-              placeholder="At least 8 characters with letters & numbers"
+              placeholder="Enter a password"
+              helper="At least 8 characters with 1 letter and 1 number."
+              error={passwordError}
             />
             <AppButton title="Reset password" onPress={submitReset} loading={busy} />
           </>
@@ -106,5 +119,5 @@ export function ForgotPasswordScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 22, fontWeight: '800' },
+  heading: { ...typography.pageTitle },
 });

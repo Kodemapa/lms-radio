@@ -95,7 +95,7 @@ export function EntranceTestScreen({ route, navigation }: Props) {
           <Text style={[styles.score, { color: palette.foreground }]}>
             {result.scorePercent}% ({result.correctCount} / {result.total} correct)
           </Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Pass mark: {result.passPercent}%
           </Text>
           {result.passed ? (
@@ -113,10 +113,10 @@ export function EntranceTestScreen({ route, navigation }: Props) {
             const picked = answers[q.id] ?? [];
             return (
               <Card key={q.id}>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12, fontWeight: '700' }}>
+                <Text style={{ color: palette.mutedForeground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                   Question {idx + 1} of {paper.questions.length}
                 </Text>
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700', lineHeight: 21 }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold', lineHeight: 21 }}>
                   {q.text}
                 </Text>
                 <View style={styles.optionsCol}>
@@ -134,7 +134,7 @@ export function EntranceTestScreen({ route, navigation }: Props) {
                           },
                         ]}
                       >
-                        <Text style={{ color: palette.foreground, fontSize: 14 }}>{opt.text}</Text>
+                        <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>{opt.text}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -146,10 +146,10 @@ export function EntranceTestScreen({ route, navigation }: Props) {
         </>
       ) : status ? (
         <Card>
-          <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: '700' }}>
+          <Text style={{ color: palette.foreground, fontSize: 16, fontFamily: 'Inter_600SemiBold' }}>
             Entrance examination
           </Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             {status.questionCount} questions · Pass mark {status.passPercent}% · Attempts used:{' '}
             {status.attemptsUsed}
             {status.maxAttempts !== null ? ` / ${status.maxAttempts}` : ''}
@@ -173,8 +173,8 @@ export function EntranceTestScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 20, fontWeight: '800' },
-  score: { fontSize: 22, fontWeight: '800' },
+  heading: { fontSize: 20, fontFamily: 'Inter_700Bold' },
+  score: { fontSize: 22, fontFamily: 'Inter_700Bold' },
   optionsCol: { gap: 8, marginTop: 4 },
   optionBtn: { borderWidth: 1, borderRadius: radii.md, padding: 12 },
 });

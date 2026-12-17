@@ -96,7 +96,7 @@ export function AdminMediaScreen() {
             },
           ]}
         >
-          <Text style={{ color: !status ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: !status ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
             All
           </Text>
         </TouchableOpacity>
@@ -118,7 +118,7 @@ export function AdminMediaScreen() {
                 },
               ]}
             >
-              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 {s} ({cnt})
               </Text>
             </TouchableOpacity>
@@ -132,7 +132,7 @@ export function AdminMediaScreen() {
         data.items.map((item) => (
           <Card key={item.assetId}>
             <View style={styles.rowBetween}>
-              <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '800', flex: 1 }}>
+              <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                 {item.originalName ?? item.assetId}
               </Text>
               <Badge
@@ -146,11 +146,11 @@ export function AdminMediaScreen() {
                 }
               />
             </View>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               Owner: {item.ownerName ?? '—'} · Attempts: {item.attempts} · Updated {formatDateTime(item.updatedAt)}
             </Text>
             {item.lessons.map((l) => (
-              <Text key={l.id} style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text key={l.id} style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 • {l.courseTitle} — {l.title}
               </Text>
             ))}
@@ -181,7 +181,7 @@ export function AdminMediaScreen() {
             disabled={page <= 1}
             onPress={() => setPage((p) => Math.max(1, p - 1))}
           />
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             Page {page} of {data.totalPages}
           </Text>
           <AppButton
@@ -199,7 +199,7 @@ export function AdminMediaScreen() {
 const styles = StyleSheet.create({
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chipsRow: { gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   pagerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
 });

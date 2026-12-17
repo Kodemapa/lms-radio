@@ -113,20 +113,20 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
             <View style={styles.rowBetween}>
               <Badge label={course.level} tone="primary" />
               {course.submittedAt ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   Submitted {formatDateTime(course.submittedAt)}
                 </Text>
               ) : null}
             </View>
-            <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: '800' }}>
+            <Text style={{ color: palette.foreground, fontSize: 16, fontFamily: 'Inter_600SemiBold' }}>
               {course.title}
             </Text>
             {course.instructor ? (
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 Instructor: {course.instructor.displayName} · {course.lessonCount} lessons
               </Text>
             ) : null}
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
               {course.shortDescription}
             </Text>
 
@@ -145,14 +145,14 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
               autoCapitalize="sentences"
             />
 
-            <View style={styles.actionsRow}>
+            <View style={styles.actionsStack}>
               <AppButton
                 title="Approve & publish"
                 icon={<Check size={15} color={palette.primaryForeground} />}
                 loading={busyId === course.id}
                 disabled={busyId !== null}
                 onPress={() => void publish(course)}
-                style={{ flex: 1 }}
+                style={styles.actionButton}
               />
               <AppButton
                 title="Request changes"
@@ -161,6 +161,7 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
                 loading={busyId === course.id}
                 disabled={busyId !== null}
                 onPress={() => void reject(course)}
+                style={styles.actionButton}
               />
             </View>
           </Card>
@@ -176,19 +177,19 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
             <Card key={item.course.id} muted>
               <View style={styles.rowBetween}>
                 <Badge label={item.latest.kind} tone={item.latest.kind === 'PUBLISHED' ? 'success' : 'primary'} />
-                <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   {item.eventCount} events
                 </Text>
               </View>
-              <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>
                 {item.course.title}
               </Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {item.instructorName ?? 'Faculty'} · {formatDateTime(item.latest.createdAt)}
                 {item.latest.actorName ? ` · by ${item.latest.actorName}` : ''}
               </Text>
               {item.latest.note ? (
-                <Text style={{ color: palette.foreground, fontSize: 12 }}>Note: {item.latest.note}</Text>
+                <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>Note: {item.latest.note}</Text>
               ) : null}
             </Card>
           ))}
@@ -201,7 +202,7 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
                 disabled={page <= 1}
                 onPress={() => setPage((p) => Math.max(1, p - 1))}
               />
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 Page {page} of {totalPages}
               </Text>
               <AppButton
@@ -219,8 +220,9 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  sectionTitle: { fontSize: 17, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actionsStack: { gap: 10 },
+  actionButton: { width: '100%' },
   pagerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
 });

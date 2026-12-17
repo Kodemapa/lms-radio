@@ -56,7 +56,7 @@ import { PaymentsHistoryScreen } from '../screens/profile/PaymentsHistoryScreen'
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { SecurityDevicesScreen } from '../screens/profile/SecurityDevicesScreen';
 import { CourseProgressReportScreen } from '../screens/progress/CourseProgressReportScreen';
-import { usePalette } from '../theme/tokens';
+import { fonts, usePalette } from '../theme/tokens';
 import {
   type AppStackParamList,
   type AuthStackParamList,
@@ -79,15 +79,18 @@ function MainTabsNavigator() {
         tabBarActiveTintColor: palette.primary,
         tabBarInactiveTintColor: palette.mutedForeground,
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
+          fontFamily: fonts.medium,
+          fontSize: 11.5,
+          lineHeight: 15,
         },
         tabBarStyle: {
           backgroundColor: palette.card,
           borderTopColor: palette.border,
-          height: 58 + insets.bottom,
+          borderTopWidth: 1,
+          height: 60 + insets.bottom,
           paddingBottom: Math.max(insets.bottom, 6),
           paddingTop: 6,
+          elevation: 0,
         },
       }}
     >
@@ -96,7 +99,7 @@ function MainTabsNavigator() {
         component={DashboardScreen}
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Home size={size - 1} strokeWidth={1.85} color={color} />,
         }}
       />
       <Tab.Screen
@@ -104,7 +107,7 @@ function MainTabsNavigator() {
         component={CatalogueScreen}
         options={{
           title: 'Courses',
-          tabBarIcon: ({ color, size }) => <BookOpen size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <BookOpen size={size - 1} strokeWidth={1.85} color={color} />,
         }}
       />
       <Tab.Screen
@@ -112,7 +115,7 @@ function MainTabsNavigator() {
         component={LiveClassListScreen}
         options={{
           title: 'Live',
-          tabBarIcon: ({ color, size }) => <Radio size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Radio size={size - 1} strokeWidth={1.85} color={color} />,
         }}
       />
       <Tab.Screen
@@ -120,7 +123,7 @@ function MainTabsNavigator() {
         component={ProfileScreen}
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <User size={size - 1} strokeWidth={1.85} color={color} />,
         }}
       />
     </Tab.Navigator>
@@ -163,7 +166,10 @@ export function RootNavigator() {
     headerStyle: { backgroundColor: palette.card },
     headerTintColor: palette.foreground,
     headerShadowVisible: false,
-    headerTitleStyle: { fontSize: 17, fontWeight: '700' as const },
+    headerTitleStyle: {
+      fontFamily: fonts.semibold,
+      fontSize: 17,
+    },
     headerBackButtonDisplayMode: 'minimal' as const,
   };
 

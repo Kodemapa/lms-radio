@@ -143,12 +143,12 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
       {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Card tone="wash">
-        <Text style={{ color: palette.foreground, fontSize: 19, fontWeight: '800' }}>{u.displayName}</Text>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+        <Text style={{ color: palette.foreground, fontSize: 19, fontFamily: 'Inter_700Bold' }}>{u.displayName}</Text>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
           {u.email ?? 'No email'} · {u.phone ?? 'No phone'}
         </Text>
         {u.headline ? (
-          <Text style={{ color: palette.foreground, fontSize: 13 }}>{u.headline}</Text>
+          <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{u.headline}</Text>
         ) : null}
         <View style={styles.badgesRow}>
           <Badge label={u.role} tone="primary" />
@@ -159,7 +159,7 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
           {u.learnerType ? <Badge label={u.learnerType} /> : null}
         </View>
         {u.blockedReason ? (
-          <Text style={{ color: palette.destructive, fontSize: 12 }}>
+          <Text style={{ color: palette.destructive, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             Block reason: {u.blockedReason}
           </Text>
         ) : null}
@@ -176,7 +176,7 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
             autoCapitalize="sentences"
           />
 
-          <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Role</Text>
+          <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Role</Text>
           <View style={styles.roleRow}>
             {ROLES.map((r) => {
               const active = selectedRole === r;
@@ -196,7 +196,7 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
                     style={{
                       color: active ? palette.primaryForeground : palette.foreground,
                       fontSize: 12,
-                      fontWeight: '700',
+                      fontFamily: 'Inter_600SemiBold',
                     }}
                   >
                     {r}
@@ -236,14 +236,14 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
       {detail.teaching ? (
         <Card>
           <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Teaching summary</Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             {detail.teaching.totals.courses} courses ({detail.teaching.totals.published} published) ·{' '}
             {detail.teaching.totals.students} students · {detail.teaching.totals.pendingGrading} pending grading
           </Text>
           {detail.teaching.courses.map((c) => (
             <View key={c.id} style={[styles.subRow, { borderTopColor: palette.border }]}>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>{c.title}</Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>{c.title}</Text>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {c.status} · {c.role} · {c.students} students
               </Text>
             </View>
@@ -256,14 +256,14 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
           Enrolments ({detail.enrollments.length})
         </Text>
         {detail.enrollments.length === 0 ? (
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>No enrolments.</Text>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>No enrolments.</Text>
         ) : (
           detail.enrollments.map((e) => (
             <View key={e.courseId} style={[styles.subRow, { borderTopColor: palette.border }]}>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                 {e.courseTitle}
               </Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {e.progress.completed}/{e.progress.total} lessons · Enrolled {formatDateTime(e.enrolledAt)}
               </Text>
             </View>
@@ -276,11 +276,11 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
           <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Role history</Text>
           {detail.roleHistory.map((h, i) => (
             <View key={i} style={[styles.subRow, { borderTopColor: palette.border }]}>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                 {h.kind}: {h.from ?? '—'} → {h.to ?? h.status ?? '—'}
               </Text>
-              {h.note ? <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{h.note}</Text> : null}
-              <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>{formatDateTime(h.at)}</Text>
+              {h.note ? <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{h.note}</Text> : null}
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{formatDateTime(h.at)}</Text>
             </View>
           ))}
         </Card>
@@ -292,10 +292,10 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
         </Text>
         {detail.devices.map((d) => (
           <View key={d.id} style={[styles.subRow, { borderTopColor: palette.border }]}>
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
               {d.label ?? d.id}
             </Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               Last seen {formatDateTime(d.lastSeenAt)} {d.revokedAt ? '· Revoked' : ''}
             </Text>
           </View>
@@ -307,9 +307,9 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  sectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   roleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  roleChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  roleChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
   dangerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   subRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 2 },
 });

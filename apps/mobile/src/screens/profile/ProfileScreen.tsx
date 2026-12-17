@@ -35,7 +35,7 @@ import { useAuth } from '../../context/AuthContext';
 import { type ThemePreference, useThemePreference } from '../../context/ThemeContext';
 import { type AppStackParamList } from '../../navigation/types';
 import { useResponsive } from '../../theme/responsive';
-import { radii, spacing, usePalette } from '../../theme/tokens';
+import { fonts, radii, spacing, typography, usePalette } from '../../theme/tokens';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -238,7 +238,7 @@ export function ProfileScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <Text style={[styles.screenTitle, { color: palette.foreground, fontSize: scaleFont(22) }]}>
+      <Text style={[styles.screenTitle, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(22) }]}>
         Profile
       </Text>
 
@@ -300,8 +300,8 @@ export function ProfileScreen() {
                 <Text
                   style={{
                     color: active ? palette.primaryForeground : palette.foreground,
-                    fontSize: 13,
-                    fontWeight: '700',
+                    fontFamily: fonts.semibold,
+                    fontSize: 13.5,
                   }}
                 >
                   {label}
@@ -332,7 +332,7 @@ export function ProfileScreen() {
 
 const styles = StyleSheet.create({
   screenTitle: {
-    fontWeight: '700',
+    ...typography.pageTitle,
   },
   profileHeader: {
     flexDirection: 'row',
@@ -341,43 +341,42 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
   },
   avatarFallback: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
   initials: {
-    fontSize: 22,
-    fontWeight: '800',
+    fontFamily: fonts.bold,
+    fontSize: 20,
   },
   name: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.heading,
   },
   meta: {
-    fontSize: 13,
+    ...typography.bodyMuted,
   },
   badges: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.xs,
-    marginTop: 2,
+    marginTop: 4,
   },
   sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    ...typography.label,
+    fontFamily: fonts.semibold,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   rowLeft: {
@@ -389,8 +388,9 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
   },
   rowLabel: {
+    fontFamily: fonts.medium,
     fontSize: 15,
-    fontWeight: '500',
+    lineHeight: 20,
     flexShrink: 1,
   },
   themeRow: {
@@ -407,8 +407,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingVertical: 9,
+    borderRadius: radii.md,
+    paddingVertical: 10,
     paddingHorizontal: 10,
   },
 });

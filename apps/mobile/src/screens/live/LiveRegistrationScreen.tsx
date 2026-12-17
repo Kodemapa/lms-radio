@@ -239,10 +239,10 @@ export function LiveRegistrationScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   title: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: 'Inter_700Bold',
   },
   meta: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   badgeRow: {
     flexDirection: 'row',
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
   },
   selectOption: {
     padding: spacing.md,
@@ -259,6 +259,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   selectText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
 });

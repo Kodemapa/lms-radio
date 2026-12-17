@@ -123,12 +123,12 @@ export function InstructorHomeScreen({ navigation }: Props) {
           {data.invitations.map((inv) => (
             <Card key={inv.id} tone="wash">
               <View style={styles.rowBetween}>
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800', flex: 1 }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                   {inv.course.title}
                 </Text>
                 <Badge label={inv.role} tone="primary" />
               </View>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 Invited by {inv.invitedBy} · {formatDateTime(inv.createdAt)}
               </Text>
               <View style={styles.actionsRow}>
@@ -204,8 +204,8 @@ export function InstructorHomeScreen({ navigation }: Props) {
               <View style={styles.toolRow}>
                 <View style={[styles.toolIcon, { backgroundColor: palette.primaryLight }]}>{t.icon}</View>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700' }}>{t.title}</Text>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{t.subtitle}</Text>
+                  <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>{t.title}</Text>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{t.subtitle}</Text>
                 </View>
                 {typeof t.badge === 'number' && t.badge > 0 ? (
                   <Badge label={String(t.badge)} tone="accent" />
@@ -228,7 +228,7 @@ export function InstructorHomeScreen({ navigation }: Props) {
             >
               <Card>
                 <View style={styles.rowBetween}>
-                  <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800', flex: 1 }}>
+                  <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                     {c.title}
                   </Text>
                   <Badge
@@ -242,7 +242,7 @@ export function InstructorHomeScreen({ navigation }: Props) {
                     }
                   />
                 </View>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   Role: {c.myRole} · {c.lessonCount} lessons · {c.studentCount} students
                 </Text>
                 {c.changesRequested ? (
@@ -281,10 +281,10 @@ function KpiCard({
     <Card style={styles.kpiCard}>
       <View style={styles.kpiHeader}>
         {icon}
-        <Text style={{ color: palette.mutedForeground, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+        <Text style={{ color: palette.mutedForeground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>{label}</Text>
       </View>
       <Text style={[styles.kpiValue, { color: palette.foreground }]}>{value}</Text>
-      <Text style={{ color: palette.mutedForeground, fontSize: 11 }} numberOfLines={2}>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }} numberOfLines={2}>
         {sub}
       </Text>
     </Card>
@@ -302,10 +302,10 @@ function EnrolmentMiniChart({ data, color }: { data: DayCount[]; color: string }
   return (
     <View style={{ gap: 6 }}>
       <View style={styles.rowBetween}>
-        <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '800' }}>
+        <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
           Enrolments (last 30 days)
         </Text>
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{total} total</Text>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{total} total</Text>
       </View>
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
         {data.map((d, idx) => {
@@ -328,13 +328,13 @@ function EnrolmentMiniChart({ data, color }: { data: DayCount[]; color: string }
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  sectionTitle: { fontSize: 17, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   actionsRow: { flexDirection: 'row', gap: 8 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiCard: { flexBasis: '48%', flexGrow: 1, minWidth: 140, gap: 4 },
   kpiHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  kpiValue: { fontSize: 24, fontWeight: '800' },
+  kpiValue: { fontSize: 24, fontFamily: 'Inter_700Bold' },
   toolRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   toolIcon: { width: 38, height: 38, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
 });

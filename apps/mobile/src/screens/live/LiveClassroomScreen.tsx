@@ -26,6 +26,7 @@ import { liveApi } from '../../api/endpoints';
 import { instructorApi } from '../../api/instructor-endpoints';
 import { AppScrollView } from '../../components/AppScrollView';
 import {
+  AppBackdrop,
   AppButton,
   AppInput,
   Badge,
@@ -302,7 +303,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
             <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Host Controls</Text>
             <View style={styles.iconTitle}>
               <Users size={14} color={palette.primary} />
-              <Text style={{ color: palette.primary, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: palette.primary, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 {state.presentCount ?? 0} present
               </Text>
             </View>
@@ -502,6 +503,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
 
       <Modal visible={launchModal} animationType="slide" onRequestClose={() => setLaunchModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>Launch live quiz</Text>
             <TouchableOpacity onPress={() => setLaunchModal(false)} style={{ padding: 8 }}>
@@ -509,14 +511,14 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
             </TouchableOpacity>
           </View>
           <AppScrollView contentContainerStyle={styles.modalBody}>
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Select quiz</Text>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Select quiz</Text>
             {quizChoices?.quizzes.map((qz) => {
               const active = selectedQuizLesson === qz.lessonId;
               return (
                 <TouchableOpacity key={qz.lessonId} onPress={() => setSelectedQuizLesson(qz.lessonId)}>
                   <Card tone={active ? 'wash' : 'default'}>
-                    <Text style={{ color: palette.foreground, fontWeight: '700', fontSize: 14 }}>{qz.title}</Text>
-                    <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                    <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{qz.title}</Text>
+                    <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                       {qz.chapterTitle} · {qz.questionCount} questions
                     </Text>
                   </Card>
@@ -532,6 +534,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
       <Modal visible={quizResults !== null} animationType="slide" onRequestClose={() => setQuizResults(null)}>
         {quizResults ? (
           <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+            <AppBackdrop />
             <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
               <Text style={[styles.modalTitle, { color: palette.foreground }]}>{quizResults.title}</Text>
               <TouchableOpacity onPress={() => setQuizResults(null)} style={{ padding: 8 }}>
@@ -539,13 +542,13 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
               </TouchableOpacity>
             </View>
             <AppScrollView contentContainerStyle={styles.modalBody}>
-              <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                 {quizResults.rows.length} submissions · Avg: {quizResults.averageScore ?? '—'}%
               </Text>
               {quizResults.rows.map((r) => (
                 <Card key={r.userId}>
                   <View style={styles.rowBetween}>
-                    <Text style={{ color: palette.foreground, fontWeight: '700', fontSize: 14 }}>{r.displayName}</Text>
+                    <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{r.displayName}</Text>
                     <Badge label={`${r.scorePercent}%`} tone={r.passed ? 'success' : 'destructive'} />
                   </View>
                 </Card>
@@ -578,14 +581,14 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   quizTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   meta: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   qCard: {
     padding: spacing.sm,
@@ -595,10 +598,10 @@ const styles = StyleSheet.create({
   },
   qAuthor: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   qText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     lineHeight: 20,
   },
   answerBox: {
@@ -616,6 +619,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

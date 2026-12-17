@@ -14,6 +14,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  ChevronDown,
   Edit2,
   FileUp,
   FolderPlus,
@@ -30,12 +32,29 @@ import { Alert, Modal, StyleSheet, Switch, Text, TouchableOpacity, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instructorApi, uploadInstructorFile } from '../../../api/instructor-endpoints';
 import { AppScrollView } from '../../../components/AppScrollView';
-import { AppButton, AppInput, Badge, Banner, Card } from '../../../components/ui';
+import { AppBackdrop, AppButton, AppInput, Badge, Banner, Card } from '../../../components/ui';
 import { type AppStackParamList } from '../../../navigation/types';
-import { radii, usePalette } from '../../../theme/tokens';
+import { fonts, radii, softShadowStyle, typography, usePalette } from '../../../theme/tokens';
 import { formatDurationShort } from '../../../utils/format';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
+type LessonKindOption = 'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING';
+
+const LESSON_KIND_OPTIONS: readonly { value: LessonKindOption; label: string }[] = [
+  { value: 'VIDEO', label: 'Video' },
+  { value: 'PDF', label: 'PDF' },
+  { value: 'QUIZ', label: 'Quiz' },
+  { value: 'ASSIGNMENT', label: 'Assignment' },
+  { value: 'IMAGING', label: 'Imaging' },
+];
+
+const LESSON_KIND_LABELS: Record<LessonKindOption, string> = {
+  VIDEO: 'Video',
+  PDF: 'PDF',
+  QUIZ: 'Quiz',
+  ASSIGNMENT: 'Assignment',
+  IMAGING: 'Imaging',
+};
 
 export function CurriculumTab({
   course,
@@ -72,7 +91,8 @@ export function CurriculumTab({
   const [editingLs, setEditingLs] = useState<InstructorLesson | null>(null);
   const [lsTitle, setLsTitle] = useState('');
   const [lsDesc, setLsDesc] = useState('');
-  const [lsKind, setLsKind] = useState<'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING'>('VIDEO');
+  const [lsKind, setLsKind] = useState<LessonKindOption>('VIDEO');
+  const [lsKindOpen, setLsKindOpen] = useState(false);
   const [lsPreview, setLsPreview] = useState(false);
   const [lsSkippable, setLsSkippable] = useState(true);
   const [lsMediaId, setLsMediaId] = useState<string | null>(null);
@@ -207,16 +227,16 @@ export function CurriculumTab({
     setLsExamAutoWarn(false);
     setLsExamMaxWarn('3');
     setLsModalError(null);
+    setLsKindOpen(false);
     setLsModal(true);
   };
-
   const openEditLesson = (chapterId: string, l: InstructorLesson) => {
     setLsChapterId(chapterId);
     setEditingLs(l);
     setLsTitle(l.title);
     setLsDesc(l.description ?? '');
     const k = AUTHORABLE_LESSON_KINDS.includes(l.kind as (typeof AUTHORABLE_LESSON_KINDS)[number])
-      ? (l.kind as 'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING')
+      ? (l.kind as LessonKindOption)
       : 'VIDEO';
     setLsKind(k);
     setLsPreview(l.isPreview);
@@ -238,6 +258,7 @@ export function CurriculumTab({
     setLsExamAutoWarn(l.exam?.autoWarn ?? false);
     setLsExamMaxWarn(l.exam ? String(l.exam.maxWarnings) : '3');
     setLsModalError(null);
+    setLsKindOpen(false);
     setLsModal(true);
   };
 
@@ -408,11 +429,11 @@ export function CurriculumTab({
         <Card key={ch.id}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+              <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                 {cIdx + 1}. {ch.title}
               </Text>
               {ch.description ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{ch.description}</Text>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{ch.description}</Text>
               ) : null}
             </View>
             {editable ? (
@@ -444,7 +465,7 @@ export function CurriculumTab({
           {ch.lessons.map((l, lIdx) => (
             <View key={l.id} style={[styles.lessonCard, { backgroundColor: palette.muted, borderColor: palette.border }]}>
               <View style={styles.rowBetween}>
-                <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700', flex: 1 }}>
+                <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                   {lIdx + 1}. {l.title}
                 </Text>
                 <View style={styles.miniActions}>
@@ -454,7 +475,7 @@ export function CurriculumTab({
                 </View>
               </View>
 
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {l.durationSec ? `${formatDurationShort(l.durationSec)} · ` : ''}
                 {l.kind === 'QUIZ' || l.kind === 'VIDEO'
                   ? `${l.questionCount} questions`
@@ -545,10 +566,10 @@ export function CurriculumTab({
       {trash.length > 0 && editable ? (
         <Card muted>
           <TouchableOpacity onPress={() => setShowTrash((v) => !v)} style={styles.rowBetween}>
-            <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>
+            <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>
               Trash bin ({trash.length})
             </Text>
-            <Text style={{ color: palette.primary, fontSize: 12, fontWeight: '700' }}>
+            <Text style={{ color: palette.primary, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
               {showTrash ? 'Hide' : 'Show'}
             </Text>
           </TouchableOpacity>
@@ -556,11 +577,11 @@ export function CurriculumTab({
             ? trash.map((item) => (
                 <View key={item.id} style={[styles.trashRow, { borderTopColor: palette.border }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+                    <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                       {item.title} ({item.kind})
                     </Text>
                     {item.chapterTitle ? (
-                      <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+                      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                         From {item.chapterTitle}
                       </Text>
                     ) : null}
@@ -579,6 +600,7 @@ export function CurriculumTab({
 
       <Modal visible={chModal} animationType="slide" onRequestClose={() => setChModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>{editingCh ? 'Edit chapter' : 'Add chapter'}</Text>
             <TouchableOpacity onPress={() => setChModal(false)} style={{ padding: 8 }}>
@@ -595,6 +617,7 @@ export function CurriculumTab({
 
       <Modal visible={lsModal} animationType="slide" onRequestClose={() => setLsModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>{editingLs ? 'Edit lesson' : 'Add lesson'}</Text>
             <TouchableOpacity onPress={() => setLsModal(false)} style={{ padding: 8 }}>
@@ -606,45 +629,95 @@ export function CurriculumTab({
             <AppInput label="Lesson title *" value={lsTitle} onChangeText={setLsTitle} autoCapitalize="sentences" />
             <AppInput label="Description (optional)" value={lsDesc} onChangeText={setLsDesc} multiline autoCapitalize="sentences" />
 
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Lesson kind</Text>
-            <View style={styles.chipsWrap}>
-              {(['VIDEO', 'PDF', 'QUIZ', 'ASSIGNMENT', 'IMAGING'] as const).map((k) => {
-                const active = lsKind === k;
-                return (
-                  <TouchableOpacity
-                    key={k}
-                    onPress={() => setLsKind(k)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? palette.primary : palette.muted,
-                        borderColor: active ? palette.primary : palette.border,
-                      },
-                    ]}
-                  >
-                    <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
-                      {k}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+            <View style={styles.dropdownGroup}>
+              <Text style={[styles.fieldLabel, { color: palette.foreground }]}>Lesson kind</Text>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={`Lesson kind: ${LESSON_KIND_LABELS[lsKind]}`}
+                onPress={() => setLsKindOpen((open) => !open)}
+                style={[
+                  styles.dropdownTrigger,
+                  softShadowStyle(palette, false),
+                  {
+                    backgroundColor: palette.card,
+                    borderColor: lsKindOpen ? palette.primary : palette.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.dropdownValue, { color: palette.foreground }]}>
+                  {LESSON_KIND_LABELS[lsKind]}
+                </Text>
+                <ChevronDown
+                  size={18}
+                  color={lsKindOpen ? palette.primary : palette.mutedForeground}
+                />
+              </TouchableOpacity>
+              {lsKindOpen ? (
+                <View
+                  style={[
+                    styles.dropdownMenu,
+                    softShadowStyle(palette, true),
+                    {
+                      backgroundColor: palette.card,
+                      borderColor: palette.border,
+                    },
+                  ]}
+                >
+                  {LESSON_KIND_OPTIONS.map((opt) => {
+                    const active = lsKind === opt.value;
+                    return (
+                      <TouchableOpacity
+                        key={opt.value}
+                        activeOpacity={0.75}
+                        accessibilityRole="button"
+                        accessibilityLabel={opt.label}
+                        onPress={() => {
+                          setLsKind(opt.value);
+                          setLsKindOpen(false);
+                          setLsModalError(null);
+                        }}
+                        style={[
+                          styles.dropdownOption,
+                          {
+                            backgroundColor: active ? palette.primaryLight : 'transparent',
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownOptionText,
+                            {
+                              color: active ? palette.primary : palette.foreground,
+                              fontFamily: active ? fonts.semibold : fonts.regular,
+                            },
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        {active ? <Check size={16} color={palette.primary} /> : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ) : null}
             </View>
 
             {(lsKind === 'VIDEO' || lsKind === 'PDF') ? (
               <Card tone="wash">
-                <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+                <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                   {lsKind === 'VIDEO' ? 'Video file (MP4 / WebM)' : 'PDF handout'}
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   {lsKind === 'VIDEO'
                     ? 'YouTube links aren’t supported — videos stream through protected watermarked playback.'
                     : 'Protected viewer renders PDF only. Convert PowerPoint slides via Save As → PDF first.'}
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   {lsMediaLabel ?? 'No file selected yet.'}
                 </Text>
                 <View style={styles.switchRow}>
-                  <Text style={{ color: palette.foreground, fontSize: 12, flex: 1 }}>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 12, flex: 1 }}>
                     Confirm patient PII & ultrasound scan headers are de-identified
                   </Text>
                   <Switch value={lsDeidentified} onValueChange={setLsDeidentified} />
@@ -666,7 +739,7 @@ export function CurriculumTab({
             {lsKind === 'QUIZ' ? (
               <Card tone="wash">
                 <View style={styles.switchRow}>
-                  <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>
+                  <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>
                     Proctored / Timed Exam
                   </Text>
                   <Switch value={lsExamEnabled} onValueChange={setLsExamEnabled} />
@@ -677,15 +750,15 @@ export function CurriculumTab({
                     <AppInput label="Opens at (ISO, optional)" value={lsExamOpens} onChangeText={setLsExamOpens} placeholder="2026-12-20T09:00:00Z" />
                     <AppInput label="Closes at (ISO, optional)" value={lsExamCloses} onChangeText={setLsExamCloses} placeholder="2026-12-20T12:00:00Z" />
                     <View style={styles.switchRow}>
-                      <Text style={{ color: palette.foreground, fontSize: 13 }}>Require camera proctoring</Text>
+                      <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Require camera proctoring</Text>
                       <Switch value={lsExamProctored} onValueChange={setLsExamProctored} />
                     </View>
                     <View style={styles.switchRow}>
-                      <Text style={{ color: palette.foreground, fontSize: 13 }}>AI monitoring</Text>
+                      <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>AI monitoring</Text>
                       <Switch value={lsExamAi} onValueChange={setLsExamAi} />
                     </View>
                     <View style={styles.switchRow}>
-                      <Text style={{ color: palette.foreground, fontSize: 13 }}>Auto-warn on serious alerts</Text>
+                      <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Auto-warn on serious alerts</Text>
                       <Switch value={lsExamAutoWarn} onValueChange={setLsExamAutoWarn} />
                     </View>
                     <AppInput label="Max warnings (0 = no limit)" value={lsExamMaxWarn} onChangeText={setLsExamMaxWarn} keyboardType="number-pad" />
@@ -699,22 +772,22 @@ export function CurriculumTab({
                 <AppInput label="Assignment instructions" value={lsInstructions} onChangeText={setLsInstructions} multiline autoCapitalize="sentences" />
                 <AppInput label="Max points" value={lsPoints} onChangeText={setLsPoints} keyboardType="number-pad" />
                 <View style={styles.switchRow}>
-                  <Text style={{ color: palette.foreground, fontSize: 13 }}>Allow Image uploads</Text>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Allow Image uploads</Text>
                   <Switch value={lsSubImage} onValueChange={setLsSubImage} />
                 </View>
                 <View style={styles.switchRow}>
-                  <Text style={{ color: palette.foreground, fontSize: 13 }}>Allow PDF uploads</Text>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Allow PDF uploads</Text>
                   <Switch value={lsSubPdf} onValueChange={setLsSubPdf} />
                 </View>
               </>
             ) : null}
 
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 13 }}>Free preview lesson</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Free preview lesson</Text>
               <Switch value={lsPreview} onValueChange={setLsPreview} />
             </View>
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 13 }}>Learners may skip lesson</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Learners may skip lesson</Text>
               <Switch value={lsSkippable} onValueChange={setLsSkippable} />
             </View>
 
@@ -727,14 +800,51 @@ export function CurriculumTab({
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  sectionTitle: { fontSize: 17, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   miniActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lessonCard: { borderWidth: 1, borderRadius: radii.md, padding: 10, gap: 6 },
   lessonTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 },
   trashRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
-  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  dropdownGroup: { gap: 6 },
+  fieldLabel: { ...typography.label },
+  dropdownTrigger: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  dropdownValue: {
+    fontFamily: fonts.medium,
+    fontSize: 15,
+    lineHeight: 20,
+    flex: 1,
+  },
+  dropdownMenu: {
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: 4,
+    gap: 2,
+  },
+  dropdownOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: radii.sm,
+  },
+  dropdownOptionText: {
+    fontSize: 14.5,
+    lineHeight: 20,
+    flex: 1,
+  },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   modalRoot: { flex: 1 },
   modalHeader: {
@@ -745,6 +855,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

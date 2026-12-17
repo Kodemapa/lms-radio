@@ -44,7 +44,7 @@ import { useAuth } from '../../context/AuthContext';
 import { type ThemePreference, useThemePreference } from '../../context/ThemeContext';
 import { type AppStackParamList } from '../../navigation/types';
 import { useResponsive } from '../../theme/responsive';
-import { radii, usePalette } from '../../theme/tokens';
+import { fonts, radii, typography, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
@@ -137,10 +137,10 @@ export function DashboardScreen() {
     <Screen edges={['top', 'left', 'right']} refreshing={refreshing} onRefresh={() => void load(true)}>
       <View style={styles.headerRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[styles.greeting, { color: palette.foreground, fontSize: scaleFont(22) }]}>
+          <Text style={[styles.greeting, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(21) }]}>
             Welcome, {user?.displayName ?? 'Learner'}
           </Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, ...typography.bodyMuted, marginTop: 2 }}>
             Continue your fetal medicine & ultrasound training
           </Text>
         </View>
@@ -254,12 +254,12 @@ export function DashboardScreen() {
                   label={cls.status === 'LIVE' ? 'LIVE NOW' : 'SCHEDULED'}
                   tone={cls.status === 'LIVE' ? 'destructive' : 'primary'}
                 />
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   {formatDateTime(cls.startsAt)}
                 </Text>
               </View>
               <Text style={[styles.cardTitle, { color: palette.foreground }]}>{cls.title}</Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{cls.courseTitle}</Text>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{cls.courseTitle}</Text>
               <AppButton
                 title={cls.status === 'LIVE' ? 'Join classroom' : 'Open classroom'}
                 icon={<Radio size={16} color={palette.primaryForeground} />}
@@ -304,7 +304,7 @@ export function DashboardScreen() {
                 {item.course.title}
               </Text>
               <ProgressBar percent={item.progress.percent} />
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {item.progress.completed} of {item.progress.total} lessons completed
               </Text>
               {item.paymentRequired ? (
@@ -362,14 +362,14 @@ export function DashboardScreen() {
                     })
                   }
                 >
-                  <Text style={{ color: palette.primary, fontSize: 13, fontWeight: '700' }}>
+                  <Text style={{ color: palette.primary, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                     Chapters & lessons →
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => navigation.navigate('CourseDetail', { slug: item.course.slug })}
                 >
-                  <Text style={{ color: palette.mutedForeground, fontSize: 13, fontWeight: '600' }}>
+                  <Text style={{ color: palette.mutedForeground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                     Course info
                   </Text>
                 </TouchableOpacity>
@@ -450,14 +450,14 @@ function ExamStatusCard({
         <Badge label={stateLabel} tone={tone} />
         <View style={styles.inlineMeta}>
           <Clock size={12} color={palette.mutedForeground} />
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             {exam.durationMin}m · {exam.questionCount} Qs
           </Text>
         </View>
       </View>
 
       <Text style={[styles.cardTitle, { color: palette.foreground }]}>{exam.title}</Text>
-      <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{exam.course.title}</Text>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{exam.course.title}</Text>
 
       <View style={styles.examBadges}>
         {exam.proctored ? (
@@ -481,14 +481,14 @@ function ExamStatusCard({
       </View>
 
       {remaining !== null && (exam.state === 'IN_PROGRESS' || exam.state === 'UPCOMING') ? (
-        <Text style={{ color: palette.primary, fontSize: 12, fontWeight: '700' }}>
+        <Text style={{ color: palette.primary, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
           {exam.state === 'IN_PROGRESS' ? 'Time left: ' : 'Opens in '}
           {formatCountdown(remaining)}
         </Text>
       ) : null}
 
       {exam.opensAt && exam.state === 'UPCOMING' ? (
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
           Window opens {formatDateTime(exam.opensAt)}
         </Text>
       ) : null}
@@ -496,7 +496,7 @@ function ExamStatusCard({
       {(exam.state === 'LIVE' || exam.state === 'IN_PROGRESS') ? (
         <View style={[styles.proctorNote, { backgroundColor: palette.accentLight, borderColor: palette.border }]}>
           <ShieldAlert size={15} color={palette.accentDeep} />
-          <Text style={{ color: palette.foreground, fontSize: 12, flex: 1, lineHeight: 17 }}>
+          <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 12, flex: 1, lineHeight: 17 }}>
             Proctored sittings require desktop/web webcam monitoring. Open this course on desktop or web to sit the exam.
           </Text>
         </View>
@@ -509,12 +509,12 @@ function ExamStatusCard({
 
 const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingTop: 4, paddingRight: 2 },
-  greeting: { fontWeight: '800', lineHeight: 28 },
+  greeting: { ...typography.pageTitle },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: radii.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -530,23 +530,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bellBadgeText: { color: '#ffffff', fontSize: 10, fontWeight: '800' },
+  bellBadgeText: { color: '#ffffff', fontFamily: fonts.bold, fontSize: 10 },
   quickNavRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quickPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     borderWidth: 1,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
-  quickPillText: { fontSize: 12, fontWeight: '700' },
+  quickPillText: { fontFamily: fonts.medium, fontSize: 13 },
   section: { gap: 10 },
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  sectionTitle: { ...typography.heading },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   inlineMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cardTitle: { fontSize: 16, fontWeight: '700', lineHeight: 22 },
+  cardTitle: { ...typography.subheading },
   examBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   proctorNote: {
     flexDirection: 'row',

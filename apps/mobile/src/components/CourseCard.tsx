@@ -2,7 +2,7 @@ import { type CourseSummary } from '@obgyn/types';
 import { ArrowUpRight, BookOpen, Clock, Heart, Star, Users } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { radii, usePalette } from '../theme/tokens';
+import { fonts, radii, typography, usePalette } from '../theme/tokens';
 import { formatDurationShort, formatPriceLabel } from '../utils/format';
 import { CourseThumbnail } from './CourseThumbnail';
 import { Badge, Card } from './ui';
@@ -85,7 +85,7 @@ export function CourseCard({
         {course.instructor ? (
           <Text style={[styles.instructorLine, { color: palette.mutedForeground }]} numberOfLines={1}>
             By{' '}
-            <Text style={{ color: palette.foreground, fontWeight: '600' }}>
+            <Text style={{ color: palette.foreground, fontFamily: fonts.medium }}>
               {course.instructor.displayName}
             </Text>
           </Text>
@@ -126,8 +126,9 @@ export function CourseCard({
               <Badge label="Special offer" tone="accent" />
             ) : null}
           </View>
-          <View style={[styles.arrowCircle, { backgroundColor: palette.secondary }]}>
-            <ArrowUpRight size={16} color={palette.secondaryForeground} />
+          <View style={styles.viewLink}>
+            <Text style={[styles.viewLinkText, { color: palette.primary }]}>View course</Text>
+            <ArrowUpRight size={15} color={palette.primary} />
           </View>
         </View>
       </Card>
@@ -136,7 +137,7 @@ export function CourseCard({
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 14, gap: 10 },
+  card: { padding: 16, gap: 10 },
   thumbWrap: { position: 'relative' },
   wishOverlayBtn: {
     position: 'absolute',
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
     right: 10,
     width: 34,
     height: 34,
-    borderRadius: 17,
+    borderRadius: radii.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -157,17 +158,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexShrink: 1 },
-  ratingPill: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  ratingText: { fontSize: 12, fontWeight: '800' },
-  title: { fontSize: 16, fontWeight: '800', lineHeight: 22 },
-  desc: { fontSize: 13, lineHeight: 18 },
-  instructorLine: { fontSize: 12 },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 2 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 12 },
+  ratingPill: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  ratingText: { fontFamily: fonts.semibold, fontSize: 13 },
+  title: { ...typography.subheading },
+  desc: { ...typography.bodyMuted },
+  instructorLine: { ...typography.meta },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 2 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaText: { ...typography.caption },
   footerRow: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
+    paddingTop: 12,
     marginTop: 2,
     flexDirection: 'row',
     alignItems: 'center',
@@ -175,12 +176,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   priceWrap: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, flexShrink: 1 },
-  priceText: { fontSize: 15, fontWeight: '800' },
-  arrowCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: radii.pill,
+  priceText: { fontFamily: fonts.bold, fontSize: 16, letterSpacing: -0.2 },
+  viewLink: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+  },
+  viewLinkText: {
+    fontFamily: fonts.semibold,
+    fontSize: 13.5,
   },
 });

@@ -114,7 +114,7 @@ export function InstructorReviewsScreen() {
                 },
               ]}
             >
-              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700', textTransform: 'capitalize' }}>
+              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold', textTransform: 'capitalize' }}>
                 {f}
               </Text>
             </TouchableOpacity>
@@ -133,16 +133,16 @@ export function InstructorReviewsScreen() {
           return (
             <Card key={key}>
               <View style={styles.rowBetween}>
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800', flex: 1 }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                   {rev.courseTitle}
                 </Text>
-                <Text style={{ color: palette.rating, fontWeight: '800' }}>{'★'.repeat(rev.rating)}</Text>
+                <Text style={{ color: palette.rating, fontFamily: 'Inter_600SemiBold' }}>{'★'.repeat(rev.rating)}</Text>
               </View>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {rev.authorName} · {formatDateTime(rev.createdAt)}
               </Text>
               {rev.comment ? (
-                <Text style={{ color: palette.foreground, fontSize: 13, lineHeight: 19 }}>{rev.comment}</Text>
+                <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>{rev.comment}</Text>
               ) : null}
 
               <View style={styles.badges}>
@@ -193,7 +193,7 @@ export function InstructorReviewsScreen() {
                       onPress={() => void report(rev, r)}
                       style={[styles.tabChip, { backgroundColor: palette.muted, borderColor: palette.border }]}
                     >
-                      <Text style={{ color: palette.destructive, fontSize: 11, fontWeight: '700' }}>Report: {r}</Text>
+                      <Text style={{ color: palette.destructive, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>Report: {r}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -208,7 +208,7 @@ export function InstructorReviewsScreen() {
 
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tabChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  tabChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

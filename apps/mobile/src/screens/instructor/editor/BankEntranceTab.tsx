@@ -14,7 +14,7 @@ import { Alert, Modal, StyleSheet, Switch, Text, TouchableOpacity, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instructorApi } from '../../../api/instructor-endpoints';
 import { AppScrollView } from '../../../components/AppScrollView';
-import { AppButton, AppInput, Badge, Banner, Card } from '../../../components/ui';
+import { AppBackdrop, AppButton, AppInput, Badge, Banner, Card } from '../../../components/ui';
 import { radii, usePalette } from '../../../theme/tokens';
 
 export function BankTab({
@@ -193,13 +193,13 @@ export function BankTab({
     <View style={{ gap: 12 }}>
       <Card>
         <Text style={[styles.heading, { color: palette.foreground }]}>Question topics ({topics.length})</Text>
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
           Topics drive the strengths and weaknesses in student reports.
         </Text>
         <View style={styles.chipsWrap}>
           {topics.map((t) => (
             <View key={t.id} style={[styles.topicTag, { backgroundColor: palette.muted, borderColor: palette.border }]}>
-              <Text style={{ color: palette.foreground, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 {t.name} ({t.bankCount})
               </Text>
               {editable && t.bankCount === 0 && t.lessonCount === 0 ? (
@@ -253,7 +253,7 @@ export function BankTab({
           onPress={() => setTopicFilter('ALL')}
           style={[styles.chip, { backgroundColor: topicFilter === 'ALL' ? palette.primary : palette.card, borderColor: topicFilter === 'ALL' ? palette.primary : palette.border }]}
         >
-          <Text style={{ color: topicFilter === 'ALL' ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: topicFilter === 'ALL' ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
             All topics
           </Text>
         </TouchableOpacity>
@@ -261,7 +261,7 @@ export function BankTab({
           onPress={() => setTopicFilter('NONE')}
           style={[styles.chip, { backgroundColor: topicFilter === 'NONE' ? palette.primary : palette.card, borderColor: topicFilter === 'NONE' ? palette.primary : palette.border }]}
         >
-          <Text style={{ color: topicFilter === 'NONE' ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: topicFilter === 'NONE' ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
             No topic
           </Text>
         </TouchableOpacity>
@@ -271,7 +271,7 @@ export function BankTab({
             onPress={() => setTopicFilter(t.id)}
             style={[styles.chip, { backgroundColor: topicFilter === t.id ? palette.primary : palette.card, borderColor: topicFilter === t.id ? palette.primary : palette.border }]}
           >
-            <Text style={{ color: topicFilter === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+            <Text style={{ color: topicFilter === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
               {t.name}
             </Text>
           </TouchableOpacity>
@@ -296,14 +296,14 @@ export function BankTab({
               </View>
             ) : null}
           </View>
-          <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>{q.text}</Text>
+          <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>{q.text}</Text>
           {q.options.map((o, i) => (
             <Text
               key={i}
               style={{
                 color: o.isCorrect ? palette.success : palette.mutedForeground,
                 fontSize: 12,
-                fontWeight: o.isCorrect ? '700' : '400',
+                fontFamily: o.isCorrect  ? 'Inter_600SemiBold' : 'Inter_400Regular',
               }}
             >
               {o.isCorrect ? '✓ ' : '• '}
@@ -315,6 +315,7 @@ export function BankTab({
 
       <Modal visible={qModal} animationType="slide" onRequestClose={() => setQModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>{editingQ ? 'Edit bank question' : 'Add bank question'}</Text>
             <TouchableOpacity onPress={() => setQModal(false)} style={{ padding: 8 }}>
@@ -324,13 +325,13 @@ export function BankTab({
           <AppScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
             <AppInput label="Question *" value={qText} onChangeText={setQText} multiline autoCapitalize="sentences" />
             <AppInput label="Explanation (optional)" value={qExp} onChangeText={setQExp} multiline autoCapitalize="sentences" />
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Topic</Text>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Topic</Text>
             <View style={styles.chipsWrap}>
               <TouchableOpacity
                 onPress={() => setQTopicId(null)}
                 style={[styles.chip, { backgroundColor: qTopicId === null ? palette.primary : palette.muted, borderColor: qTopicId === null ? palette.primary : palette.border }]}
               >
-                <Text style={{ color: qTopicId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>No topic</Text>
+                <Text style={{ color: qTopicId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>No topic</Text>
               </TouchableOpacity>
               {topics.map((t) => (
                 <TouchableOpacity
@@ -338,11 +339,11 @@ export function BankTab({
                   onPress={() => setQTopicId(t.id)}
                   style={[styles.chip, { backgroundColor: qTopicId === t.id ? palette.primary : palette.muted, borderColor: qTopicId === t.id ? palette.primary : palette.border }]}
                 >
-                  <Text style={{ color: qTopicId === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>{t.name}</Text>
+                  <Text style={{ color: qTopicId === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>{t.name}</Text>
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Options</Text>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Options</Text>
             {qOptions.map((opt, idx) => (
               <View key={idx} style={styles.optRow}>
                 <TouchableOpacity
@@ -386,6 +387,7 @@ export function BankTab({
 
       <Modal visible={bulkModal} animationType="slide" onRequestClose={() => setBulkModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>Import questions</Text>
             <TouchableOpacity onPress={() => setBulkModal(false)} style={{ padding: 8 }}>
@@ -393,7 +395,7 @@ export function BankTab({
             </TouchableOpacity>
           </View>
           <AppScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 18 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18 }}>
               Paste questions in marked format. Lines starting with # set the topic below them.
             </Text>
             <AppInput
@@ -484,11 +486,11 @@ export function EntranceTab({
         <Text style={[styles.heading, { color: palette.foreground }]}>Entrance test</Text>
         <Badge label={`${poolSize} Qs in pool`} tone="primary" />
       </View>
-      <Text style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 18 }}>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18 }}>
         Learners must pass this test before enrolling. Instructors and admins skip the test.
       </Text>
       <View style={styles.switchRow}>
-        <Text style={{ color: palette.foreground, fontSize: 13, flex: 1 }}>
+        <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>
           Require an entrance test
         </Text>
         <Switch value={entEnabled} onValueChange={setEntEnabled} disabled={!editable} />
@@ -498,14 +500,14 @@ export function EntranceTab({
           <AppInput label="Questions per attempt" value={entCount} onChangeText={setEntCount} keyboardType="number-pad" />
           <AppInput label="Pass mark (%)" value={entPass} onChangeText={setEntPass} keyboardType="number-pad" />
           <AppInput label="Attempts allowed (blank = unlimited)" value={entMax} onChangeText={setEntMax} keyboardType="number-pad" />
-          <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Draw questions from</Text>
+          <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Draw questions from</Text>
           <View style={styles.chipsWrap}>
             <TouchableOpacity
               disabled={!editable}
               onPress={() => setEntTopicId(null)}
               style={[styles.chip, { backgroundColor: entTopicId === null ? palette.primary : palette.card, borderColor: entTopicId === null ? palette.primary : palette.border }]}
             >
-              <Text style={{ color: entTopicId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: entTopicId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 The whole bank
               </Text>
             </TouchableOpacity>
@@ -516,7 +518,7 @@ export function EntranceTab({
                 onPress={() => setEntTopicId(t.id)}
                 style={[styles.chip, { backgroundColor: entTopicId === t.id ? palette.primary : palette.card, borderColor: entTopicId === t.id ? palette.primary : palette.border }]}
               >
-                <Text style={{ color: entTopicId === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                <Text style={{ color: entTopicId === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                   {t.name} ({t.bankCount})
                 </Text>
               </TouchableOpacity>
@@ -538,13 +540,13 @@ export function EntranceTab({
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 16, fontWeight: '800' },
+  heading: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   miniActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
-  topicTag: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
+  topicTag: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 10, paddingVertical: 5 },
   addRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   optRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkBox: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
@@ -557,6 +559,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

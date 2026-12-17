@@ -5,14 +5,15 @@
   "description": "React Native (Expo dev-client) app with global capture blocking",
   "main": "index.ts",
   "scripts": {
-    "start": "expo start --dev-client",
-    "android": "expo run:android",
+    "start": "node scripts/dev-android.mjs start --dev-client",
+    "android": "node scripts/dev-android.mjs run:android",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
   "dependencies": {
+    "@expo-google-fonts/inter": "^0.4.3",
     "@obgyn/types": "workspace:*",
     "@react-navigation/bottom-tabs": "^7.22.1",
     "@react-navigation/native": "^7.5.3",
@@ -22,6 +23,7 @@
     "expo-dev-client": "6.0.21",
     "expo-device": "~8.0.10",
     "expo-document-picker": "~14.0.8",
+    "expo-font": "14.0.12",
     "expo-image-picker": "~17.0.11",
     "expo-screen-capture": "8.0.10",
     "expo-secure-store": "~15.0.8",

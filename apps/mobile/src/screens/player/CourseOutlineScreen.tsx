@@ -270,10 +270,10 @@ const styles = StyleSheet.create({
   },
   courseTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontFamily: 'Inter_700Bold',
   },
   subText: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     marginTop: 4,
   },
   actionsRow: {
@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   },
   chapterTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
     marginBottom: 4,
   },
   lessonRow: {
@@ -303,10 +303,10 @@ const styles = StyleSheet.create({
   },
   lessonTitle: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
   },
   lessonMeta: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     marginTop: 2,
   },
 });

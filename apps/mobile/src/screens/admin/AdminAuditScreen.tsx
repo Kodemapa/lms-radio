@@ -116,7 +116,7 @@ export function AdminAuditScreen() {
             },
           ]}
         >
-          <Text style={{ color: tab === 'audit' ? palette.primaryForeground : palette.foreground, fontSize: 13, fontWeight: '700' }}>
+          <Text style={{ color: tab === 'audit' ? palette.primaryForeground : palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
             Audit Log
           </Text>
         </TouchableOpacity>
@@ -130,7 +130,7 @@ export function AdminAuditScreen() {
             },
           ]}
         >
-          <Text style={{ color: tab === 'exports' ? palette.primaryForeground : palette.foreground, fontSize: 13, fontWeight: '700' }}>
+          <Text style={{ color: tab === 'exports' ? palette.primaryForeground : palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
             CSV Exports
           </Text>
         </TouchableOpacity>
@@ -176,15 +176,15 @@ export function AdminAuditScreen() {
               <Card key={entry.id}>
                 <View style={styles.rowBetween}>
                   <Badge label={entry.action} tone="primary" />
-                  <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                     {formatDateTime(entry.createdAt)}
                   </Text>
                 </View>
-                <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+                <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                   {entry.resource}
                   {entry.resourceId ? ` · ${entry.resourceId}` : ''}
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   Actor: {entry.actorName ?? entry.actorId ?? 'System'}
                   {entry.ip ? ` · IP ${entry.ip}` : ''}
                 </Text>
@@ -203,11 +203,11 @@ export function AdminAuditScreen() {
       ) : (
         <Card>
           <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Download CSV export</Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Every download is audit-logged.
           </Text>
 
-          <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Dataset</Text>
+          <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Dataset</Text>
           <View style={styles.wrapChips}>
             {ADMIN_EXPORTS.map((kind) => {
               const active = exportKind === kind;
@@ -223,7 +223,7 @@ export function AdminAuditScreen() {
                     },
                   ]}
                 >
-                  <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                     {kind}
                   </Text>
                 </TouchableOpacity>
@@ -233,7 +233,7 @@ export function AdminAuditScreen() {
 
           {courseOptions.length > 0 ? (
             <>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                 Course filter (optional)
               </Text>
               <View style={styles.wrapChips}>
@@ -247,7 +247,7 @@ export function AdminAuditScreen() {
                     },
                   ]}
                 >
-                  <Text style={{ color: !courseId ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: !courseId ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                     All courses
                   </Text>
                 </TouchableOpacity>
@@ -265,7 +265,7 @@ export function AdminAuditScreen() {
                         },
                       ]}
                     >
-                      <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                      <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                         {c.title}
                       </Text>
                     </TouchableOpacity>
@@ -277,7 +277,7 @@ export function AdminAuditScreen() {
 
           {EXPORTS_WITH_CONTACTS.includes(exportKind) ? (
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 13, flex: 1 }}>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>
                 Include unmasked email & mobile
               </Text>
               <Switch value={includeContacts} onValueChange={setIncludeContacts} />
@@ -299,8 +299,8 @@ export function AdminAuditScreen() {
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', gap: 8 },
   wrapChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tabChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 },
-  sectionTitle: { fontSize: 16, fontWeight: '800' },
+  tabChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
+  sectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },

@@ -82,7 +82,7 @@ export function LegalFaqScreen({ route, navigation }: Props) {
                 <View key={idx} style={styles.list}>
                   {block.items.map((item, li) => (
                     <View key={li} style={styles.listRow}>
-                      <Text style={{ color: palette.primary, fontWeight: '800' }}>•</Text>
+                      <Text style={{ color: palette.primary, fontFamily: 'Inter_600SemiBold' }}>•</Text>
                       <Text style={[styles.body, { color: palette.mutedForeground, flex: 1 }]}>
                         {item}
                       </Text>
@@ -106,11 +106,11 @@ export function LegalFaqScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  pageTitle: { fontSize: 20, fontWeight: '800', marginBottom: 4 },
-  h2: { fontSize: 17, fontWeight: '800', marginTop: 8 },
-  h3: { fontSize: 15, fontWeight: '700', marginTop: 6 },
-  heading: { fontSize: 15, fontWeight: '700' },
+  pageTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', marginBottom: 4 },
+  h2: { fontSize: 17, fontFamily: 'Inter_600SemiBold', marginTop: 8 },
+  h3: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginTop: 6 },
+  heading: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
   list: { gap: 6 },
   listRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  body: { fontSize: 14, lineHeight: 21 },
+  body: { fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 21 },
 });

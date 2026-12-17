@@ -1,4 +1,5 @@
-import React from 'react';
+import { Eye, EyeOff } from 'lucide-react-native';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,10 +16,13 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
+import { AppBackdrop } from './AppBackdrop';
 import { AppScrollView } from './AppScrollView';
 import { GlobalLoader } from './GlobalLoader';
 import { useResponsive } from '../theme/responsive';
-import { radii, softShadowStyle, spacing, usePalette } from '../theme/tokens';
+import { fonts, radii, softShadowStyle, spacing, typography, usePalette } from '../theme/tokens';
+
+export { AppBackdrop };
 
 const DEFAULT_STACK_EDGES: Edge[] = ['bottom', 'left', 'right'];
 
@@ -28,6 +32,7 @@ export function Screen({
   refreshing = false,
   onRefresh,
   edges = DEFAULT_STACK_EDGES,
+  backdrop = true,
   style,
 }: {
   children: React.ReactNode;
@@ -35,6 +40,7 @@ export function Screen({
   refreshing?: boolean;
   onRefresh?: () => void;
   edges?: readonly Edge[];
+  backdrop?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const palette = usePalette();
@@ -56,37 +62,40 @@ export function Screen({
   };
 
   return (
-    <View style={[styles.safe, safeStyle, { backgroundColor: palette.background }]}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {scroll ? (
-          <AppScrollView
-            contentInsetAdjustmentBehavior="automatic"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={[
-              styles.scrollContent,
-              {
-                paddingHorizontal: gutter,
-                paddingTop: isCompact ? spacing.sm : spacing.md,
-              },
-              innerBounds,
-              style,
-            ]}
-            keyboardShouldPersistTaps="handled"
-            refreshControl={
-              onRefresh ? (
-                <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />
-              ) : undefined
-            }
-          >
-            {children}
-          </AppScrollView>
-        ) : (
-          <View style={[styles.flex, innerBounds, style]}>{children}</View>
-        )}
-      </KeyboardAvoidingView>
+    <View style={[styles.safe, { backgroundColor: palette.background }]}>
+      {backdrop ? <AppBackdrop /> : null}
+      <View style={[styles.flex, safeStyle]}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          {scroll ? (
+            <AppScrollView
+              contentInsetAdjustmentBehavior="automatic"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={[
+                styles.scrollContent,
+                {
+                  paddingHorizontal: gutter,
+                  paddingTop: isCompact ? spacing.sm : spacing.md,
+                },
+                innerBounds,
+                style,
+              ]}
+              keyboardShouldPersistTaps="handled"
+              refreshControl={
+                onRefresh ? (
+                  <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.primary} />
+                ) : undefined
+              }
+            >
+              {children}
+            </AppScrollView>
+          ) : (
+            <View style={[styles.flex, innerBounds, style]}>{children}</View>
+          )}
+        </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }
@@ -184,7 +193,7 @@ export function AppButton({
           borderColor,
           borderWidth: variant === 'outline' ? 1 : 0,
           opacity: disabled || loading ? 0.55 : 1,
-          paddingVertical: isCompact ? 11 : 13,
+          paddingVertical: isCompact ? 11 : 12,
           paddingHorizontal: isCompact ? 14 : 18,
         },
         style,
@@ -215,6 +224,7 @@ export function AppInput({
   multiline = false,
   helper,
   error,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -226,30 +236,53 @@ export function AppInput({
   multiline?: boolean;
   helper?: string;
   error?: string | null;
+  maxLength?: number;
 }) {
   const palette = usePalette();
+  const [revealSecret, setRevealSecret] = useState(false);
+  const masked = secureTextEntry && !revealSecret;
+
   return (
     <View style={styles.fieldGroup}>
       <Text style={[styles.label, { color: palette.foreground }]}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={palette.mutedForeground}
-        secureTextEntry={secureTextEntry}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
-        multiline={multiline}
-        style={[
-          styles.input,
-          multiline && styles.inputMultiline,
-          {
-            backgroundColor: palette.card,
-            color: palette.foreground,
-            borderColor: error ? palette.destructive : palette.border,
-          },
-        ]}
-      />
+      <View style={styles.inputWrap}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={palette.mutedForeground}
+          secureTextEntry={masked}
+          keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          multiline={multiline}
+          maxLength={maxLength}
+          style={[
+            styles.input,
+            secureTextEntry && styles.inputWithAccessory,
+            multiline && styles.inputMultiline,
+            {
+              backgroundColor: palette.card,
+              color: palette.foreground,
+              borderColor: error ? palette.destructive : palette.border,
+            },
+          ]}
+        />
+        {secureTextEntry ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={revealSecret ? 'Hide password' : 'Show password'}
+            onPress={() => setRevealSecret((v) => !v)}
+            style={styles.inputAccessory}
+            hitSlop={8}
+          >
+            {revealSecret ? (
+              <EyeOff size={18} color={palette.mutedForeground} />
+            ) : (
+              <Eye size={18} color={palette.mutedForeground} />
+            )}
+          </TouchableOpacity>
+        ) : null}
+      </View>
       {error ? (
         <Text style={[styles.helperText, { color: palette.destructive }]}>{error}</Text>
       ) : helper ? (
@@ -369,54 +402,74 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   scrollContent: { gap: spacing.md, paddingBottom: 32 },
   card: {
-    borderRadius: radii.xl,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    gap: spacing.sm,
+    gap: 12,
   },
   button: {
-    borderRadius: radii.pill,
-    minHeight: 44,
+    borderRadius: radii.md,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  buttonText: { fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  buttonText: {
+    ...typography.button,
+    flexShrink: 1,
+    textAlign: 'center',
+  },
   fieldGroup: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '600' },
+  label: { ...typography.label },
+  inputWrap: { position: 'relative', justifyContent: 'center' },
   input: {
     borderWidth: 1,
     borderRadius: radii.md,
     paddingHorizontal: 14,
     paddingVertical: 11,
+    minHeight: 46,
+    fontFamily: fonts.regular,
     fontSize: 15,
+    lineHeight: 20,
   },
+  inputWithAccessory: { paddingRight: 44 },
+  inputAccessory: { position: 'absolute', right: 12, padding: 4 },
   inputMultiline: { minHeight: 96, textAlignVertical: 'top' },
-  helperText: { fontSize: 12 },
+  helperText: { ...typography.caption },
   badge: {
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    borderRadius: radii.pill,
-    paddingHorizontal: 10,
+    borderRadius: radii.sm,
+    paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  badgeText: { fontSize: 11, fontWeight: '700', flexShrink: 1 },
+  badgeText: {
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    lineHeight: 16,
+    flexShrink: 1,
+  },
   progressTrack: {
-    height: 8,
-    borderRadius: radii.pill,
+    height: 6,
+    borderRadius: radii.sm,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
   },
   banner: {
     borderRadius: radii.md,
     borderWidth: 1,
-    padding: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
-  bannerText: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
-  emptyCard: { alignItems: 'center', paddingVertical: 28, gap: 6 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  emptySubtitle: { fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  bannerText: {
+    fontFamily: fonts.medium,
+    fontSize: 13.5,
+    lineHeight: 19,
+  },
+  emptyCard: { alignItems: 'center', paddingVertical: 28, gap: 8 },
+  emptyTitle: { ...typography.subheading, textAlign: 'center' },
+  emptySubtitle: { ...typography.bodyMuted, textAlign: 'center' },
 });

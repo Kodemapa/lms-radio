@@ -244,18 +244,18 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   body: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
     lineHeight: 20,
   },
   meta: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
   },
   attachRow: {
     flexDirection: 'row',
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   },
   checkText: {
     flex: 1,
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 17,
   },
 });

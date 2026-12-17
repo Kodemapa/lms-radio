@@ -75,7 +75,7 @@ export function InstructorsScreen({ navigation }: Props) {
                       {inst.displayName}
                     </Text>
                     {inst.headline ? (
-                      <Text style={{ color: palette.mutedForeground, fontSize: 13 }} numberOfLines={2}>
+                      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }} numberOfLines={2}>
                         {inst.headline}
                       </Text>
                     ) : null}
@@ -86,7 +86,7 @@ export function InstructorsScreen({ navigation }: Props) {
                 </View>
 
                 {inst.bio ? (
-                  <Text style={{ color: palette.mutedForeground, fontSize: 13, lineHeight: 19 }} numberOfLines={3}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }} numberOfLines={3}>
                     {inst.bio}
                   </Text>
                 ) : null}
@@ -94,13 +94,13 @@ export function InstructorsScreen({ navigation }: Props) {
                 <View style={styles.statsRow}>
                   <View style={styles.stat}>
                     <BookOpen size={13} color={palette.primary} />
-                    <Text style={{ color: palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                    <Text style={{ color: palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                       {inst.courseCount} {inst.courseCount === 1 ? 'course' : 'courses'}
                     </Text>
                   </View>
                   <View style={styles.stat}>
                     <Users size={13} color={palette.primary} />
-                    <Text style={{ color: palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                    <Text style={{ color: palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                       {inst.studentCount} {inst.studentCount === 1 ? 'learner' : 'learners'}
                     </Text>
                   </View>
@@ -115,12 +115,12 @@ export function InstructorsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontSize: 13, lineHeight: 19 },
+  subtitle: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 52, height: 52, borderRadius: 26 },
   avatarFallback: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  initials: { fontSize: 17, fontWeight: '800' },
-  name: { fontSize: 16, fontWeight: '800' },
+  initials: { fontSize: 17, fontFamily: 'Inter_600SemiBold' },
+  name: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   arrowCircle: { width: 30, height: 30, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 2 },
   stat: { flexDirection: 'row', alignItems: 'center', gap: 5 },

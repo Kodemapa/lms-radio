@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { G, Path } from 'react-native-svg';
-import { usePalette } from '../theme/tokens';
+import { AppBackdrop } from './AppBackdrop';
+import { fonts, usePalette } from '../theme/tokens';
 
 /** Matches apps/web/src/components/layout/page-loader.tsx ("solving" 2x2x2 isometric cubes). */
 const EDGE = 22;
@@ -204,8 +205,8 @@ export function GlobalLoader({
         {
           backgroundColor: overlay
             ? palette.dark
-              ? 'rgba(23, 18, 29, 0.88)'
-              : 'rgba(255, 250, 244, 0.88)'
+              ? 'rgba(20, 16, 26, 0.90)'
+              : 'rgba(247, 243, 250, 0.90)'
             : palette.background,
           paddingTop: Math.max(insets.top, androidTop) + 24,
           paddingBottom: insets.bottom + 24,
@@ -215,6 +216,7 @@ export function GlobalLoader({
         style,
       ]}
     >
+      {!overlay ? <AppBackdrop /> : null}
       <View style={styles.stack}>
         <CubeLoader size={96} />
         <Text style={[styles.label, { color: palette.mutedForeground }]}>{label}</Text>
@@ -238,8 +240,9 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   label: {
+    fontFamily: fonts.medium,
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
     textAlign: 'center',
   },
 });

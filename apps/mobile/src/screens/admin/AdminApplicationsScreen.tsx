@@ -98,7 +98,7 @@ export function AdminApplicationsScreen() {
                 style={{
                   color: active ? palette.primaryForeground : palette.foreground,
                   fontSize: 12,
-                  fontWeight: '700',
+                  fontFamily: 'Inter_600SemiBold',
                 }}
               >
                 {s}
@@ -120,10 +120,10 @@ export function AdminApplicationsScreen() {
             <Card key={app.id}>
               <View style={styles.rowBetween}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: '800' }}>
+                  <Text style={{ color: palette.foreground, fontSize: 16, fontFamily: 'Inter_600SemiBold' }}>
                     {app.applicant.displayName}
                   </Text>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                     {app.applicant.email ?? app.applicant.phone ?? '—'}
                   </Text>
                 </View>
@@ -140,27 +140,27 @@ export function AdminApplicationsScreen() {
               </View>
 
               {app.headline ? (
-                <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>
+                <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                   {app.headline}
                 </Text>
               ) : null}
               {app.qualifications ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                   Qualifications: {app.qualifications}
                 </Text>
               ) : null}
               {app.experienceYears !== null ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                   Experience: {app.experienceYears} years
                 </Text>
               ) : null}
               {app.registrationNumber ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                   Reg no.: {app.registrationNumber}
                 </Text>
               ) : null}
               {app.bio ? (
-                <Text style={{ color: palette.foreground, fontSize: 13, lineHeight: 19 }}>
+                <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>
                   {app.bio}
                 </Text>
               ) : null}
@@ -168,20 +168,20 @@ export function AdminApplicationsScreen() {
               {extraEntries.length > 0 ? (
                 <View style={[styles.extraBox, { backgroundColor: palette.muted }]}>
                   {extraEntries.map(([k, v]) => (
-                    <Text key={k} style={{ color: palette.foreground, fontSize: 12 }}>
-                      <Text style={{ fontWeight: '700' }}>{k}: </Text>
+                    <Text key={k} style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
+                      <Text style={{ fontFamily: 'Inter_600SemiBold' }}>{k}: </Text>
                       {String(v)}
                     </Text>
                   ))}
                 </View>
               ) : null}
 
-              <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 Applied {formatDateTime(app.createdAt)}
               </Text>
 
               {app.reviewNote ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   Review note: {app.reviewNote}
                 </Text>
               ) : null}
@@ -225,7 +225,7 @@ export function AdminApplicationsScreen() {
 
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tabChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  tabChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
   extraBox: { borderRadius: radii.md, padding: 10, gap: 4 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

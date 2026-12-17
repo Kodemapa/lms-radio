@@ -182,11 +182,11 @@ export function BecomeInstructorScreen({ navigation }: Props) {
               }
             />
           </View>
-          <Text style={{ color: palette.foreground, fontSize: 13 }}>
+          <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
             Submitted {formatDateTime(existing.createdAt)}
           </Text>
           {existing.reviewNote ? (
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
               Review note: {existing.reviewNote}
             </Text>
           ) : null}
@@ -220,7 +220,7 @@ export function BecomeInstructorScreen({ navigation }: Props) {
           <Text style={[styles.heading, { color: palette.foreground }]}>
             Teach fetal medicine & radiology
           </Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 13, lineHeight: 19 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>
             Apply to publish structured fetal ultrasound courses, live masterclasses, and imaging cases.
           </Text>
 
@@ -318,7 +318,7 @@ export function BecomeInstructorScreen({ navigation }: Props) {
                             style={{
                               color: active ? palette.primaryForeground : palette.foreground,
                               fontSize: 12,
-                              fontWeight: '700',
+                              fontFamily: 'Inter_600SemiBold',
                             }}
                           >
                             {opt}
@@ -328,7 +328,7 @@ export function BecomeInstructorScreen({ navigation }: Props) {
                     })}
                   </View>
                   {field.helpText ? (
-                    <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{field.helpText}</Text>
+                    <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{field.helpText}</Text>
                   ) : null}
                 </View>
               );
@@ -357,8 +357,8 @@ export function BecomeInstructorScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heading: { fontSize: 17, fontWeight: '800' },
-  label: { fontSize: 13, fontWeight: '600' },
+  heading: { fontSize: 17, fontFamily: 'Inter_600SemiBold' },
+  label: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
   optionsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  optChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  optChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
 });

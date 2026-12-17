@@ -49,12 +49,12 @@ export function InstructorStudentReportScreen({ route, navigation }: Props) {
       {error ? <Banner message={error} /> : null}
 
       <Card tone="wash">
-        <Text style={{ color: palette.foreground, fontSize: 18, fontWeight: '800' }}>
+        <Text style={{ color: palette.foreground, fontSize: 18, fontFamily: 'Inter_700Bold' }}>
           {report.learner.displayName}
         </Text>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{report.course.title}</Text>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{report.course.title}</Text>
         <ProgressBar percent={report.overview.percent} />
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
           {report.overview.completedLessons} of {report.overview.totalLessons} lessons completed (
           {report.overview.percent}%) · Watched {formatDurationShort(report.overview.watchedSec)}
           {report.overview.averageQuizScore !== null
@@ -68,7 +68,7 @@ export function InstructorStudentReportScreen({ route, navigation }: Props) {
           <Text style={[styles.heading, { color: palette.foreground }]}>Topic mastery</Text>
           {report.topics.map((t) => (
             <View key={t.topicId ?? t.name ?? 'untagged'} style={styles.rowBetween}>
-              <Text style={{ color: palette.foreground, fontSize: 13, flex: 1 }}>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>
                 {t.name ?? 'Untagged'}
               </Text>
               <Badge
@@ -91,7 +91,7 @@ export function InstructorStudentReportScreen({ route, navigation }: Props) {
             return (
               <View key={l.id} style={[styles.subRow, { borderTopColor: palette.border }]}>
                 <View style={styles.rowBetween}>
-                  <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700', flex: 1 }}>
+                  <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                     {l.title}
                   </Text>
                   <Badge
@@ -100,7 +100,7 @@ export function InstructorStudentReportScreen({ route, navigation }: Props) {
                   />
                 </View>
                 {best !== null ? (
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                     Best score: {best}% ({(l.quiz ?? l.imaging)?.attempts ?? 0} attempts)
                   </Text>
                 ) : null}
@@ -114,7 +114,7 @@ export function InstructorStudentReportScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 16, fontWeight: '800' },
+  heading: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   subRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 3 },
 });

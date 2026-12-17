@@ -100,7 +100,7 @@ export function AdminReviewsScreen() {
                 style={{
                   color: active ? palette.primaryForeground : palette.foreground,
                   fontSize: 12,
-                  fontWeight: '700',
+                  fontFamily: 'Inter_600SemiBold',
                 }}
               >
                 {s}
@@ -122,7 +122,7 @@ export function AdminReviewsScreen() {
           return (
             <Card key={key}>
               <View style={styles.rowBetween}>
-                <Text style={{ color: palette.foreground, fontWeight: '800', fontSize: 15, flex: 1 }}>
+                <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 15, flex: 1 }}>
                   {rev.courseTitle}
                 </Text>
                 <Badge
@@ -130,11 +130,11 @@ export function AdminReviewsScreen() {
                   tone={isHidden ? 'destructive' : rev.reportedAt ? 'accent' : 'success'}
                 />
               </View>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 By {rev.authorName} · {'★'.repeat(rev.rating)} · {formatDateTime(rev.createdAt)}
               </Text>
               {rev.comment ? (
-                <Text style={{ color: palette.foreground, fontSize: 13, lineHeight: 19 }}>
+                <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>
                   {rev.comment}
                 </Text>
               ) : null}
@@ -193,7 +193,7 @@ export function AdminReviewsScreen() {
             disabled={page <= 1}
             onPress={() => setPage((p) => Math.max(1, p - 1))}
           />
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             Page {page} of {totalPages}
           </Text>
           <AppButton
@@ -210,7 +210,7 @@ export function AdminReviewsScreen() {
 
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tabChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  tabChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pagerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },

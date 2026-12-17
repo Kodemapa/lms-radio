@@ -190,7 +190,7 @@ export function DetailsTab({
               },
             ]}
           >
-            <Text style={{ color: categoryId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+            <Text style={{ color: categoryId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
               Select a category
             </Text>
           </TouchableOpacity>
@@ -209,7 +209,7 @@ export function DetailsTab({
                   },
                 ]}
               >
-                <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                   {c.label}
                 </Text>
               </TouchableOpacity>
@@ -234,7 +234,7 @@ export function DetailsTab({
                   },
                 ]}
               >
-                <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                   {LEVEL_LABELS[lvl]}
                 </Text>
               </TouchableOpacity>
@@ -255,7 +255,7 @@ export function DetailsTab({
               },
             ]}
           >
-            <Text style={{ color: language === 'en' ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+            <Text style={{ color: language === 'en' ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
               English
             </Text>
           </TouchableOpacity>
@@ -266,7 +266,7 @@ export function DetailsTab({
                 { backgroundColor: palette.muted, borderColor: palette.border },
               ]}
             >
-              <Text style={{ color: palette.mutedForeground, fontSize: 12, fontWeight: '600' }}>
+              <Text style={{ color: palette.mutedForeground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 Legacy ({language.toUpperCase()}) — tap English to switch
               </Text>
             </View>
@@ -305,11 +305,11 @@ export function DetailsTab({
       />
 
       <Card>
-        <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+        <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
           Course thumbnail & preview video
         </Text>
         <CourseThumbnail slug={course.slug} title={title || course.title} thumbnailAssetId={thumbnailAssetId} compact />
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
           JPG, PNG or WebP, up to 5 MB. 16:9 works best.
         </Text>
         {!locked ? (
@@ -333,10 +333,10 @@ export function DetailsTab({
           </View>
         ) : null}
 
-        <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700', marginTop: 4 }}>
+        <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold', marginTop: 4 }}>
           Course preview video (optional)
         </Text>
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
           MP4 or WebM. Signed-in visitors can watch it before enrolling.
           {previewAssetId ? ' (Preview ready)' : ''}
         </Text>
@@ -363,8 +363,8 @@ export function DetailsTab({
 
         <View style={styles.switchRow}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '600' }}>Sequential access</Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>Sequential access</Text>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               Learners must complete lessons in order.
             </Text>
           </View>
@@ -374,7 +374,7 @@ export function DetailsTab({
 
       <Card>
         <TouchableOpacity onPress={() => setSeoOpen((v) => !v)} style={styles.seoToggle}>
-          <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+          <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
             Search engine settings
           </Text>
           {seoOpen ? (
@@ -423,10 +423,10 @@ function StringListCard({
 
   return (
     <Card>
-      <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>{title}</Text>
+      <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>{title}</Text>
       {items.map((item, idx) => (
         <View key={idx} style={[styles.listItem, { backgroundColor: palette.muted, borderColor: palette.border }]}>
-          <Text style={{ color: palette.foreground, fontSize: 13, flex: 1 }}>{item}</Text>
+          <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>{item}</Text>
           {editable ? (
             <TouchableOpacity onPress={() => onChange(items.filter((_, i) => i !== idx))} hitSlop={8}>
               <X size={15} color={palette.destructive} />
@@ -448,9 +448,9 @@ function StringListCard({
 
 const styles = StyleSheet.create({
   uploadRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  label: { fontSize: 13, fontWeight: '600' },
+  label: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 4 },
   seoToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   listItem: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: radii.md, padding: 10 },

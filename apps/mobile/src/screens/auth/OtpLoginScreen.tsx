@@ -7,7 +7,7 @@ import { authApi } from '../../api/endpoints';
 import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { type AuthStackParamList } from '../../navigation/types';
-import { usePalette } from '../../theme/tokens';
+import { fonts, radii, typography, usePalette } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'OtpLogin'>;
 
@@ -88,8 +88,8 @@ export function OtpLoginScreen({ navigation }: Props) {
               <Text
                 style={{
                   color: channel === c ? palette.primaryForeground : palette.foreground,
-                  fontWeight: '700',
-                  fontSize: 13,
+                  fontFamily: fonts.semibold,
+                  fontSize: 13.5,
                 }}
               >
                 {c === 'sms' ? 'Mobile SMS (+91)' : 'Email'}
@@ -119,9 +119,13 @@ export function OtpLoginScreen({ navigation }: Props) {
             <AppInput
               label="6-digit code"
               value={code}
-              onChangeText={setCode}
+              onChangeText={(text) => {
+                setCode(text.replace(/\D/g, '').slice(0, 6));
+                setError(null);
+              }}
               placeholder="123456"
               keyboardType="number-pad"
+              maxLength={6}
             />
             <AppButton title="Verify & Sign in" onPress={verifyCode} loading={busy} />
           </>
@@ -134,7 +138,7 @@ export function OtpLoginScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 22, fontWeight: '800' },
+  heading: { ...typography.pageTitle },
   toggleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  toggleChip: { flex: 1, minWidth: 120, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 999, alignItems: 'center' },
+  toggleChip: { flex: 1, minWidth: 120, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radii.md, alignItems: 'center' },
 });

@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instructorApi } from '../../api/instructor-endpoints';
 import { AppScrollView } from '../../components/AppScrollView';
 import {
+  AppBackdrop,
   AppButton,
   AppInput,
   Badge,
@@ -229,14 +230,14 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
                 </TouchableOpacity>
               </View>
             </View>
-            <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '700' }}>{q.text}</Text>
+            <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>{q.text}</Text>
             {q.options.map((o) => (
               <Text
                 key={o.id}
                 style={{
                   color: o.isCorrect ? palette.success : palette.mutedForeground,
                   fontSize: 12,
-                  fontWeight: o.isCorrect ? '700' : '400',
+                  fontFamily: o.isCorrect  ? 'Inter_600SemiBold' : 'Inter_400Regular',
                 }}
               >
                 {o.isCorrect ? '✓ ' : '• '}
@@ -249,6 +250,7 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
 
       <Modal visible={modal} animationType="slide" onRequestClose={() => setModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>{editing ? 'Edit question' : 'Add question'}</Text>
             <TouchableOpacity onPress={() => setModal(false)} style={{ padding: 8 }}>
@@ -262,18 +264,18 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
             <AppInput label="Question *" value={text} onChangeText={setText} multiline autoCapitalize="sentences" />
             <AppInput label="Explanation (optional)" value={explanation} onChangeText={setExplanation} multiline autoCapitalize="sentences" />
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 14 }}>Allow multiple correct answers</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>Allow multiple correct answers</Text>
               <Switch value={allowMultiple} onValueChange={setAllowMultiple} />
             </View>
             {topics.length > 0 ? (
               <>
-                <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Topic</Text>
+                <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Topic</Text>
                 <View style={styles.chipsWrap}>
                   <TouchableOpacity
                     onPress={() => setTopicId(null)}
                     style={[styles.chip, { backgroundColor: topicId === null ? palette.primary : palette.muted, borderColor: topicId === null ? palette.primary : palette.border }]}
                   >
-                    <Text style={{ color: topicId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>None</Text>
+                    <Text style={{ color: topicId === null ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>None</Text>
                   </TouchableOpacity>
                   {topics.map((t) => (
                     <TouchableOpacity
@@ -281,13 +283,13 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
                       onPress={() => setTopicId(t.id)}
                       style={[styles.chip, { backgroundColor: topicId === t.id ? palette.primary : palette.muted, borderColor: topicId === t.id ? palette.primary : palette.border }]}
                     >
-                      <Text style={{ color: topicId === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>{t.name}</Text>
+                      <Text style={{ color: topicId === t.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>{t.name}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
               </>
             ) : null}
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Options</Text>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Options</Text>
             {options.map((opt, idx) => (
               <View key={idx} style={styles.optRow}>
                 <TouchableOpacity
@@ -339,6 +341,7 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
 
       <Modal visible={bankModal} animationType="slide" onRequestClose={() => setBankModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>Add from question bank</Text>
             <TouchableOpacity onPress={() => setBankModal(false)} style={{ padding: 8 }}>
@@ -365,7 +368,7 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
                 >
                   <Card tone={selected ? 'wash' : 'default'}>
                     <View style={styles.rowBetween}>
-                      <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700', flex: 1 }}>
+                      <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                         {bq.text}
                       </Text>
                       <Badge label={selected ? 'Selected' : 'Select'} tone={selected ? 'primary' : 'neutral'} />
@@ -393,7 +396,7 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
   optRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkBox: { width: 34, height: 34, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   modalRoot: { flex: 1 },
@@ -405,6 +408,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

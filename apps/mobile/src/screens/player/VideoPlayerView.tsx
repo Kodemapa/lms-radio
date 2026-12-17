@@ -6,7 +6,6 @@ import {
 } from '@obgyn/types';
 import {
   useVideoPlayer,
-  VideoView,
   type ContentType,
   type DRMOptions,
   type VideoSource,
@@ -17,7 +16,7 @@ import { Modal, Platform, StyleSheet, Text, TouchableOpacity, useWindowDimension
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { learningApi, mediaApi } from '../../api/endpoints';
 import { AppScrollView } from '../../components/AppScrollView';
-import { ProtectedSurface } from '../../components/ProtectedSurface';
+import { ProtectedVideoStage } from '../../components/ProtectedVideoStage';
 import { AppButton, Badge, Banner, Card, LoadingView } from '../../components/ui';
 import { spacing, usePalette } from '../../theme/tokens';
 import { formatClock } from '../../utils/format';
@@ -89,6 +88,17 @@ function buildSource(playback: Playback): { source: VideoSource; drmWarning: str
   };
 }
 
+function isClearKeyDrmFailure(playback: Playback | null, message: string): boolean {
+  if (!playback || playback.kind !== 'drm') return false;
+  if (playback.provider === 'clearkey') return true;
+  return /drm|clearkey|cannot_handle|encryption/i.test(message);
+}
+
+function formatPlaybackError(message: string): string {
+  const clean = message.split(/=+\s*Beginning of DRM Plugin Log/i)[0]?.trim() ?? message;
+  return clean.length > 200 ? `${clean.slice(0, 197)}…` : clean;
+}
+
 export function VideoPlayerView({
   lessonId,
   assetId,
@@ -104,6 +114,8 @@ export function VideoPlayerView({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [playback, setPlayback] = useState<Playback | null>(null);
+  const [playerSource, setPlayerSource] = useState<VideoSource | null>(null);
+  const [drmWarning, setDrmWarning] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [playerError, setPlayerError] = useState<string | null>(null);
@@ -116,6 +128,14 @@ export function VideoPlayerView({
   const completedRef = useRef(initialCompleted);
   const lastSyncAtRef = useRef(0);
   const currentTimeRef = useRef(initialPositionSec);
+  const playbackRef = useRef<Playback | null>(null);
+  playbackRef.current = playback;
+  const fallbackAttemptedRef = useRef(false);
+  const fallbackInFlightRef = useRef(false);
+  const wasPlayingRef = useRef(false);
+  const autoPlayOnReadyRef = useRef(false);
+  const activeCheckpointRef = useRef<VideoCheckpoint | null>(null);
+  activeCheckpointRef.current = activeCheckpoint;
 
   const gateSec = useMemo(() => unlockedUntilSec(checkpoints), [checkpoints]);
   const gateSecRef = useRef(gateSec);
@@ -124,37 +144,54 @@ export function VideoPlayerView({
   const checkpointsRef = useRef(checkpoints);
   checkpointsRef.current = checkpoints;
 
-  const { source, drmWarning } = useMemo(
-    () =>
-      playback
-        ? buildSource(playback)
-        : { source: null as VideoSource | null, drmWarning: null },
-    [playback],
-  );
-
-  const player = useVideoPlayer(source, (instance) => {
+  const player = useVideoPlayer(playerSource, (instance) => {
     instance.timeUpdateEventInterval = 1;
     instance.loop = false;
     instance.keepScreenOnWhilePlaying = true;
   });
 
+  const applyPlayback = useCallback((next: Playback) => {
+    const built = buildSource(next);
+    setPlayback(next);
+    setDrmWarning(built.drmWarning);
+    setPlayerSource(built.source);
+  }, []);
+
+  const fetchProgressiveFallback = useCallback(async (): Promise<Playback> => {
+    const signed = await mediaApi.signedUrl(assetId);
+    return {
+      kind: 'progressive',
+      url: signed.url,
+      expiresAt: signed.expiresAt,
+      mimeType: signed.mimeType,
+      watermark: signed.watermark,
+    };
+  }, [assetId]);
+
   const loadGrant = useCallback(async () => {
+    fallbackAttemptedRef.current = false;
+    fallbackInFlightRef.current = false;
+    autoPlayOnReadyRef.current = false;
     try {
       setError(null);
+      setPlayerError(null);
       const next = await mediaApi.playback(assetId);
-      setPlayback(next);
+      applyPlayback(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load protected video stream.');
     } finally {
       setLoading(false);
     }
-  }, [assetId]);
+  }, [applyPlayback, assetId]);
+
+  useEffect(() => {
+    completedRef.current = initialCompleted;
+  }, [initialCompleted]);
 
   useEffect(() => {
     initialSeekDoneRef.current = false;
-    completedRef.current = initialCompleted;
     void loadGrant();
-  }, [initialCompleted, loadGrant]);
+  }, [loadGrant]);
 
   useEffect(() => {
     if (!playback) return;
@@ -163,15 +200,19 @@ export function VideoPlayerView({
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const fresh = await mediaApi.playback(assetId);
+          const fresh = fallbackAttemptedRef.current
+            ? await fetchProgressiveFallback()
+            : await mediaApi.playback(assetId);
           setPlayback(fresh);
           const { source: freshSource } = buildSource(fresh);
           const resumeSec = currentTimeRef.current;
-          if (freshSource) {
-            await player.replaceAsync(freshSource);
-            if (resumeSec > 1) {
-              player.currentTime = resumeSec;
-            }
+          const shouldResume = player.playing || wasPlayingRef.current;
+          await player.replaceAsync(freshSource);
+          if (resumeSec > 1) {
+            player.currentTime = resumeSec;
+          }
+          if (shouldResume) {
+            player.play();
           }
         } catch {
           // Next refresh or manual retry handles transient expiry issues
@@ -179,7 +220,7 @@ export function VideoPlayerView({
       })();
     }, refreshDelay);
     return () => clearTimeout(timer);
-  }, [assetId, playback, player]);
+  }, [assetId, fetchProgressiveFallback, playback, player]);
 
   const syncProgress = useCallback(
     async (positionSec: number, completed?: boolean) => {
@@ -201,9 +242,38 @@ export function VideoPlayerView({
   );
 
   useEffect(() => {
+    const playingSub = player.addListener('playingChange', ({ isPlaying }) => {
+      if (isPlaying) {
+        wasPlayingRef.current = true;
+      } else if (player.status === 'readyToPlay') {
+        wasPlayingRef.current = false;
+      }
+    });
+
     const statusSub = player.addListener('statusChange', ({ status, error: err }) => {
       if (status === 'error' && err) {
-        setPlayerError(err.message);
+        if (
+          !fallbackAttemptedRef.current &&
+          !fallbackInFlightRef.current &&
+          isClearKeyDrmFailure(playbackRef.current, err.message)
+        ) {
+          fallbackAttemptedRef.current = true;
+          fallbackInFlightRef.current = true;
+          autoPlayOnReadyRef.current = wasPlayingRef.current;
+          setPlayerError(null);
+          void fetchProgressiveFallback()
+            .then((fallback) => {
+              applyPlayback(fallback);
+            })
+            .catch(() => {
+              setPlayerError(formatPlaybackError(err.message));
+            })
+            .finally(() => {
+              fallbackInFlightRef.current = false;
+            });
+          return;
+        }
+        setPlayerError(formatPlaybackError(err.message));
       } else if (status === 'readyToPlay') {
         setPlayerError(null);
         if (!initialSeekDoneRef.current && initialPositionSec > 1) {
@@ -212,6 +282,10 @@ export function VideoPlayerView({
           const safePos =
             cap !== null ? Math.min(initialPositionSec, Math.max(0, cap - 1)) : initialPositionSec;
           player.currentTime = safePos;
+        }
+        if (autoPlayOnReadyRef.current) {
+          autoPlayOnReadyRef.current = false;
+          player.play();
         }
       }
     });
@@ -223,7 +297,7 @@ export function VideoPlayerView({
         player.pause();
         player.currentTime = Math.max(0, cap - 0.3);
         const pending = checkpointsRef.current.find((c) => !c.passed && c.atSec === cap);
-        if (pending) {
+        if (pending && activeCheckpointRef.current?.id !== pending.id) {
           setSelectedOptions([]);
           setCheckpointFeedback(null);
           setActiveCheckpoint(pending);
@@ -241,17 +315,19 @@ export function VideoPlayerView({
     });
 
     const endSub = player.addListener('playToEnd', () => {
+      wasPlayingRef.current = false;
       if (gateSecRef.current === null && !completedRef.current) {
         void syncProgress(player.duration || currentTimeRef.current, true);
       }
     });
 
     return () => {
+      playingSub.remove();
       statusSub.remove();
       timeSub.remove();
       endSub.remove();
     };
-  }, [initialPositionSec, player, syncProgress]);
+  }, [applyPlayback, fetchProgressiveFallback, initialPositionSec, player, syncProgress]);
 
   useEffect(() => {
     return () => {
@@ -304,6 +380,10 @@ export function VideoPlayerView({
     player.play();
   };
 
+  const handleShielded = useCallback(() => {
+    player.pause();
+  }, [player]);
+
   if (loading) {
     return <LoadingView label="Preparing protected video stream..." />;
   }
@@ -319,21 +399,18 @@ export function VideoPlayerView({
         />
       ) : null}
 
-      <ProtectedSurface
+      <ProtectedVideoStage
+        player={player}
         watermark={playback?.watermark}
-        onShielded={() => player.pause()}
+        onShielded={handleShielded}
+        requiresLinearPlayback={gateSec !== null}
+        surfaceType={
+          playback?.kind === 'drm' && playback.provider !== 'clearkey'
+            ? 'surfaceView'
+            : 'textureView'
+        }
         style={styles.videoFrame}
-      >
-        <VideoView
-          player={player}
-          style={styles.video}
-          contentFit="contain"
-          nativeControls
-          allowsFullscreen
-          requiresLinearPlayback={gateSec !== null}
-          surfaceType={playback?.kind === 'drm' ? 'surfaceView' : 'textureView'}
-        />
-      </ProtectedSurface>
+      />
 
       <View style={styles.metaBar}>
         <View style={styles.metaBadges}>
@@ -509,7 +586,7 @@ const styles = StyleSheet.create({
   },
   refreshText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
   },
   checkpointHeader: {
     flexDirection: 'row',
@@ -518,10 +595,10 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   helperText: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
   },
   cpRow: {
     flexDirection: 'row',
@@ -533,11 +610,11 @@ const styles = StyleSheet.create({
   },
   cpTime: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
     minWidth: 44,
   },
   cpText: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     flex: 1,
   },
   modalBackdrop: {
@@ -553,7 +630,7 @@ const styles = StyleSheet.create({
   },
   modalQuestion: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
     lineHeight: 22,
   },
   optionCard: {
@@ -563,7 +640,7 @@ const styles = StyleSheet.create({
   },
   optionText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontFamily: 'Inter_500Medium',
   },
   modalActions: {
     flexDirection: 'row',

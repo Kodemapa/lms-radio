@@ -3,7 +3,7 @@ import React, { useId, useState } from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { publicFileUrl } from '../config/env';
-import { radii, THUMBNAIL_GRADIENTS, usePalette } from '../theme/tokens';
+import { fonts, radii, THUMBNAIL_GRADIENTS, usePalette } from '../theme/tokens';
 
 function gradientIndex(slug: string): number {
   let hash = 0;
@@ -111,28 +111,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderRadius: radii.pill,
+    backgroundColor: 'rgba(23, 18, 29, 0.42)',
+    borderRadius: radii.sm,
     paddingHorizontal: 9,
     paddingVertical: 4,
-    maxWidth: '80%',
+    maxWidth: '82%',
   },
   brandText: {
     color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '700',
+    fontFamily: fonts.semibold,
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   fallbackTitle: {
     color: '#ffffff',
+    fontFamily: fonts.semibold,
     fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 21,
-    textShadowColor: 'rgba(0,0,0,0.28)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
+    lineHeight: 22,
+    letterSpacing: -0.2,
   },
   fallbackTitleCompact: {
-    fontSize: 13,
-    lineHeight: 17,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
+    lineHeight: 19,
   },
 });

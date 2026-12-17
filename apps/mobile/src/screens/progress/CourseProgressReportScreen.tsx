@@ -200,15 +200,15 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
     flex: 1,
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   meta: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   statsGrid: {
     flexDirection: 'row',
@@ -225,10 +225,10 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   statLabel: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   topicRow: {
     flexDirection: 'row',
@@ -251,6 +251,6 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
   },
 });

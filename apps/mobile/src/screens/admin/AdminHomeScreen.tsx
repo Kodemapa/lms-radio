@@ -165,7 +165,7 @@ export function AdminHomeScreen({ navigation }: Props) {
             </Text>
             <MiniBarChart label="Daily enrolments" data={stats.daily.enrolments} color={palette.primary} />
             <MiniBarChart label="Daily signups" data={stats.daily.signups} color={palette.accentDeep} />
-            <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               Updated {formatDateTime(stats.generatedAt)}
             </Text>
           </Card>
@@ -183,10 +183,10 @@ export function AdminHomeScreen({ navigation }: Props) {
                   {tool.icon}
                 </View>
                 <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700' }}>
+                  <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                     {tool.title}
                   </Text>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                     {tool.subtitle}
                   </Text>
                 </View>
@@ -218,12 +218,12 @@ function KpiCard({
     <Card style={styles.kpiCard}>
       <View style={styles.kpiHeader}>
         {icon}
-        <Text style={{ color: palette.mutedForeground, fontSize: 12, fontWeight: '600' }}>
+        <Text style={{ color: palette.mutedForeground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
           {label}
         </Text>
       </View>
       <Text style={[styles.kpiValue, { color: palette.foreground }]}>{value}</Text>
-      <Text style={{ color: palette.mutedForeground, fontSize: 11 }} numberOfLines={2}>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }} numberOfLines={2}>
         {sub}
       </Text>
     </Card>
@@ -250,8 +250,8 @@ function MiniBarChart({
   return (
     <View style={{ gap: 4 }}>
       <View style={styles.chartHeader}>
-        <Text style={{ color: palette.foreground, fontSize: 12, fontWeight: '700' }}>{label}</Text>
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{total} total</Text>
+        <Text style={{ color: palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>{label}</Text>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{total} total</Text>
       </View>
       <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
         {data.map((d, idx) => {
@@ -277,8 +277,8 @@ const styles = StyleSheet.create({
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   kpiCard: { flexBasis: '48%', flexGrow: 1, minWidth: 140, gap: 4 },
   kpiHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  kpiValue: { fontSize: 24, fontWeight: '800' },
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  kpiValue: { fontSize: 24, fontFamily: 'Inter_700Bold' },
+  sectionTitle: { fontSize: 17, fontFamily: 'Inter_700Bold' },
   chartHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   toolsList: { gap: 10 },
   toolCard: { paddingVertical: 12 },

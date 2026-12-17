@@ -2,6 +2,7 @@ import { ShieldCheck } from 'lucide-react-native';
 import React from 'react';
 import { Platform, StatusBar as RNStatusBar, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppBackdrop } from '../../components/AppBackdrop';
 import { CubeLoader } from '../../components/GlobalLoader';
 import { useResponsive } from '../../theme/responsive';
 import { usePalette } from '../../theme/tokens';
@@ -25,10 +26,11 @@ export function SplashScreenView() {
         },
       ]}
     >
+      <AppBackdrop />
       <View style={[styles.emblem, { backgroundColor: palette.primaryLight }]}>
         <ShieldCheck size={44} color={palette.primary} />
       </View>
-      <Text style={[styles.title, { color: palette.foreground, fontSize: scaleFont(28) }]}>
+      <Text style={[styles.title, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(28) }]}>
         GIFS e-LMS
       </Text>
       <Text style={[styles.subtitle, { color: palette.mutedForeground }]}>
@@ -51,6 +53,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 8,
   },
-  title: { fontWeight: '800', textAlign: 'center' },
-  subtitle: { fontSize: 14, textAlign: 'center' },
+  title: { fontFamily: 'Inter_600SemiBold', textAlign: 'center' },
+  subtitle: { fontFamily: 'Inter_400Regular', fontSize: 14, textAlign: 'center' },
 });

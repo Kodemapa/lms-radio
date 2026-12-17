@@ -195,24 +195,24 @@ export function AdminApplicationFieldsScreen() {
         <Card key={f.key}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                 {f.label ?? f.key}
               </Text>
               {f.helpText ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>{f.helpText}</Text>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>{f.helpText}</Text>
               ) : null}
             </View>
             <Badge label={f.hidden ? 'HIDDEN' : f.required ? 'REQUIRED' : 'OPTIONAL'} />
           </View>
           <View style={styles.switchRow}>
-            <Text style={{ color: palette.foreground, fontSize: 13 }}>Required</Text>
+            <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Required</Text>
             <Switch
               value={f.required}
               onValueChange={(v) => void toggleStandard(f, { required: v })}
             />
           </View>
           <View style={styles.switchRow}>
-            <Text style={{ color: palette.foreground, fontSize: 13 }}>Visible on form</Text>
+            <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Visible on form</Text>
             <Switch
               value={!f.hidden}
               onValueChange={(v) => void toggleStandard(f, { hidden: !v })}
@@ -234,10 +234,10 @@ export function AdminApplicationFieldsScreen() {
         <Card key={f.id}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                 {f.label}
               </Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 key: {f.key} · {f.type}
               </Text>
             </View>
@@ -318,7 +318,7 @@ export function AdminApplicationFieldsScreen() {
               onChangeText={setHelpInput}
               autoCapitalize="sentences"
             />
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Type</Text>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Type</Text>
             <View style={styles.typeWrap}>
               {APPLICATION_FIELD_TYPES.map((t) => {
                 const active = typeInput === t;
@@ -338,7 +338,7 @@ export function AdminApplicationFieldsScreen() {
                       style={{
                         color: active ? palette.primaryForeground : palette.foreground,
                         fontSize: 12,
-                        fontWeight: '700',
+                        fontFamily: 'Inter_600SemiBold',
                       }}
                     >
                       {t}
@@ -357,11 +357,11 @@ export function AdminApplicationFieldsScreen() {
               />
             ) : null}
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 14 }}>Required</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>Required</Text>
               <Switch value={requiredInput} onValueChange={setRequiredInput} />
             </View>
             <View style={styles.switchRow}>
-              <Text style={{ color: palette.foreground, fontSize: 14 }}>Active</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>Active</Text>
               <Switch value={activeInput} onValueChange={setActiveInput} />
             </View>
             <AppButton title={editing ? 'Save question' : 'Create question'} loading={saving} onPress={saveExtra} />
@@ -373,7 +373,7 @@ export function AdminApplicationFieldsScreen() {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  sectionTitle: { fontSize: 17, fontFamily: 'Inter_600SemiBold' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 2 },
@@ -395,8 +395,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
   typeWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  typeChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  typeChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
 });

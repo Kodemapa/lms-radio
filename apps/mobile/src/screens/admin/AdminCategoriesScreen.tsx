@@ -153,7 +153,7 @@ export function AdminCategoriesScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
       <View style={styles.topRow}>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
           {items.length} {items.length === 1 ? 'category' : 'categories'}
         </Text>
         <AppButton
@@ -173,10 +173,10 @@ export function AdminCategoriesScreen() {
           <Card key={cat.id}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                   {cat.name}
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   /{cat.slug}
                   {cat.parentId ? ` · under ${byId.get(cat.parentId) ?? 'Parent'}` : ''}
                 </Text>
@@ -184,7 +184,7 @@ export function AdminCategoriesScreen() {
               <Badge label={`${cat.courseCount} courses`} tone="primary" />
             </View>
             {cat.description ? (
-              <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{cat.description}</Text>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{cat.description}</Text>
             ) : null}
 
             <View style={styles.actionsRow}>
@@ -259,7 +259,7 @@ export function AdminCategoriesScreen() {
               multiline
               autoCapitalize="sentences"
             />
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
               Parent category
             </Text>
             <View style={styles.parentWrap}>
@@ -277,7 +277,7 @@ export function AdminCategoriesScreen() {
                   style={{
                     color: parentId === null ? palette.primaryForeground : palette.foreground,
                     fontSize: 12,
-                    fontWeight: '700',
+                    fontFamily: 'Inter_600SemiBold',
                   }}
                 >
                   Top-level
@@ -301,7 +301,7 @@ export function AdminCategoriesScreen() {
                       style={{
                         color: active ? palette.primaryForeground : palette.foreground,
                         fontSize: 12,
-                        fontWeight: '700',
+                        fontFamily: 'Inter_600SemiBold',
                       }}
                     >
                       {p.name}
@@ -339,8 +339,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
   parentWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  parentChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  parentChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
 });

@@ -81,8 +81,8 @@ export function PricingTab({
       <Text style={[styles.heading, { color: palette.foreground }]}>Course pricing</Text>
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '600' }}>This course is free</Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>Learners can enroll without paying.</Text>
+          <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>This course is free</Text>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>Learners can enroll without paying.</Text>
         </View>
         <Switch value={isFree} onValueChange={setIsFree} disabled={!owner} />
       </View>
@@ -116,8 +116,8 @@ export function PricingTab({
 
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: palette.foreground, fontSize: 14, fontWeight: '600' }}>Certificate of completion</Text>
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text style={{ color: palette.foreground, fontSize: 14, fontFamily: 'Inter_600SemiBold' }}>Certificate of completion</Text>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             Learners receive a certificate after completing every lesson.
           </Text>
         </View>
@@ -136,7 +136,7 @@ export function PricingTab({
       {owner ? (
         <AppButton title="Save pricing" loading={savingPrice} onPress={() => void savePricing()} />
       ) : (
-        <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
           Only the course owner can change pricing while unlocked.
         </Text>
       )}
@@ -242,7 +242,7 @@ export function CertificateDesignTab({
         ) : null}
       </View>
 
-      <Text style={{ color: palette.mutedForeground, fontSize: 12, lineHeight: 18 }}>
+      <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 18 }}>
         Placeholders available: {'{learnerName}'}, {'{courseTitle}'}, {'{issuedDate}'}, {'{serial}'}.
       </Text>
 
@@ -298,7 +298,7 @@ export function CertificateDesignTab({
       />
 
       <View style={styles.rowBetween}>
-        <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+        <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
           Signatories ({tpl.signatories.length}/3)
         </Text>
         {editable && tpl.signatories.length < 3 ? (
@@ -314,7 +314,7 @@ export function CertificateDesignTab({
       {tpl.signatories.map((sig, i) => (
         <View key={i} style={[styles.sigBox, { borderColor: palette.border }]}>
           <View style={styles.rowBetween}>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12, fontWeight: '700' }}>
+            <Text style={{ color: palette.mutedForeground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
               Signatory {i + 1}
             </Text>
             {editable ? (
@@ -363,7 +363,7 @@ export function CertificateDesignTab({
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 16, fontWeight: '800' },
+  heading: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   rowIcon: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },

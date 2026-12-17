@@ -110,7 +110,7 @@ export function AdminMessagesScreen() {
             },
           ]}
         >
-          <Text style={{ color: !status ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: !status ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
             ALL
           </Text>
         </TouchableOpacity>
@@ -131,7 +131,7 @@ export function AdminMessagesScreen() {
                 },
               ]}
             >
-              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 {s === 'NEW' ? `NEW (${newCount})` : s}
               </Text>
             </TouchableOpacity>
@@ -147,16 +147,16 @@ export function AdminMessagesScreen() {
         items.map((msg) => (
           <Card key={msg.id} tone={msg.status === 'NEW' ? 'wash' : 'default'}>
             <View style={styles.rowBetween}>
-              <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800', flex: 1 }}>
+              <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
                 {msg.subject}
               </Text>
               <Badge label={msg.status} tone={msg.status === 'NEW' ? 'accent' : 'success'} />
             </View>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               From {msg.name} ({msg.email}{msg.phone ? ` · ${msg.phone}` : ''})
             </Text>
-            <Text style={{ color: palette.foreground, fontSize: 13, lineHeight: 19 }}>{msg.message}</Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+            <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>{msg.message}</Text>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               Received {formatDateTime(msg.createdAt)}
               {msg.handledByName && msg.handledAt
                 ? ` · Handled by ${msg.handledByName}`
@@ -202,7 +202,7 @@ export function AdminMessagesScreen() {
             disabled={page <= 1}
             onPress={() => setPage((p) => Math.max(1, p - 1))}
           />
-          <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
             Page {page} of {totalPages}
           </Text>
           <AppButton
@@ -219,7 +219,7 @@ export function AdminMessagesScreen() {
 
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tabChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  tabChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 4 },
   iconBtn: {

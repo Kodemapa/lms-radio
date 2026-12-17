@@ -16,7 +16,7 @@ import {
 } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
 import { useResponsive } from '../../theme/responsive';
-import { spacing, usePalette } from '../../theme/tokens';
+import { fonts, spacing, typography, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
@@ -141,7 +141,7 @@ export function LiveClassListScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']} refreshing={refreshing} onRefresh={() => void load(true)}>
-      <Text style={[styles.screenTitle, { color: palette.foreground, fontSize: scaleFont(22) }]}>
+      <Text style={[styles.screenTitle, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(22) }]}>
         Live Classes
       </Text>
       {error ? <Banner message={error} tone="destructive" /> : null}
@@ -176,11 +176,10 @@ export function LiveClassListScreen() {
 
 const styles = StyleSheet.create({
   screenTitle: {
-    fontWeight: '700',
+    ...typography.pageTitle,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.heading,
   },
   headerRow: {
     flexDirection: 'row',
@@ -189,17 +188,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   courseMeta: {
-    fontSize: 12,
-    fontWeight: '600',
+    ...typography.meta,
+    fontFamily: fonts.semibold,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.subheading,
     marginTop: 2,
   },
   desc: {
-    fontSize: 13,
-    lineHeight: 19,
+    ...typography.bodyMuted,
   },
   metaRow: {
     flexDirection: 'row',
@@ -212,7 +209,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   metaText: {
-    fontSize: 12,
+    ...typography.caption,
   },
   badgeRow: {
     flexDirection: 'row',

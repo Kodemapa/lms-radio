@@ -15,6 +15,21 @@ export class ApiError extends Error {
   }
 }
 
+/** Wording for auth errors the API reports as a bare code (same text as the web app). */
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  [AUTH_ERROR_CODES.otpInvalid]: 'That code is wrong or has expired.',
+  [AUTH_ERROR_CODES.invalidCredentials]: 'Wrong email, mobile number or password.',
+  [AUTH_ERROR_CODES.noAccount]:
+    'No account exists for that email or mobile number. Sign up first.',
+  [AUTH_ERROR_CODES.accountExists]:
+    'An account already uses this email or mobile number. Sign in instead.',
+  [AUTH_ERROR_CODES.accountBlocked]: 'This account is blocked. Contact support.',
+  [AUTH_ERROR_CODES.deviceLimit]:
+    "You've reached your device limit. Remove a device from your account on another device first.",
+  [AUTH_ERROR_CODES.deviceRevoked]: 'This device was removed from your account.',
+  [AUTH_ERROR_CODES.wrongPassword]: 'Your current password is wrong.',
+};
+
 type SessionExpiredListener = (reason?: string) => void;
 const listeners = new Set<SessionExpiredListener>();
 
@@ -124,7 +139,10 @@ export async function apiRequest<T = void>(path: string, options: RequestOptions
   if (!res.ok) {
     const errBody = await safeJson(res);
     const code = extractCode(errBody);
-    const msg = extractMessage(errBody) ?? `Request failed (${res.status})`;
+    const msg =
+      extractMessage(errBody) ??
+      (code ? AUTH_ERROR_MESSAGES[code] : undefined) ??
+      `Request failed (${res.status})`;
     if (
       auth &&
       (code === AUTH_ERROR_CODES.deviceRevoked || code === AUTH_ERROR_CODES.accountBlocked)

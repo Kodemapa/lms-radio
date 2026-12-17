@@ -7,7 +7,7 @@ import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { type AuthStackParamList } from '../../navigation/types';
 import { useResponsive } from '../../theme/responsive';
-import { usePalette } from '../../theme/tokens';
+import { fonts, typography, usePalette } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
@@ -43,7 +43,7 @@ export function LoginScreen({ navigation }: Props) {
         <View style={[styles.badgeIcon, { backgroundColor: palette.primaryLight }]}>
           <Shield size={24} color={palette.primary} />
         </View>
-        <Text style={[styles.heading, { color: palette.foreground, fontSize: scaleFont(24) }]}>
+        <Text style={[styles.heading, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(22) }]}>
           Sign in to GIFS e-LMS
         </Text>
         <Text style={[styles.subheading, { color: palette.mutedForeground }]}>
@@ -82,7 +82,7 @@ export function LoginScreen({ navigation }: Props) {
       </Card>
 
       <View style={styles.footerRow}>
-        <Text style={{ color: palette.mutedForeground, fontSize: 14 }}>New learner? </Text>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>New learner? </Text>
         <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
           <Text style={[styles.link, { color: palette.primary }]}>Create an account</Text>
         </TouchableOpacity>
@@ -95,16 +95,16 @@ const styles = StyleSheet.create({
   container: { gap: 16 },
   hero: { gap: 6 },
   badgeIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
-  heading: { fontWeight: '800' },
-  subheading: { fontSize: 14, lineHeight: 20 },
+  heading: { ...typography.pageTitle },
+  subheading: { ...typography.bodyMuted },
   linksRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 4 },
-  link: { fontSize: 13, fontWeight: '700' },
+  link: { fontFamily: fonts.semibold, fontSize: 13.5 },
   footerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', marginTop: 4 },
 });

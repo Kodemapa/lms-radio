@@ -86,7 +86,7 @@ export function InstructorCoursesScreen({ navigation }: Props) {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
       <View style={styles.topRow}>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
           {courses.length} {courses.length === 1 ? 'course' : 'courses'}
         </Text>
         <AppButton
@@ -145,10 +145,10 @@ export function InstructorCoursesScreen({ navigation }: Props) {
                   <ChevronRight size={18} color={palette.mutedForeground} />
                 </View>
 
-                <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: '800' }}>
+                <Text style={{ color: palette.foreground, fontSize: 16, fontFamily: 'Inter_600SemiBold' }}>
                   {c.title}
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   {c.lessonCount} lessons · {c.studentCount} students · Updated {formatDateTime(c.updatedAt)}
                 </Text>
 
@@ -182,7 +182,7 @@ export function InstructorCoursesScreen({ navigation }: Props) {
             </TouchableOpacity>
           </View>
           <AppScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={{ color: palette.mutedForeground, fontSize: 13, lineHeight: 19 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>
               Start with the course title. You can add chapters, videos, PDFs, quizzes, pricing and cover art right after.
             </Text>
             {createError ? <Banner message={createError} /> : null}
@@ -218,6 +218,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

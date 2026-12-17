@@ -154,10 +154,10 @@ export function SecurityDevicesScreen() {
 const styles = StyleSheet.create({
   title: {
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   meta: {
-    fontSize: 13,
+    fontFamily: 'Inter_400Regular', fontSize: 13,
     lineHeight: 18,
   },
   deviceCard: {
@@ -174,6 +174,6 @@ const styles = StyleSheet.create({
   },
   deviceName: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
 });

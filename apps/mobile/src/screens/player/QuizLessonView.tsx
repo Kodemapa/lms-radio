@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { learningApi } from '../../api/endpoints';
 import { AppButton, Badge, Banner, Card } from '../../components/ui';
-import { spacing, usePalette } from '../../theme/tokens';
+import { fonts, radii, spacing, typography, usePalette } from '../../theme/tokens';
 
 interface Props {
   lessonId: string;
@@ -215,8 +215,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   resultScore: {
+    fontFamily: fonts.bold,
     fontSize: 20,
-    fontWeight: '700',
+    letterSpacing: -0.3,
   },
   reviewHeader: {
     flexDirection: 'row',
@@ -224,24 +225,22 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   questionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    lineHeight: 21,
+    ...typography.subheading,
   },
   meta: {
-    fontSize: 13,
+    ...typography.bodyMuted,
   },
   optionBox: {
-    padding: spacing.md,
-    borderRadius: 10,
+    padding: 14,
+    borderRadius: radii.md,
     borderWidth: 1.5,
   },
   optionText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontFamily: fonts.medium,
+    fontSize: 14.5,
+    lineHeight: 20,
   },
   explanation: {
-    fontSize: 13,
-    lineHeight: 19,
+    ...typography.bodyMuted,
   },
 });

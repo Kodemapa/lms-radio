@@ -160,7 +160,7 @@ export function EditProfileScreen({ navigation }: Props) {
                     style={{
                       color: selected ? palette.primary : palette.foreground,
                       fontSize: 12,
-                      fontWeight: '600',
+                      fontFamily: 'Inter_600SemiBold',
                     }}
                   >
                     {type.replace('_', ' ')}
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: 'Inter_600SemiBold',
   },
   chips: {
     flexDirection: 'row',

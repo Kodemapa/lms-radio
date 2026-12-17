@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instructorApi } from '../../api/instructor-endpoints';
 import { AppScrollView } from '../../components/AppScrollView';
 import {
+  AppBackdrop,
   AppButton,
   AppInput,
   Badge,
@@ -138,10 +139,10 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
       {dash ? (
         <>
           <Card tone="wash">
-            <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: '800' }}>
+            <Text style={{ color: palette.foreground, fontSize: 16, fontFamily: 'Inter_600SemiBold' }}>
               {dash.lesson.title}
             </Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               {dash.enrolledCount} enrolled · {dash.sessions.length} sittings · {dash.lesson.durationMin}m
             </Text>
             <AppInput
@@ -170,10 +171,10 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
               <Card key={s.id}>
                 <View style={styles.rowBetween}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+                    <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                       {s.learner.name}
                     </Text>
-                    <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                    <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                       {s.status} · Integrity {s.integrity}% · Warnings {s.warningCount} · Alerts {s.alertCount}
                     </Text>
                   </View>
@@ -240,7 +241,7 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
                 <View key={ev.id} style={[styles.subRow, { borderTopColor: palette.border }]}>
                   <View style={styles.rowBetween}>
                     <Badge label={ev.kind} tone="accent" />
-                    <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+                    <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                       {formatDateTime(ev.at)}
                     </Text>
                   </View>
@@ -266,6 +267,7 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
       <Modal visible={report !== null} animationType="slide" onRequestClose={() => setReport(null)}>
         {report ? (
           <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+            <AppBackdrop />
             <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
               <Text style={[styles.modalTitle, { color: palette.foreground }]}>{report.learner.name}</Text>
               <TouchableOpacity onPress={() => setReport(null)} style={{ padding: 8 }}>
@@ -274,10 +276,10 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
             </View>
             <AppScrollView contentContainerStyle={styles.modalBody}>
               <Card tone="wash">
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                   Integrity: {report.integrity.score}% ({report.integrity.risk} risk)
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
                   Score: {report.scorePercent ?? '—'}% · Warnings: {report.warningCount} · Review: {report.review.status}
                 </Text>
               </Card>
@@ -319,7 +321,7 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontSize: 17, fontWeight: '800' },
+  sectionTitle: { fontSize: 17, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -333,6 +335,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

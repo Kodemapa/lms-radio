@@ -7,7 +7,7 @@ import { authApi } from '../../api/endpoints';
 import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { type AuthStackParamList } from '../../navigation/types';
-import { usePalette } from '../../theme/tokens';
+import { typography, usePalette } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Signup'>;
 
@@ -24,6 +24,7 @@ export function SignupScreen({ navigation }: Props) {
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -61,7 +62,9 @@ export function SignupScreen({ navigation }: Props) {
     }
     const pw = PasswordSchema.safeParse(password);
     if (!pw.success) {
-      setError(pw.error.issues[0]?.message ?? 'Password does not meet requirements.');
+      const issue = pw.error.issues[0]?.message ?? 'Password does not meet requirements';
+      setPasswordError(`${issue}. At least 8 characters with 1 letter and 1 number.`);
+      setError(`Password: ${issue} (at least 8 characters with 1 letter and 1 number).`);
       return;
     }
     if (!challengeId || code.trim().length !== 6) {
@@ -124,9 +127,13 @@ export function SignupScreen({ navigation }: Props) {
           <AppInput
             label="Mobile verification code"
             value={code}
-            onChangeText={setCode}
+            onChangeText={(text) => {
+              setCode(text.replace(/\D/g, '').slice(0, 6));
+              setError(null);
+            }}
             placeholder="6-digit OTP"
             keyboardType="number-pad"
+            maxLength={6}
           />
         ) : null}
 
@@ -140,8 +147,14 @@ export function SignupScreen({ navigation }: Props) {
         <AppInput
           label="Password"
           value={password}
-          onChangeText={setPassword}
-          placeholder="At least 8 characters with letters & numbers"
+          onChangeText={(text) => {
+            setPassword(text);
+            setPasswordError(null);
+            setError(null);
+          }}
+          placeholder="Enter a password"
+          helper="At least 8 characters with 1 letter and 1 number."
+          error={passwordError}
           secureTextEntry
         />
 
@@ -161,7 +174,7 @@ export function SignupScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 22, fontWeight: '800' },
+  heading: { ...typography.pageTitle },
   consentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
-  consentText: { flex: 1, fontSize: 13, lineHeight: 18 },
+  consentText: { flex: 1, ...typography.bodyMuted },
 });

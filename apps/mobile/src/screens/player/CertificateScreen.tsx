@@ -148,32 +148,32 @@ const styles = StyleSheet.create({
   },
   issuer: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   tagline: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   heading: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: 'Inter_700Bold',
     marginTop: 6,
   },
   preamble: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
   learnerName: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: 'Inter_700Bold',
   },
   body: {
-    fontSize: 15,
+    fontFamily: 'Inter_400Regular', fontSize: 15,
     lineHeight: 22,
   },
   courseTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   metaRow: {
     flexDirection: 'row',
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   meta: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   signatories: {
     borderTopWidth: 1,
@@ -197,13 +197,13 @@ const styles = StyleSheet.create({
   },
   sigName: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   sigRole: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
   },
   footerNote: {
-    fontSize: 11,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     lineHeight: 16,
   },
 });

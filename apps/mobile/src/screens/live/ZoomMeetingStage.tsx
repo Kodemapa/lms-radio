@@ -135,12 +135,12 @@ const styles = StyleSheet.create({
   title: {
     color: '#ffffff',
     fontSize: 16,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
     textAlign: 'center',
   },
   subtitle: {
     color: '#d4cadc',
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     textAlign: 'center',
     lineHeight: 18,
   },

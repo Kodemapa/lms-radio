@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { notificationsApi } from '../../api/endpoints';
 import { AppButton, Badge, Banner, Card, EmptyState, LoadingView, Screen } from '../../components/ui';
-import { usePalette } from '../../theme/tokens';
+import { typography, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
 
 function describeNotification(item: AppNotification): { title: string; body: string } {
@@ -100,8 +100,8 @@ export function NotificationsScreen() {
                   <Text style={[styles.title, { color: palette.foreground }]}>{desc.title}</Text>
                   {unread ? <Badge label="New" tone="accent" /> : null}
                 </View>
-                <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{desc.body}</Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>{formatDateTime(item.createdAt)}</Text>
+                <Text style={{ color: palette.mutedForeground, ...typography.bodyMuted }}>{desc.body}</Text>
+                <Text style={{ color: palette.mutedForeground, ...typography.caption }}>{formatDateTime(item.createdAt)}</Text>
               </Card>
             </TouchableOpacity>
           );
@@ -113,5 +113,5 @@ export function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  title: { fontSize: 15, fontWeight: '700', flex: 1 },
+  title: { ...typography.subheading, flex: 1 },
 });

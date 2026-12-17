@@ -97,7 +97,7 @@ export function InstructorSubmissionsScreen() {
                 },
               ]}
             >
-              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                 {s}
               </Text>
             </TouchableOpacity>
@@ -115,10 +115,10 @@ export function InstructorSubmissionsScreen() {
           <Card key={sub.id}>
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800' }}>
+                <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                   {sub.learner.displayName}
                 </Text>
-                <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                   {sub.course.title} — {sub.lesson.title}
                 </Text>
               </View>
@@ -135,7 +135,7 @@ export function InstructorSubmissionsScreen() {
             </View>
 
             {sub.text ? (
-              <Text style={{ color: palette.foreground, fontSize: 13, lineHeight: 19 }}>{sub.text}</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>{sub.text}</Text>
             ) : null}
 
             {sub.fileAssetId ? (
@@ -147,12 +147,12 @@ export function InstructorSubmissionsScreen() {
               />
             ) : null}
 
-            <Text style={{ color: palette.mutedForeground, fontSize: 11 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               Updated {formatDateTime(sub.updatedAt)}
             </Text>
 
             {sub.feedback ? (
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 Feedback: {sub.feedback}
               </Text>
             ) : null}
@@ -193,7 +193,7 @@ export function InstructorSubmissionsScreen() {
 
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tabChip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  tabChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

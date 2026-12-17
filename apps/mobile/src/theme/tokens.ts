@@ -31,13 +31,13 @@ export interface Palette {
 /** Matches apps/web/src/app/globals.css ("soft clinical" design system). */
 export const lightPalette: Palette = {
   dark: false,
-  background: '#fffaf4',
+  background: '#f7f3fa',
   foreground: '#2b2036',
   card: '#ffffff',
   cardForeground: '#2b2036',
-  muted: '#f4eef7',
-  mutedForeground: '#6c6275',
-  border: '#ece4ef',
+  muted: '#f1eaf7',
+  mutedForeground: '#685e72',
+  border: '#e5dce9',
   primary: '#6a52a3',
   primaryHover: '#563f8a',
   primaryForeground: '#ffffff',
@@ -53,13 +53,13 @@ export const lightPalette: Palette = {
   destructiveForeground: '#ffffff',
   section: '#f7f1f4',
   chartTrack: '#ebe4f6',
-  softWash: '#f9edf2',
+  softWash: '#f8edf4',
   shadowColor: '#2f2340',
 };
 
 export const darkPalette: Palette = {
   dark: true,
-  background: '#17121d',
+  background: '#14101a',
   foreground: '#f3edf7',
   card: '#211a29',
   cardForeground: '#f3edf7',
@@ -94,11 +94,76 @@ export const THUMBNAIL_GRADIENTS: readonly [string, string, string][] = [
   ['#2e1f38', '#7e3b76', '#e07a5f'],
 ];
 
+export const fonts = {
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  semibold: 'Inter_600SemiBold',
+  bold: 'Inter_700Bold',
+} as const;
+
+export const typography = {
+  pageTitle: {
+    fontFamily: fonts.bold,
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: -0.4,
+  },
+  heading: {
+    fontFamily: fonts.semibold,
+    fontSize: 17,
+    lineHeight: 24,
+    letterSpacing: -0.25,
+  },
+  subheading: {
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+    lineHeight: 22,
+    letterSpacing: -0.2,
+  },
+  cardTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: 15.5,
+    lineHeight: 22,
+    letterSpacing: -0.15,
+  },
+  body: {
+    fontFamily: fonts.regular,
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  bodyMuted: {
+    fontFamily: fonts.regular,
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  label: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  meta: {
+    fontFamily: fonts.medium,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  caption: {
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  button: {
+    fontFamily: fonts.semibold,
+    fontSize: 14.5,
+    lineHeight: 20,
+    letterSpacing: -0.1,
+  },
+} as const;
+
 export const radii = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 24,
+  sm: 6,
+  md: 10,
+  lg: 14,
+  xl: 18,
   pill: 999,
 } as const;
 
@@ -113,9 +178,9 @@ export const spacing = {
 export function softShadowStyle(palette: Palette, elevated = false) {
   return {
     shadowColor: palette.shadowColor,
-    shadowOffset: { width: 0, height: elevated ? 8 : 4 },
-    shadowOpacity: palette.dark ? (elevated ? 0.35 : 0.22) : (elevated ? 0.1 : 0.06),
-    shadowRadius: elevated ? 16 : 10,
+    shadowOffset: { width: 0, height: elevated ? 6 : 2 },
+    shadowOpacity: palette.dark ? (elevated ? 0.3 : 0.2) : (elevated ? 0.09 : 0.05),
+    shadowRadius: elevated ? 14 : 6,
     elevation: elevated ? 4 : 2,
   };
 }

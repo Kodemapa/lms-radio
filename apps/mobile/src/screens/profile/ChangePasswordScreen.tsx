@@ -49,7 +49,9 @@ export function ChangePasswordScreen({ navigation }: Props) {
 
     const parsed = ChangePasswordSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Check password requirements.');
+      const firstIssue = parsed.error.issues[0];
+      const msg = firstIssue?.message ?? 'Check password requirements.';
+      setError(firstIssue?.path?.[0] === 'newPassword' ? `New password: ${msg}` : msg);
       return;
     }
 
@@ -81,7 +83,7 @@ export function ChangePasswordScreen({ navigation }: Props) {
             },
           ]}
         >
-          <Text style={{ color: mode === 'password' ? palette.primary : palette.foreground, fontWeight: '600' }}>
+          <Text style={{ color: mode === 'password' ? palette.primary : palette.foreground, fontFamily: 'Inter_600SemiBold' }}>
             Current Password
           </Text>
         </TouchableOpacity>
@@ -95,7 +97,7 @@ export function ChangePasswordScreen({ navigation }: Props) {
             },
           ]}
         >
-          <Text style={{ color: mode === 'otp' ? palette.primary : palette.foreground, fontWeight: '600' }}>
+          <Text style={{ color: mode === 'otp' ? palette.primary : palette.foreground, fontFamily: 'Inter_600SemiBold' }}>
             Verify via OTP
           </Text>
         </TouchableOpacity>
@@ -124,7 +126,7 @@ export function ChangePasswordScreen({ navigation }: Props) {
                     },
                   ]}
                 >
-                  <Text style={{ color: channel === ch ? palette.primary : palette.foreground, fontWeight: '600' }}>
+                  <Text style={{ color: channel === ch ? palette.primary : palette.foreground, fontFamily: 'Inter_600SemiBold' }}>
                     {ch.toUpperCase()}
                   </Text>
                 </TouchableOpacity>
@@ -140,9 +142,13 @@ export function ChangePasswordScreen({ navigation }: Props) {
               <AppInput
                 label="6-Digit OTP"
                 value={code}
-                onChangeText={setCode}
+                onChangeText={(text) => {
+                  setCode(text.replace(/\D/g, '').slice(0, 6));
+                  setError(null);
+                }}
                 keyboardType="number-pad"
                 placeholder="123456"
+                maxLength={6}
               />
             ) : null}
           </View>

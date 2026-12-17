@@ -143,7 +143,7 @@ export function AdminUsersScreen({ navigation }: Props) {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
       <View style={styles.topRow}>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
           {total} {total === 1 ? 'user' : 'users'}
         </Text>
         <AppButton
@@ -233,10 +233,10 @@ export function AdminUsersScreen({ navigation }: Props) {
             <Card>
               <View style={styles.userRow}>
                 <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '700' }}>
+                  <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>
                     {u.displayName}
                   </Text>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                     {u.email ?? u.phone ?? '—'}
                   </Text>
                   <View style={styles.badgesRow}>
@@ -265,7 +265,7 @@ export function AdminUsersScreen({ navigation }: Props) {
             disabled={page <= 1}
             onPress={() => setPage((p) => Math.max(1, p - 1))}
           />
-          <Text style={{ color: palette.mutedForeground, fontSize: 13, fontWeight: '600' }}>
+          <Text style={{ color: palette.mutedForeground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
             Page {page} of {totalPages}
           </Text>
           <AppButton
@@ -295,7 +295,7 @@ export function AdminUsersScreen({ navigation }: Props) {
             </TouchableOpacity>
           </View>
           <AppScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={{ color: palette.mutedForeground, fontSize: 13, lineHeight: 19 }}>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>
               Creates a verified FACULTY account with a temporary password to share privately.
             </Text>
             {addError ? <Banner message={addError} /> : null}
@@ -371,7 +371,7 @@ function Chip({
         style={{
           color: active ? palette.primaryForeground : palette.foreground,
           fontSize: 12,
-          fontWeight: '700',
+          fontFamily: 'Inter_600SemiBold',
         }}
       >
         {label}
@@ -387,14 +387,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderWidth: 1,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  searchInput: { flex: 1, minWidth: 0, fontSize: 14, paddingVertical: 4 },
+  searchInput: { flex: 1, minWidth: 0, fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 4 },
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chipsRow: { gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   pagerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
@@ -407,6 +407,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

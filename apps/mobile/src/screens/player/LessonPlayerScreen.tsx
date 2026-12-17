@@ -18,7 +18,7 @@ import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { learningApi, liveApi } from '../../api/endpoints';
 import { AppButton, Badge, Banner, Card, LoadingView, Screen } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
-import { spacing, usePalette } from '../../theme/tokens';
+import { fonts, radii, spacing, typography, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
 import { AssignmentLessonView } from './AssignmentLessonView';
 import { PdfViewerView } from './PdfViewerView';
@@ -363,17 +363,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   courseMeta: {
-    fontSize: 12,
-    fontWeight: '500',
+    ...typography.meta,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    ...typography.heading,
     marginTop: 2,
   },
   desc: {
-    fontSize: 14,
-    lineHeight: 20,
+    ...typography.body,
   },
   noticeRow: {
     flexDirection: 'row',
@@ -381,12 +378,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    ...typography.subheading,
   },
   liveTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    ...typography.subheading,
   },
   liveActions: {
     flexDirection: 'row',
@@ -397,14 +392,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.sm,
-    borderRadius: 8,
+    padding: 12,
+    borderRadius: radii.md,
     borderWidth: 1,
     gap: spacing.sm,
   },
   resourceTitle: {
+    fontFamily: fonts.medium,
     fontSize: 14,
-    fontWeight: '600',
+    lineHeight: 20,
     flex: 1,
     flexShrink: 1,
   },

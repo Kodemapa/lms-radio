@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instructorApi } from '../../api/instructor-endpoints';
 import { AppScrollView } from '../../components/AppScrollView';
 import {
+  AppBackdrop,
   AppButton,
   AppInput,
   Badge,
@@ -210,7 +211,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
       <View style={styles.topRow}>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>
           {classes.length} {classes.length === 1 ? 'session' : 'sessions'}
         </Text>
         <AppButton
@@ -239,13 +240,13 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
                       : 'neutral'
                 }
               />
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {formatDateTime(cls.startsAt)} · {cls.durationMin}m
               </Text>
             </View>
 
-            <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: '800' }}>{cls.title}</Text>
-            <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+            <Text style={{ color: palette.foreground, fontSize: 16, fontFamily: 'Inter_600SemiBold' }}>{cls.title}</Text>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
               {cls.courseTitle} · Provider: {cls.provider}
               {cls.registrationMode !== 'OFF' ? ` · Reg: ${cls.registrationCount ?? 0}` : ''}
             </Text>
@@ -309,6 +310,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
 
       <Modal visible={modal} animationType="slide" onRequestClose={() => setModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+          <AppBackdrop />
           <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
             <Text style={[styles.modalTitle, { color: palette.foreground }]}>Schedule live class</Text>
             <TouchableOpacity onPress={() => setModal(false)} style={{ padding: 8 }}>
@@ -316,7 +318,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
             </TouchableOpacity>
           </View>
           <AppScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Course *</Text>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Course *</Text>
             <View style={styles.chipsWrap}>
               {courses.map((c) => (
                 <TouchableOpacity
@@ -330,7 +332,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
                     },
                   ]}
                 >
-                  <Text style={{ color: courseId === c.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: courseId === c.id ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                     {c.title}
                   </Text>
                 </TouchableOpacity>
@@ -343,7 +345,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
             <AppInput label="Duration (minutes)" value={durationMin} onChangeText={setDurationMin} keyboardType="number-pad" />
             <AppInput label="Attendance completion threshold (%)" value={completionPct} onChangeText={setCompletionPct} keyboardType="number-pad" />
 
-            <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '600' }}>Registration</Text>
+            <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Registration</Text>
             <View style={styles.chipsWrap}>
               {LIVE_REGISTRATION_MODES.map((m) => (
                 <TouchableOpacity
@@ -357,7 +359,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
                     },
                   ]}
                 >
-                  <Text style={{ color: regMode === m ? palette.primaryForeground : palette.foreground, fontSize: 12, fontWeight: '700' }}>
+                  <Text style={{ color: regMode === m ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
                     {m}
                   </Text>
                 </TouchableOpacity>
@@ -375,6 +377,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
       <Modal visible={attReport !== null} animationType="slide" onRequestClose={() => setAttReport(null)}>
         {attReport ? (
           <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+            <AppBackdrop />
             <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
               <Text style={[styles.modalTitle, { color: palette.foreground }]}>Attendance ({attReport.rows.length})</Text>
               <TouchableOpacity onPress={() => setAttReport(null)} style={{ padding: 8 }}>
@@ -391,10 +394,10 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
               {attReport.rows.map((r) => (
                 <Card key={r.userId}>
                   <View style={styles.rowBetween}>
-                    <Text style={{ color: palette.foreground, fontWeight: '700', fontSize: 14 }}>{r.displayName}</Text>
+                    <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{r.displayName}</Text>
                     <Badge label={`${r.percent}%`} tone={r.present ? 'success' : 'neutral'} />
                   </View>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                     {Math.round(r.durationSec / 60)} min attended
                   </Text>
                 </Card>
@@ -407,6 +410,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
       <Modal visible={regReport !== null} animationType="slide" onRequestClose={() => setRegReport(null)}>
         {regReport ? (
           <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
+            <AppBackdrop />
             <View style={[styles.modalHeader, { borderBottomColor: palette.border }]}>
               <Text style={[styles.modalTitle, { color: palette.foreground }]}>Registrations ({regReport.rows.length})</Text>
               <TouchableOpacity onPress={() => setRegReport(null)} style={{ padding: 8 }}>
@@ -422,8 +426,8 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
               />
               {regReport.rows.map((r) => (
                 <Card key={r.userId}>
-                  <Text style={{ color: palette.foreground, fontWeight: '700', fontSize: 14 }}>{r.displayName}</Text>
-                  <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ color: palette.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{r.displayName}</Text>
+                  <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                     {r.email ?? '—'} · {r.enrolled ? 'Enrolled' : 'Guest'} · {formatDateTime(r.registeredAt)}
                   </Text>
                 </Card>
@@ -441,7 +445,7 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 7 },
+  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
   modalRoot: { flex: 1 },
   modalHeader: {
     flexDirection: 'row',
@@ -451,6 +455,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalTitle: { fontSize: 18, fontWeight: '800' },
+  modalTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 16, gap: 14, paddingBottom: 40 },
 });

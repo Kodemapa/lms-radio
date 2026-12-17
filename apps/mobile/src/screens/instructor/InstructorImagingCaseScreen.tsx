@@ -102,11 +102,11 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
       <Card tone="wash">
         <View style={styles.rowIcon}>
           <Monitor size={18} color={palette.primary} />
-          <Text style={{ color: palette.foreground, fontSize: 15, fontWeight: '800', flex: 1 }}>
+          <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
             Cornerstone DICOM Caliper Editor
           </Text>
         </View>
-        <Text style={{ color: palette.mutedForeground, fontSize: 13, lineHeight: 19 }}>
+        <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>
           Drawing reference measurement lines, ellipses and polygons directly on multi-frame DICOM ultrasound scans requires the desktop/web Cornerstone canvas. You can inspect case summaries and edit the course shorthand dictionary here.
         </Text>
       </Card>
@@ -115,7 +115,7 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
         <Card>
           <Text style={[styles.heading, { color: palette.foreground }]}>Case summary</Text>
           {imagingCase.instructions ? (
-            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{imagingCase.instructions}</Text>
+            <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{imagingCase.instructions}</Text>
           ) : null}
           <View style={styles.badges}>
             <Badge label={`${imagingCase.images.length} DICOM images`} tone="primary" />
@@ -125,10 +125,10 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
           </View>
           {imagingCase.images.map((img) => (
             <View key={img.assetId} style={[styles.subRow, { borderTopColor: palette.border }]}>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                 {img.label}
               </Text>
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 {img.columns}×{img.rows} · {img.frames} frames ·{' '}
                 {img.calibration ? `${img.calibration.mmPerPxX.toFixed(3)} mm/px` : 'Uncalibrated'}
               </Text>
@@ -144,7 +144,7 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
         {dictionary.map((t, i) => (
           <View key={t.abbr} style={[styles.subRow, { borderTopColor: palette.border }]}>
             <View style={styles.rowBetween}>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontWeight: '700' }}>
+              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
                 {t.abbr} — {t.name}
               </Text>
               <TouchableOpacity onPress={() => void removeTerm(i)} style={{ padding: 4 }}>
@@ -173,7 +173,7 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 16, fontWeight: '800' },
+  heading: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowIcon: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

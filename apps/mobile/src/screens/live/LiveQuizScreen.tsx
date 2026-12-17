@@ -217,10 +217,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
   },
   meta: {
-    fontSize: 12,
+    fontFamily: 'Inter_400Regular', fontSize: 12,
     marginTop: 2,
   },
   timerRow: {
@@ -230,11 +230,11 @@ const styles = StyleSheet.create({
   },
   scoreText: {
     fontSize: 20,
-    fontWeight: '700',
+    fontFamily: 'Inter_700Bold',
   },
   questionText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: 'Inter_600SemiBold',
     lineHeight: 21,
   },
   optionCard: {
@@ -243,6 +243,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   optionText: {
-    fontSize: 14,
+    fontFamily: 'Inter_400Regular', fontSize: 14,
   },
 });

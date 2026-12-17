@@ -92,7 +92,7 @@ export function InstructorDetailScreen({ route, navigation }: Props) {
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <Text style={[styles.name, { color: palette.foreground }]}>{instructor.displayName}</Text>
               {instructor.headline ? (
-                <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>{instructor.headline}</Text>
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{instructor.headline}</Text>
               ) : null}
               <View style={styles.badges}>
                 <Badge
@@ -108,7 +108,7 @@ export function InstructorDetailScreen({ route, navigation }: Props) {
           </View>
 
           {instructor.bio ? (
-            <Text style={{ color: palette.foreground, fontSize: 14, lineHeight: 21 }}>
+            <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 21 }}>
               {instructor.bio}
             </Text>
           ) : null}
@@ -116,13 +116,13 @@ export function InstructorDetailScreen({ route, navigation }: Props) {
           <View style={styles.statsRow}>
             <View style={styles.stat}>
               <BookOpen size={14} color={palette.primary} />
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 Published curriculum
               </Text>
             </View>
             <View style={styles.stat}>
               <Users size={14} color={palette.primary} />
-              <Text style={{ color: palette.mutedForeground, fontSize: 12 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
                 Verified faculty
               </Text>
             </View>
@@ -155,10 +155,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 64, height: 64, borderRadius: 32 },
   avatarFallback: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  initials: { fontSize: 22, fontWeight: '800' },
-  name: { fontSize: 19, fontWeight: '800' },
+  initials: { fontSize: 22, fontFamily: 'Inter_700Bold' },
+  name: { fontSize: 19, fontFamily: 'Inter_700Bold' },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   stat: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  sectionTitle: { fontSize: 17, fontWeight: '800', marginTop: 4 },
+  sectionTitle: { fontSize: 17, fontFamily: 'Inter_600SemiBold', marginTop: 4 },
 });

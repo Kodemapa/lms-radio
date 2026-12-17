@@ -80,19 +80,19 @@ export function ContactScreen() {
           {settings?.supportEmail ? (
             <View style={styles.infoRow}>
               <Mail size={15} color={palette.primary} />
-              <Text style={{ color: palette.foreground, fontSize: 13 }}>{settings.supportEmail}</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{settings.supportEmail}</Text>
             </View>
           ) : null}
           {settings?.supportPhone ? (
             <View style={styles.infoRow}>
               <Phone size={15} color={palette.primary} />
-              <Text style={{ color: palette.foreground, fontSize: 13 }}>{settings.supportPhone}</Text>
+              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{settings.supportPhone}</Text>
             </View>
           ) : null}
           {settings?.address ? (
             <View style={styles.infoRow}>
               <MapPin size={15} color={palette.primary} />
-              <Text style={{ color: palette.mutedForeground, fontSize: 13, flex: 1 }}>
+              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, flex: 1 }}>
                 {settings.address}
               </Text>
             </View>
@@ -145,7 +145,7 @@ export function ContactScreen() {
           ) : (
             <Square size={20} color={palette.mutedForeground} />
           )}
-          <Text style={{ color: palette.mutedForeground, fontSize: 12, flex: 1, lineHeight: 18 }}>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12, flex: 1, lineHeight: 18 }}>
             I consent to GIFS e-LMS processing these details to reply to my enquiry.
           </Text>
         </TouchableOpacity>
@@ -162,7 +162,7 @@ export function ContactScreen() {
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 16, fontWeight: '800' },
+  heading: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   consentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 },
 });
