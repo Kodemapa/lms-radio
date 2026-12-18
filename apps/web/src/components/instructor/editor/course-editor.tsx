@@ -13,6 +13,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, Pencil } from 'lucid
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { DeleteCourseButton } from '../delete-course-button';
 import { StatusBadge } from '../status-badge';
 import { DetailsTab } from './details-tab';
 
@@ -161,7 +162,13 @@ export function CourseEditor({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <StatusBadge status={course.status} label={t(`status.${course.status}`)} />
-        <h1 className="text-2xl font-bold md:text-3xl">{course.title}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 className="text-2xl font-bold md:text-3xl">{course.title}</h1>
+          {/* The owner's drafts, like the bin in My courses; the API refuses a course with students. */}
+          {isOwner && course.status === 'DRAFT' ? (
+            <DeleteCourseButton id={course.id} title={course.title} variant="button" />
+          ) : null}
+        </div>
       </div>
       {locked ? (
         <p
