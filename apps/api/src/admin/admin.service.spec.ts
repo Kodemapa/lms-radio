@@ -86,3 +86,44 @@ describe('AdminService.reviewHistory (one row per course)', () => {
     expect(result.items[0]!.latest).toMatchObject({ note: 'Add a thumbnail', actorName: 'Admin' });
   });
 });
+
+describe('AdminService.importedDrafts', () => {
+  function withCourses(total: number) {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'c1',
+        title: 'Doppler in Obstetrics',
+        status: 'DRAFT',
+        updatedAt: new Date('2026-12-17T04:34:09Z'),
+        instructor: { displayName: 'Dr Rao' },
+        category: null,
+        _count: { lessons: 6 },
+      },
+    ]);
+    const prisma = { course: { count: jest.fn().mockResolvedValue(total), findMany } };
+    const service = new AdminService(prisma as unknown as PrismaService, { log: jest.fn() } as unknown as AuditService, fakeMail(), fakeNotifications());
+    return { service, findMany };
+  }
+
+  it('lists imported drafts of every instructor, latest first', async () => {
+    const { service, findMany } = withCourses(1);
+    const result = await service.importedDrafts(1, 10);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { status: 'DRAFT', importKey: { not: null } }, orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], skip: 0, take: 10 }),
+    );
+    expect(result).toEqual({
+      items: [
+        { id: 'c1', title: 'Doppler in Obstetrics', status: 'DRAFT', instructorName: 'Dr Rao', categoryName: null, lessonCount: 6, updatedAt: '2026-12-17T04:34:09.000Z' },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
+  it('shows the last page when the page is past the end', async () => {
+    const { service, findMany } = withCourses(11);
+    expect((await service.importedDrafts(9, 10)).page).toBe(2);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 10 }));
+  });
+});

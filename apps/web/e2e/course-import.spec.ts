@@ -61,3 +61,36 @@ test.describe('bulk course import', () => {
     }
   });
 });
+
+/** Needs an admin account: E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD. */
+test.describe('bulk course import by an admin', () => {
+  test.skip(!env.E2E_ADMIN_EMAIL || !env.E2E_ADMIN_PASSWORD, 'Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD to run');
+  test.setTimeout(120_000);
+
+  test('imported courses show on Course review at once', async ({ page }) => {
+    await signIn(page.request, env.E2E_ADMIN_EMAIL, env.E2E_ADMIN_PASSWORD);
+    await page.goto('/en/admin/courses/review', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Import from Excel' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import courses from Excel' });
+    await dialog.getByLabel(/^Choose an Excel file/).setInputFiles(EXAMPLE);
+    await dialog.getByRole('button', { name: 'Import 2 courses' }).click();
+    await expect(dialog.getByText('2 courses imported')).toBeVisible();
+    const ids = await dialog
+      .getByRole('link', { name: /^Open/ })
+      .evaluateAll((anchors) => anchors.map((a) => (a as HTMLAnchorElement).href.split('/').pop()!));
+    try {
+      await dialog.getByRole('button', { name: 'Close' }).last().click();
+      // No reload: the list refreshes when the dialog closes.
+      const list = page.getByRole('region', { name: 'Imported courses' });
+      for (const id of ids) {
+        const link = list.getByRole('table').locator(`a[href$="/instructor/courses/${id}"]`);
+        await expect(link).toBeVisible({ timeout: 30_000 });
+      }
+    } finally {
+      for (const id of ids) {
+        const res = await page.request.delete(`/api/proxy/instructor/courses/${id}`);
+        expect([200, 204]).toContain(res.status());
+      }
+    }
+  });
+});

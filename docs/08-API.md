@@ -100,3 +100,10 @@ keeps the 100 KB default.
   `compliance.pcpndt_blocked`.
 - **Audit.** Each imported course writes one `course.imported` entry, with the counts and whether
   the course was created or updated.
+
+## Imported drafts (admin)
+
+`GET /admin/courses/imported?page=1&pageSize=10` (role: ADMIN)
+
+Bulk-imported courses that are still drafts, whoever owns them, most recently updated first:
+`AdminImportedCourses` in `packages/types/src/instructor.ts`. A page past the end returns the last page.

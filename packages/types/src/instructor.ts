@@ -171,6 +171,25 @@ export const AdminReviewHistorySchema = z.object({
 });
 export type AdminReviewHistory = z.infer<typeof AdminReviewHistorySchema>;
 
+/** Admin: courses created by a bulk import that are still drafts, most recently updated first (paged). */
+export const AdminImportedCoursesSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string().uuid(),
+      title: z.string(),
+      status: CourseStatusSchema,
+      instructorName: z.string().nullable(),
+      categoryName: z.string().nullable(),
+      lessonCount: z.number().int(),
+      updatedAt: z.string().datetime(),
+    }),
+  ),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
+export type AdminImportedCourses = z.infer<typeof AdminImportedCoursesSchema>;
+
 export const InstructorCourseSchema = z.object({
   id: z.string().uuid(),
   /** My role on this course: what the editor lets me change. */

@@ -1,5 +1,6 @@
 import {
   ADMIN_DEFAULT_PAGE_SIZE,
+  AdminImportedCoursesSchema,
   AdminReviewHistorySchema,
   ReviewQueueItemSchema,
 } from '@obgyn/types';
@@ -10,6 +11,7 @@ import { z } from 'zod';
 import { CourseThumbnail } from '@/components/course/course-thumbnail';
 import { CourseImportButton } from '@/components/instructor/course-import-button';
 import { ReviewActions } from '@/components/instructor/review-actions';
+import { ImportedCoursesTable } from '@/components/admin/imported-courses-table';
 import { ReviewActivityTable } from '@/components/admin/review-activity-table';
 import { Link } from '@/i18n/navigation';
 import { ListPager } from '@/components/admin/list-pager';
@@ -46,8 +48,13 @@ export default async function AdminCourseReviewPage({
   // The history has its own page and size, so paging one list never resets the other.
   const historyPageSize = readPageSize(raw.historyPageSize, ADMIN_DEFAULT_PAGE_SIZE);
   const historyPage = readPage(raw.historyPage);
-  const [queue, history] = await Promise.all([
+  const [queue, imported, history] = await Promise.all([
     apiGet('/admin/courses/review', z.array(ReviewQueueItemSchema), { auth: true }),
+    apiGet(
+      `/admin/courses/imported?page=${readPage(raw.importedPage)}&pageSize=${ADMIN_DEFAULT_PAGE_SIZE}`,
+      AdminImportedCoursesSchema,
+      { auth: true },
+    ),
     apiGet(
       `/admin/courses/review/history?page=${historyPage}&pageSize=${historyPageSize}`,
       AdminReviewHistorySchema,
@@ -56,6 +63,18 @@ export default async function AdminCourseReviewPage({
   ]);
   const page = pageWindow(queue.length, readPage(raw.page), pageSize);
   const visible = queue.slice(page.offset, page.offset + pageSize);
+
+  const importedWindow = pageWindow(imported.total, imported.page, imported.pageSize);
+  const importedHref = (target: number) =>
+    withQuery(`/${locale}/admin/courses/review`, {
+      ...stringParams({
+        page: raw.page as string | undefined,
+        pageSize: raw.pageSize as string | undefined,
+        historyPage: raw.historyPage as string | undefined,
+        historyPageSize: raw.historyPageSize as string | undefined,
+      }),
+      importedPage: target,
+    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -137,6 +156,39 @@ export default async function AdminCourseReviewPage({
           pageSize={pageSize}
         />
       ) : null}
+      <section aria-labelledby="imported-courses" className="flex flex-col gap-4">
+        <div>
+          <h2 id="imported-courses" className="text-xl font-semibold">
+            {t('importedDrafts.title')}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t('importedDrafts.intro')}</p>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <ImportedCoursesTable items={imported.items} />
+        </div>
+        {importedWindow.totalPages > 1 ? (
+          <AdminPager
+            ariaLabel={t('importedDrafts.title')}
+            summary={tAdmin('pageRange', {
+              start: importedWindow.start,
+              end: importedWindow.end,
+              total: imported.total,
+            })}
+            page={importedWindow.page}
+            totalPages={importedWindow.totalPages}
+            previousHref={
+              importedWindow.page > 1 ? importedHref(importedWindow.page - 1) : undefined
+            }
+            nextHref={
+              importedWindow.page < importedWindow.totalPages
+                ? importedHref(importedWindow.page + 1)
+                : undefined
+            }
+            previousLabel={tCommon('previous')}
+            nextLabel={tCommon('next')}
+          />
+        ) : null}
+      </section>
       <section aria-labelledby="review-activity" className="flex flex-col gap-4">
         <div>
           <h2 id="review-activity" className="text-xl font-semibold">
@@ -154,6 +206,7 @@ export default async function AdminCourseReviewPage({
               const keep = {
                 page: raw.page as string | undefined,
                 pageSize: raw.pageSize as string | undefined,
+                importedPage: raw.importedPage as string | undefined,
                 historyPageSize,
               };
               return (
@@ -184,7 +237,7 @@ export default async function AdminCourseReviewPage({
                     value: historyPageSize,
                     options: PAGE_SIZE_OPTIONS,
                     label: tAdmin('rowsPerPage'),
-                    params: stringParams({ page: keep.page, pageSize: keep.pageSize }),
+                    params: stringParams({ page: keep.page, pageSize: keep.pageSize, importedPage: keep.importedPage }),
                   }}
                 />
               );

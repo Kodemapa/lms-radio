@@ -1114,6 +1114,15 @@
     "reviewTitle": "Course review",
     "reviewIntro": "Courses waiting for review, oldest first.",
     "reviewEmpty": "Nothing to review right now.",
+    "importedDrafts": {
+      "title": "Imported courses",
+      "intro": "Courses added with Import from Excel that haven't been submitted for review yet, latest first.",
+      "empty": "No imported courses waiting. Courses you import appear here straight away.",
+      "category": "Category",
+      "lessons": "Lessons",
+      "updated": "Last updated",
+      "open": "Open {title}"
+    },
     "submittedOn": "Submitted {date}",
     "publish": "Approve and publish",
     "reject": "Request changes",

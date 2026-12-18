@@ -12,8 +12,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { ADMIN_DEFAULT_PAGE_SIZE, ADMIN_PAGE_SIZES, type AdminReviewHistory, type InstructorApplication, type ReviewQueueItem } from '@obgyn/types';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ADMIN_DEFAULT_PAGE_SIZE, ADMIN_PAGE_SIZES, type AdminImportedCourses, type AdminReviewHistory, type InstructorApplication, type ReviewQueueItem } from '@obgyn/types';
 import { type AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -52,6 +52,18 @@ export class AdminController {
   ): Promise<AdminReviewHistory> {
     const size = (ADMIN_PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : ADMIN_DEFAULT_PAGE_SIZE;
     return this.admin.reviewHistory(Math.min(Math.max(1, page), 100_000), size);
+  }
+
+  /** Bulk-imported courses that are still drafts, whoever owns them (paged). */
+  @Get('courses/imported')
+  @ApiOperation({ summary: 'List bulk-imported courses that are still drafts' })
+  @ApiOkResponse({ description: 'Paged drafts of every instructor, most recently updated first.' })
+  imported(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('pageSize', new DefaultValuePipe(ADMIN_DEFAULT_PAGE_SIZE), ParseIntPipe) pageSize: number,
+  ): Promise<AdminImportedCourses> {
+    const size = (ADMIN_PAGE_SIZES as readonly number[]).includes(pageSize) ? pageSize : ADMIN_DEFAULT_PAGE_SIZE;
+    return this.admin.importedDrafts(Math.max(1, page), size);
   }
 
   @Post('courses/:id/publish')
