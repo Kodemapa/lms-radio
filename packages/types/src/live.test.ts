@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attendancePercent, attendanceWindow, attendedSeconds, LiveClassInputSchema, registrationBlock, seatsLeft, LiveRegistrationFieldsSchema } from './live.js';
+import { attendancePercent, attendanceWindow, attendedSeconds, LiveClassInputSchema, LiveJoinSchema, registrationBlock, seatsLeft, LiveRegistrationFieldsSchema, ZoomHostsReportSchema } from './live.js';
 
 const at = (min: number) => new Date(Date.UTC(2026, 10, 30, 10, min));
 
@@ -112,5 +112,31 @@ describe('LiveRegistrationFieldsSchema', () => {
       ]).success,
     ).toBe(false);
     expect(LiveRegistrationFieldsSchema.safeParse(Array.from({ length: 11 }, (_, i) => ({ key: `f${i}x`, label: 'Field', type: 'TEXT' }))).success).toBe(false);
+  });
+});
+
+describe('Meetings and webinars', () => {
+  it('schedules meetings by default and accepts webinars', () => {
+    const base = { title: 'CTG rounds', startsAt: '2026-12-20T10:00:00+05:30', durationMin: 60 };
+    expect(LiveClassInputSchema.parse(base).format).toBeUndefined();
+    expect(LiveClassInputSchema.parse({ ...base, format: 'WEBINAR' }).format).toBe('WEBINAR');
+    expect(LiveClassInputSchema.safeParse({ ...base, format: 'SEMINAR' }).success).toBe(false);
+  });
+
+  it('reads older join payloads and class summaries as meetings', () => {
+    expect(LiveJoinSchema.parse({ mode: 'MOCK', userName: 'Asha', host: false })).toEqual({ mode: 'MOCK', format: 'MEETING', userName: 'Asha', host: false });
+    const zoom = LiveJoinSchema.parse({
+      mode: 'ZOOM', format: 'WEBINAR', sdkKey: 'k', signature: 's', meetingNumber: '1', password: '', userName: 'Asha',
+      userEmail: 'learner-1@example.in', zak: null, customerKey: 'u', sdkVersion: '6.10.5',
+    });
+    expect(zoom.format).toBe('WEBINAR');
+  });
+
+  it('reports Zoom hosts without secrets', () => {
+    const report = ZoomHostsReportSchema.parse({
+      provider: 'ZOOM', coordination: 'redis', bufferMin: 10,
+      hosts: [{ key: 'host1', label: 'Webinars', user: 'we***@example.org', formats: ['MEETING', 'WEBINAR'], meetingCapacity: null, webinarCapacity: 500, ready: true, accountRef: 'Ab12', upcomingBookings: 2, check: null }],
+    });
+    expect(Object.keys(report.hosts[0]!)).not.toContain('clientSecret');
   });
 });

@@ -1,10 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { type Browser, expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 /**
  * Live class, instructor + learner in two browsers (development mock meeting):
- * start → join → Q&A both ways → quiz launched → Start Quiz opens a NEW TAB while the
- * meeting keeps running → submit → the quiz tab closes itself and the classroom confirms →
+ * start → join → Q&A both ways → quiz launched → Start Quiz opens the quiz BESIDE the meeting
+ * in the same tab (the meeting keeps running) → submit → the classroom confirms → back to Q&A →
  * attendance and quiz score recorded → class ended for everyone.
  *
  * Needs a running web + API (mock Zoom mode) and accounts:
@@ -29,7 +29,9 @@ test.describe('live class', () => {
 
   test('classroom, real-time Q&A, quiz in a new tab without leaving the meeting, attendance', async ({ browser }) => {
     const teacherCtx = await browser.newContext();
-    const learnerCtx = await browser.newContext();
+    // Learners may watch only in the desktop (or Android) app: the learner's browser carries the
+    // desktop app's user-agent mark, as the Electron app does.
+    const learnerCtx = await browser.newContext({ userAgent: `${await defaultUserAgent(browser)} GIFSDesktop/e2e` });
     await signIn(teacherCtx, env.E2E_INSTRUCTOR_EMAIL!, env.E2E_INSTRUCTOR_PASSWORD!, env.E2E_INSTRUCTOR_DEVICE_ID);
     await signIn(learnerCtx, env.E2E_LEARNER_EMAIL!, env.E2E_LEARNER_PASSWORD!, env.E2E_LEARNER_DEVICE_ID);
     const teacher = await teacherCtx.newPage();
@@ -82,26 +84,25 @@ test.describe('live class', () => {
     await pick.selectOption(value!);
     await teacher.getByRole('button', { name: 'Launch quiz' }).click();
 
-    // Learner: prompt → Start Quiz opens a new tab; the meeting tab keeps running.
+    // Learner: prompt → Start Quiz opens the quiz beside the meeting, in the same tab.
     const start = learner.getByRole('button', { name: 'Start Quiz' });
     await expect(start).toBeVisible({ timeout: 5_000 });
-    const [quizTab] = await Promise.all([learnerCtx.waitForEvent('page'), start.click()]);
-    await quizTab.waitForLoadState();
-    await expect(quizTab).toHaveURL(new RegExp(`/en/live/${id}/quiz/`));
-    expect(learnerCtx.pages()).toHaveLength(2);
+    await start.click();
+    expect(learnerCtx.pages()).toHaveLength(1);
+    const panel = learner.getByRole('complementary');
+    await expect(panel.getByRole('button', { name: 'Submit quiz' }).first()).toBeVisible();
     await expect(meeting(learner)).toBeVisible();
     await expect(learner.getByText('You left the meeting')).toHaveCount(0);
 
     // Answer the first question and submit (the rest count as unanswered).
-    await quizTab.locator('label:has(input)').first().click();
-    await quizTab.getByRole('button', { name: 'Submit quiz' }).first().click();
-    await quizTab.getByRole('alertdialog').or(quizTab.getByRole('dialog')).getByRole('button', { name: 'Submit quiz' }).click();
-    await expect(quizTab.getByText(/You scored \d+%/)).toBeVisible();
-    // The classroom tab hears about it at once (BroadcastChannel)…
+    await panel.locator('label:has(input)').first().click();
+    await panel.getByRole('button', { name: 'Submit quiz' }).first().click();
+    await learner.getByRole('alertdialog').or(learner.getByRole('dialog')).getByRole('button', { name: 'Submit quiz' }).click();
+    await expect(panel.getByText(/You scored \d+%/)).toBeVisible();
     await expect(learner.getByText(/Quiz submitted: you scored \d+%/)).toBeVisible();
 
-    // …and the quiz tab returns the learner to the class by closing itself.
-    await quizTab.waitForEvent('close', { timeout: 15_000 });
+    // Back to Q&A: the meeting never stopped.
+    await panel.getByRole('button', { name: 'Back to Q&A' }).click();
     await expect(meeting(learner)).toBeVisible();
     await expect(learner.getByRole('button', { name: 'Start Quiz' })).toHaveCount(0);
 
@@ -132,3 +133,12 @@ test.describe('live class', () => {
     await learnerCtx.close();
   });
 });
+
+/** The browser's own user agent (so only the desktop mark is added). */
+async function defaultUserAgent(browser: Browser): Promise<string> {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const ua = await page.evaluate(() => navigator.userAgent);
+  await ctx.close();
+  return ua;
+}

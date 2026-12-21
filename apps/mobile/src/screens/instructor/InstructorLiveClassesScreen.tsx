@@ -47,6 +47,8 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
   const [modal, setModal] = useState(false);
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
+  /** The Zoom meeting/webinar link, created in Zoom first (the LMS only reads it). */
+  const [zoomLink, setZoomLink] = useState('');
   const [desc, setDesc] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [durationMin, setDurationMin] = useState('60');
@@ -88,6 +90,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
     const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
     inOneHour.setSeconds(0, 0);
     setTitle('');
+    setZoomLink('');
     setDesc('');
     setStartsAt(inOneHour.toISOString());
     setDurationMin('60');
@@ -111,6 +114,7 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
     const parsed = LiveClassInputSchema.safeParse({
       title: title.trim(),
       description: desc.trim() || null,
+      zoomLink: zoomLink.trim() || undefined,
       startsAt: iso.toISOString(),
       durationMin: Number(durationMin) || 60,
       completionPercent: Number(completionPct) || 75,
@@ -339,6 +343,14 @@ export function InstructorLiveClassesScreen({ navigation }: Props) {
               ))}
             </View>
 
+            <AppInput
+              label="Zoom meeting or webinar link *"
+              value={zoomLink}
+              onChangeText={setZoomLink}
+              autoCapitalize="none"
+              keyboardType="url"
+              placeholder="https://us06web.zoom.us/j/…"
+            />
             <AppInput label="Class title *" value={title} onChangeText={setTitle} autoCapitalize="sentences" />
             <AppInput label="Description (optional)" value={desc} onChangeText={setDesc} multiline autoCapitalize="sentences" />
             <AppInput label="Start time (UTC ISO) *" value={startsAt} onChangeText={setStartsAt} />

@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { initials } from '@/lib/initials';
 import { api } from '@/lib/instructor-api';
-import { clock, loadZoomSdk, type ZoomEmbeddedClient } from '@/lib/live';
+import { clock, fitInside, loadZoomSdk, type ZoomEmbeddedClient } from '@/lib/live';
 
 export interface MeetingHandle {
   /** Leave the meeting (this person only). */
@@ -20,8 +20,11 @@ type StageEvent = 'joined' | 'left' | 'error';
  * window). Joining is identified by `customerKey` (our user id), which Zoom echoes in the
  * participant webhooks used for attendance.
  */
-export const ZoomStage = forwardRef<MeetingHandle, { join: Extract<LiveJoin, { mode: 'ZOOM' }>; onEvent: (event: StageEvent, detail?: string) => void }>(
+export const ZoomStage = forwardRef<MeetingHandle, { join: Extract<LiveJoin, { mode: 'ZOOM' }>; onEvent: (event: StageEvent, detail?: string, code?: number) => void }>(
   function ZoomStage({ join, onEvent }, ref) {
+    /** The panel (or full screen) the meeting must fill. */
+    const box = useRef<HTMLDivElement>(null);
+    /** Zoom's own root: as large as what Zoom draws, scaled to fit `box`. */
     const root = useRef<HTMLDivElement>(null);
     const client = useRef<ZoomEmbeddedClient | null>(null);
     const onEventRef = useRef(onEvent);
@@ -36,17 +39,18 @@ export const ZoomStage = forwardRef<MeetingHandle, { join: Extract<LiveJoin, { m
     useEffect(() => {
       let disposed = false;
       const element = root.current;
-      if (!element) return;
-      const onConnection = (payload: { state?: string; reason?: string }) => {
+      const frame = box.current;
+      if (!element || !frame) return;
+      const onConnection = (payload: { state?: string; reason?: string; errorCode?: number }) => {
         if (payload.state === 'Closed') onEventRef.current('left');
-        if (payload.state === 'Fail') onEventRef.current('error', payload.reason);
+        if (payload.state === 'Fail') onEventRef.current('error', payload.reason, payload.errorCode);
       };
       void (async () => {
         const sdk = await loadZoomSdk(join.sdkVersion);
         if (disposed) return;
         const zoom = sdk.createClient();
         client.current = zoom;
-        const rect = element.getBoundingClientRect();
+        const rect = frame.getBoundingClientRect();
         await zoom.init({
           zoomAppRoot: element,
           language: 'en-US',
@@ -72,24 +76,43 @@ export const ZoomStage = forwardRef<MeetingHandle, { join: Extract<LiveJoin, { m
         });
         if (!disposed) onEventRef.current('joined');
       })().catch((error: unknown) => {
-        if (!disposed) onEventRef.current('error', (error as { reason?: string; message?: string })?.reason ?? (error as Error)?.message);
+        const failure = error as { reason?: string; message?: string; errorCode?: number } | null;
+        if (!disposed) onEventRef.current('error', failure?.reason ?? failure?.message, typeof failure?.errorCode === 'number' ? failure.errorCode : undefined);
       });
 
-      // Keep the video filling the panel when the window or layout changes.
-      const observer = new ResizeObserver(([entry]) => {
-        if (!entry || !client.current?.updateVideoOptions) return;
-        const { width, height } = entry.contentRect;
-        try {
-          client.current.updateVideoOptions({ viewSizes: { default: { width: Math.max(320, Math.floor(width)), height: Math.max(240, Math.floor(height) - 56) } } });
-        } catch {
-          // older SDKs: keep the first size
+      // 1. Ask Zoom to draw at the panel's size (sharpest video). Zoom ignores this while a
+      //    screen share is shown, and keeps its own size there.
+      // 2. Scale whatever Zoom drew to fill the panel / full screen, centred.
+      let lastAsked = '';
+      const fit = () => {
+        const width = Math.floor(frame.clientWidth);
+        const height = Math.floor(frame.clientHeight);
+        const asked = `${width}x${height}`;
+        if (asked !== lastAsked && client.current?.updateVideoOptions) {
+          lastAsked = asked;
+          try {
+            client.current.updateVideoOptions({ viewSizes: { default: { width: Math.max(320, width), height: Math.max(240, height - 56) } } });
+          } catch {
+            // older SDKs: keep the first size
+          }
         }
-      });
+        // Zoom's main view (its first element); open menus and pop-ups don't change the scale.
+        const main = element.firstElementChild as HTMLElement | null;
+        const drawn = main ? { width: main.offsetWidth, height: main.offsetHeight } : { width: element.scrollWidth, height: element.scrollHeight };
+        const { scale, x, y } = fitInside(drawn, { width, height });
+        element.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+      };
+      const observer = new ResizeObserver(() => fit());
+      observer.observe(frame);
       observer.observe(element);
+      // Zoom changes its layout without resizing our elements (share starts / stops, gallery):
+      // check its drawn size now and then.
+      const timer = window.setInterval(fit, 1000);
 
       return () => {
         disposed = true;
         observer.disconnect();
+        window.clearInterval(timer);
         const zoom = client.current;
         client.current = null;
         zoom?.off('connection-change', onConnection);
@@ -102,7 +125,11 @@ export const ZoomStage = forwardRef<MeetingHandle, { join: Extract<LiveJoin, { m
       };
     }, [join]);
 
-    return <div ref={root} className="zoom-root size-full overflow-hidden" />;
+    return (
+      <div ref={box} className="relative size-full overflow-hidden">
+        <div ref={root} className="zoom-root absolute left-0 top-0 h-max w-max origin-top-left" />
+      </div>
+    );
   },
 );
 
@@ -139,6 +166,8 @@ export const MockStage = forwardRef<
   }, [liveClassId]);
 
   const elapsed = startedAt ? (now - new Date(startedAt).getTime()) / 1000 : 0;
+  // Webinar attendees watch and listen; only the host (and panelists) speak and show video.
+  const viewOnly = join.format === 'WEBINAR' && !join.host;
   const tiles = [
     { name: hostName ?? t('instructor'), label: t('instructor'), speaking: true },
     { name: join.userName, label: join.host ? t('youHost') : t('you'), speaking: false },
@@ -147,7 +176,7 @@ export const MockStage = forwardRef<
   return (
     <div className="flex size-full flex-col bg-[#1d1726] text-white">
       <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs">
-        <span className="rounded-full bg-amber-400/90 px-2 py-0.5 font-semibold text-[#2f2340]">{t('badge')}</span>
+        <span className="rounded-full bg-amber-400/90 px-2 py-0.5 font-semibold text-[#2f2340]">{join.format === 'WEBINAR' ? t('badgeWebinar') : t('badge')}</span>
         <span className="tabular-nums text-white/80" aria-label={t('elapsed')}>{clock(elapsed)}</span>
       </div>
       <div className="grid flex-1 grid-cols-1 gap-3 p-3 sm:grid-cols-2">
@@ -163,6 +192,8 @@ export const MockStage = forwardRef<
         ))}
       </div>
       <div className="flex items-center justify-center gap-3 border-t border-white/10 p-3">
+        {viewOnly ? <p className="text-xs text-white/80">{t('webinarAttendee')}</p> : null}
+        {viewOnly ? null : (
         <button
           type="button"
           aria-pressed={mic}
@@ -172,6 +203,8 @@ export const MockStage = forwardRef<
         >
           {mic ? <Mic aria-hidden className="size-5" /> : <MicOff aria-hidden className="size-5" />}
         </button>
+        )}
+        {viewOnly ? null : (
         <button
           type="button"
           aria-pressed={cam}
@@ -181,6 +214,7 @@ export const MockStage = forwardRef<
         >
           {cam ? <Video aria-hidden className="size-5" /> : <VideoOff aria-hidden className="size-5" />}
         </button>
+        )}
       </div>
     </div>
   );

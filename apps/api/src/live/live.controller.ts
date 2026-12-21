@@ -1,8 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import {
+  DESKTOP_USER_AGENT_MARK,
   LIVE_LIMITS,
+  LIVE_ZOOM_LINK_MAX,
+  type LiveClient,
+  type ZoomLinkInfo,
+  LIVE_FORMATS,
   LIVE_REGISTRATION_MODES,
   type LiveRegistrationField,
   type LiveRegistrationInfo,
@@ -14,6 +19,7 @@ import {
   type LiveClassroom,
   type LiveClassroomState,
   type LiveClassSummary,
+  type LiveFormat,
   type LiveJoin,
   type LiveQuizChoices,
   type LiveQuizPaper,
@@ -31,6 +37,18 @@ import { csvLine, startCsv } from '../common/csv';
 import { QuizSubmitDto } from '../learning/dto';
 import { LiveService } from './live.service';
 
+/**
+ * Which app a request comes from: the mobile app sends x-gifs-client (android / ios); the
+ * desktop app adds GIFSDesktop/<version> to its user agent; anything else is the website.
+ * (A deterrent like the capture shield: a determined user could fake it, see docs/ZOOM-SETUP.md.)
+ */
+export function liveClientOf(clientHeader: string | undefined, userAgent: string | undefined): LiveClient {
+  const app = clientHeader?.trim().toLowerCase();
+  if (app === 'android' || app === 'ios') return app;
+  if (userAgent?.includes(DESKTOP_USER_AGENT_MARK)) return 'desktop';
+  return 'web';
+}
+
 const uuid = new ParseUUIDPipe();
 
 export class LiveClassDto {
@@ -39,6 +57,10 @@ export class LiveClassDto {
   /** ISO 8601 with offset, e.g. 2026-12-01T10:00:00+05:30. */
   @IsISO8601({ strict: true }) startsAt: string;
   @IsInt() @Min(LIVE_LIMITS.durationMinMin) @Max(LIVE_LIMITS.durationMinMax) durationMin: number;
+  /** The Zoom meeting/webinar link the instructor created in Zoom (required with real Zoom). */
+  @IsOptional() @IsString() @MaxLength(LIVE_ZOOM_LINK_MAX) zoomLink?: string;
+  /** Development mock only: MEETING (default) or WEBINAR. With Zoom, the pasted meeting decides. */
+  @IsOptional() @IsIn(LIVE_FORMATS) format?: LiveFormat;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsUUID() lessonId?: string | null;
   @IsOptional() @IsInt() @Min(1) @Max(100) completionPercent?: number;
   @IsOptional() @IsIn(LIVE_REGISTRATION_MODES) registrationMode?: LiveRegistrationMode;
@@ -48,8 +70,19 @@ export class LiveClassDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsISO8601({ strict: true }) registrationClosesAt?: string | null;
 }
 
+export class StartLiveClassDto {
+  /** Open the class even though Zoom couldn't say whether the meeting has started. */
+  @IsOptional() @IsBoolean() force?: boolean;
+}
+
+export class ZoomLinkCheckDto {
+  @IsString() @MinLength(1) @MaxLength(LIVE_ZOOM_LINK_MAX) zoomLink: string;
+}
+
 export class UpdateLiveClassDto {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(LIVE_LIMITS.titleMax) title?: string;
+  /** A new Zoom link (read from Zoom again; must be the same type: meeting or webinar). */
+  @IsOptional() @IsString() @MaxLength(LIVE_ZOOM_LINK_MAX) zoomLink?: string;
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(LIVE_LIMITS.descriptionMax) description?: string | null;
   @IsOptional() @IsISO8601({ strict: true }) startsAt?: string;
   @IsOptional() @IsInt() @Min(LIVE_LIMITS.durationMinMin) @Max(LIVE_LIMITS.durationMinMax) durationMin?: number;
@@ -130,14 +163,22 @@ export class LiveController {
     return this.live.listForCourse(user, id);
   }
 
+  @Post('instructor/courses/:id/live-classes/zoom-link')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @ApiOperation({ summary: 'Check a pasted Zoom link (read only): meeting or webinar, title, time, owning account' })
+  checkZoomLink(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: ZoomLinkCheckDto): Promise<ZoomLinkInfo> {
+    return this.live.checkLink(user, id, dto.zoomLink);
+  }
+
   @Post('instructor/courses/:id/live-classes')
-  @ApiOperation({ summary: 'Schedule a live class (creates the Zoom meeting; notifies enrolled learners)' })
+  @ApiOperation({ summary: 'Schedule a live class on a Zoom meeting/webinar created in Zoom (pasted link, read only); notifies enrolled learners' })
   create(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: LiveClassDto): Promise<LiveClassSummary> {
     return this.live.create(user, id, dto);
   }
 
   @Patch('instructor/live-classes/:id')
-  @ApiOperation({ summary: 'Edit or reschedule a live class (learners are told when the time changes)' })
+  @ApiOperation({ summary: 'Edit or reschedule a live class (keeps or moves its Zoom host; learners are told when the time changes)' })
   update(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: UpdateLiveClassDto): Promise<LiveClassSummary> {
     return this.live.update(user, id, dto);
   }
@@ -151,9 +192,14 @@ export class LiveController {
 
   @Post('instructor/live-classes/:id/start')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Start the class: learners can join; the caller becomes the Zoom host' })
-  start(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveClassSummary> {
-    return this.live.start(user, id);
+  @ApiOperation({
+    summary: 'Open the class so learners can join',
+    description:
+      'Pasted Zoom link: the instructor starts the meeting in their Zoom app first; the class opens only once Zoom reports it started ' +
+      '(409 ZOOM_MEETING_NOT_STARTED / ZOOM_MEETING_GONE; ZOOM_STATUS_UNKNOWN unless force). Read only: the meeting is never changed.',
+  })
+  start(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() body: StartLiveClassDto = {}): Promise<LiveClassSummary> {
+    return this.live.start(user, id, { force: body?.force === true });
   }
 
   @Post('instructor/live-classes/:id/end')
@@ -288,16 +334,26 @@ export class LiveController {
 
   @Get('learn/live-classes/:id')
   @ApiOperation({ summary: 'Open the classroom: class details, my role and watermark' })
-  classroom(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveClassroom> {
-    return this.live.classroom(user, id);
+  classroom(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Headers('x-gifs-client') app?: string,
+    @Headers('user-agent') userAgent?: string,
+  ): Promise<LiveClassroom> {
+    return this.live.classroom(user, id, liveClientOf(app, userAgent));
   }
 
   @Post('learn/live-classes/:id/join')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60_000, limit: 30 } })
-  @ApiOperation({ summary: 'Join payload for the in-page meeting (signature; ZAK for the host)' })
-  join(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveJoin> {
-    return this.live.join(user, id);
+  @ApiOperation({ summary: 'Join payload for the in-app meeting. Learners: desktop and Android apps only (LIVE_LEARNER_CLIENTS)' })
+  join(
+    @CurrentUser() user: AuthUser,
+    @Param('id', uuid) id: string,
+    @Headers('x-gifs-client') app?: string,
+    @Headers('user-agent') userAgent?: string,
+  ): Promise<LiveJoin> {
+    return this.live.join(user, id, liveClientOf(app, userAgent));
   }
 
   @SkipThrottle()

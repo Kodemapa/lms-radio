@@ -24,7 +24,16 @@
     "productName": "GIFS e-LMS",
     "directories": { "output": "release" },
     "files": ["dist/**", "package.json"],
-    "mac": { "hardenedRuntime": true, "category": "public.app-category.education" },
+    "mac": {
+      "hardenedRuntime": true,
+      "category": "public.app-category.education",
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Your camera is used in live classes when you turn on video.",
+        "NSMicrophoneUsageDescription": "Your microphone is used in live classes when you unmute."
+      }
+    },
     "win": { "target": "nsis" },
     "linux": { "target": "AppImage" }
   }

@@ -1188,6 +1188,12 @@ enum LiveProvider {
   MOCK
 }
 
+/// MEETING: a Zoom meeting. WEBINAR: a Zoom webinar (needs a host with the Webinars licence).
+enum LiveFormat {
+  MEETING
+  WEBINAR
+}
+
 enum LiveAttendanceSource {
   /// meeting.participant_joined / _left webhooks (customer_key = our user id).
   ZOOM
@@ -1231,9 +1237,19 @@ model LiveClass {
   durationMin          Int
   status               LiveClassStatus      @default(SCHEDULED)
   provider             LiveProvider
+  format               LiveFormat           @default(MEETING)
   /// Zoom meeting number and passcode. Never sent to the browser except inside a join payload.
-  zoomMeetingId        String?              @unique
+  /// Not unique: one recurring Zoom meeting may serve several classes.
+  zoomMeetingId        String?
   zoomPassword         String?
+  /// The Zoom link the instructor pasted (meeting created in Zoom, not by the LMS). Staff only.
+  zoomLink             String?
+  /// The configured Zoom account that owns the pasted meeting (its SDK app signs joins).
+  zoomAccountId        String?
+  /// Proof the LMS created the meeting: the Zoom host user id and creation time Zoom returned.
+  /// Every update, delete or end first reads the meeting back and goes ahead only if both match.
+  zoomHostId           String?
+  zoomCreatedAt        DateTime?
   completionPercent    Int                  @default(75)
   /// LMS-13: OFF = every enrolled learner may join; ENROLLED = enrolled learners must register;
   /// OPEN = anyone signed in may register (no enrolment needed), e.g. a public webinar.
@@ -1261,10 +1277,38 @@ model LiveClass {
   segments      LiveAttendanceSegment[]
   quizLaunches  LiveQuizLaunch[]
   registrations LiveRegistration[]
+  /// The Zoom host the class is booked on (none for classes scheduled before host booking).
+  booking       ZoomHostBooking?
 
   @@index([courseId, startsAt])
   @@index([status, startsAt])
   @@index([lessonId])
+  @@index([zoomMeetingId])
+}
+
+/// A live class's hold on one Zoom host (licensed user) for its time slot. A Zoom user can host
+/// one meeting or webinar at a time, so active bookings of a host never overlap: the API checks
+/// under a Redis lock and again inside a transaction holding a Postgres advisory lock.
+model ZoomHostBooking {
+  id            String     @id @default(uuid()) @db.Uuid
+  liveClassId   String     @unique @db.Uuid
+  /// Configured host key: host1 … host10, default (ZOOM_HOST_USER) or mock1 … (development).
+  hostKey       String
+  /// The Zoom user and account the meeting/webinar was created under (as configured then).
+  zoomUser      String
+  zoomAccountId String
+  format        LiveFormat
+  startsAt      DateTime
+  /// Scheduled end plus the changeover buffer (ZOOM_BOOKING_BUFFER_MIN).
+  endsAt        DateTime
+  /// Set when the class is cancelled or ends: the host is free again from then on.
+  releasedAt    DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+
+  @@index([hostKey, endsAt])
 }
 
 /// A learner's question in a live class and the instructor's answer.

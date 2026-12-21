@@ -10,27 +10,33 @@ import {
   type LiveJoin,
   type LiveTabMessage,
 } from '@obgyn/types';
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger, toast, Watermark } from '@obgyn/ui';
+import { Button, ProtectedSurface, Tabs, TabsContent, TabsList, TabsTrigger, toast } from '@obgyn/ui';
 import {
   ArrowLeft,
   CalendarClock,
   ClipboardList,
+  ExternalLink,
+  MonitorSmartphone,
   LogIn,
   LogOut,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   PhoneOff,
   Play,
   Users,
   WifiOff,
 } from 'lucide-react';
-import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '@/components/instructor/confirm-dialog';
+import { CubeLoader } from '@/components/layout/page-loader';
 import { Link } from '@/i18n/navigation';
 import { api } from '@/lib/instructor-api';
 import { clock, useLiveState, useServerClock } from '@/lib/live';
 import { AttendanceTable } from './attendance-table';
 import { HostQuizPanel } from './host-quiz-panel';
+import { fetchPaper, LiveQuiz } from './live-quiz';
 import { LiveStatusBadge } from './live-status';
 import { MockStage, ZoomStage, type MeetingHandle } from './meeting-stage';
 import { QaPanel } from './qa-panel';
@@ -38,9 +44,44 @@ import { errorMessage } from './schedule-dialog';
 
 type Phase = 'idle' | 'joining' | 'in' | 'left' | 'error';
 
-/** The quiz opens in its own tab, so the meeting here keeps running. */
-function quizUrl(locale: string, liveClassId: string, launchId: string) {
-  return `/${locale}/live/${liveClassId}/quiz/${launchId}`;
+interface DocumentPolicy {
+  allowsFeature(feature: string): boolean;
+}
+
+/**
+ * Camera and microphone are allowed only on /live pages (Permissions-Policy in next.config.ts),
+ * and a browser applies that header only when a page is loaded in full. Arriving here through
+ * an in-app link or a notification keeps the previous page's policy (camera=(), microphone=()),
+ * so Zoom could not open the camera or microphone. Reload the page once in that case.
+ * Only Chromium browsers enforce (and expose) the policy; elsewhere there is nothing to do.
+ */
+function useLivePagePolicy(liveClassId: string, host: boolean) {
+  useEffect(() => {
+    const doc = document as Document & { permissionsPolicy?: DocumentPolicy; featurePolicy?: DocumentPolicy };
+    const policy = doc.permissionsPolicy ?? doc.featurePolicy;
+    if (!policy) return;
+    // The host may also share their screen.
+    const needed = host ? ['camera', 'microphone', 'display-capture'] : ['camera', 'microphone'];
+    const key = `live-policy-reload:${liveClassId}`;
+    let blocked = false;
+    try {
+      blocked = needed.some((feature) => !policy.allowsFeature(feature));
+    } catch {
+      return;
+    }
+    try {
+      if (!blocked) {
+        sessionStorage.removeItem(key);
+        return;
+      }
+      // Reload once only: if the page still says no, a browser setting blocks it.
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      // Storage unavailable: still reload once (the second load has the right policy).
+    }
+    window.location.reload();
+  }, [liveClassId, host]);
 }
 
 /**
@@ -52,7 +93,6 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
   const t = useTranslations('Live');
   const tCommon = useTranslations('Common');
   const format = useFormatter();
-  const locale = useLocale();
   const host = data.role === 'HOST';
   const cls = data.liveClass;
   const { state, connected, fatal, refresh } = useLiveState(cls.id);
@@ -64,7 +104,11 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
   const [busy, setBusy] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [tab, setTab] = useState('qa');
+  /** Learner: the quiz open in the side panel, beside the meeting (same tab). */
+  const [quizLaunchId, setQuizLaunchId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useBigScreen();
   const stage = useRef<MeetingHandle>(null);
+  useLivePagePolicy(cls.id, host);
 
   // The quiz tab finds this tab by name (Return to Live Class) and messages it.
   useEffect(() => {
@@ -140,7 +184,8 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
     try {
       await api('POST', `instructor/live-classes/${cls.id}/start`);
       refresh();
-      await joinMeeting();
+      // A pasted Zoom link: the instructor hosts in their Zoom app ("Host in Zoom").
+      if (!cls.zoomLink) await joinMeeting();
     } catch (error) {
       toast.error(errorMessage(t, error, tCommon('genericError')));
     } finally {
@@ -228,6 +273,20 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {join ? (
+            <Button size="sm" variant="outline" onClick={() => setExpanded(true)}>
+              <Maximize2 aria-hidden className="size-4" />
+              {t('fullScreen')}
+            </Button>
+          ) : null}
+          {host && cls.zoomLink && status !== 'ENDED' && status !== 'CANCELLED' ? (
+            <Button asChild size="sm" variant="outline" title={t('hostInZoomHint')}>
+              <a href={cls.zoomLink} target="_blank" rel="noopener noreferrer">
+                <ExternalLink aria-hidden className="size-4" />
+                {t('hostInZoom')}
+              </a>
+            </Button>
+          ) : null}
           {phase === 'in' ? (
             <Button variant="outline" size="sm" onClick={() => void leaveMeeting()}>
               <LogOut aria-hidden className="size-4" />
@@ -249,12 +308,41 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)] lg:p-4">
+      <div
+        className={`grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:p-4 ${quizLaunchId ? 'lg:grid-cols-[minmax(0,1fr)_minmax(380px,560px)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]'}`}
+      >
         {/* Meeting */}
         <section
           aria-label={t('meetingLabel')}
-          className="relative flex min-h-[55vh] overflow-hidden rounded-3xl border border-border bg-[#1d1726] text-white lg:min-h-0"
+          className={
+            expanded
+              ? 'fixed inset-0 z-[70] flex overflow-hidden bg-[#1d1726] text-white'
+              : 'relative flex min-h-[55vh] overflow-hidden rounded-3xl border border-border bg-[#1d1726] text-white lg:min-h-0'
+          }
         >
+          {expanded ? (
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="absolute end-3 top-3 z-[75] flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-sm font-medium text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <Minimize2 aria-hidden className="size-4" />
+              {t('exitFullScreen')}
+            </button>
+          ) : null}
+          {/* CLAUDE.md rule 3: the moving user watermark over the meeting. For learners the
+              capture shield also blanks the meeting on screenshot keys, printing and when the
+              window is not active (audio keeps playing). A browser can't block an OS-level
+              screenshot or recording; the desktop and mobile apps do (rule 4). */}
+          <ProtectedSurface
+            className="flex size-full"
+            shield={!host}
+            watermarkLines={[
+              data.watermark.displayName,
+              `u:${data.watermark.userRef} s:${data.watermark.sessionRef}`,
+            ]}
+            shieldMessages={{ inactive: t('shieldInactive'), capture: t('shieldCapture'), print: t('shieldPrint') }}
+          >
           {join?.mode === 'ZOOM' ? (
             <ZoomStage ref={stage} join={join} onEvent={onStageEvent} />
           ) : null}
@@ -289,6 +377,7 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
                   <p className="text-sm text-white/75">
                     {host ? t('waitingHost') : t('waitingLearner')}
                   </p>
+                  {!data.canJoinHere ? <p className="text-sm font-medium text-amber-200">{t('appRequiredBody')}</p> : null}
                   {!host && cls.registrationMode !== 'OFF' ? (
                     <Link
                       href={`/live/${cls.id}/register`}
@@ -297,6 +386,12 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
                       {t('registration.manage')}
                     </Link>
                   ) : null}
+                </>
+              ) : status === 'LIVE' && !data.canJoinHere ? (
+                <>
+                  <MonitorSmartphone aria-hidden className="size-10 text-accent" />
+                  <p className="text-lg font-semibold">{t('appRequiredTitle')}</p>
+                  <p className="text-sm text-white/75">{t('appRequiredBody')}</p>
                 </>
               ) : status === 'LIVE' ? (
                 <>
@@ -336,21 +431,19 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
               )}
             </div>
           ) : null}
-          {phase === 'joining' && join ? (
-            <p
+          {/* Starting or joining: the meeting SDK downloads and connects, which takes a few
+              seconds. The global cube loader covers the panel until Zoom is on screen. */}
+          {phase === 'joining' || busy ? (
+            <div
               role="status"
-              className="pointer-events-none absolute inset-x-0 top-4 mx-auto w-fit rounded-full bg-black/60 px-3 py-1 text-sm"
+              aria-live="polite"
+              className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#1d1726]/95"
             >
-              {t('joining')}
-            </p>
+              <CubeLoader className="size-20" />
+              <p className="text-sm font-medium text-white/85">{join ? t('connecting') : t('joining')}</p>
+            </div>
           ) : null}
-          {/* CLAUDE.md rule 3: the moving user watermark over every protected view. */}
-          <Watermark
-            lines={[
-              data.watermark.displayName,
-              `u:${data.watermark.userRef} s:${data.watermark.sessionRef}`,
-            ]}
-          />
+          </ProtectedSurface>
         </section>
 
         {/* Side panel */}
@@ -358,7 +451,9 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
           aria-label={t('panelLabel')}
           className="flex min-h-[420px] flex-col overflow-hidden surface lg:min-h-0"
         >
-          {!host ? (
+          {!host && quizLaunchId ? (
+            <EmbeddedQuiz key={quizLaunchId} launchId={quizLaunchId} onClose={() => setQuizLaunchId(null)} />
+          ) : !host ? (
             <>
               <h2 className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-3 font-semibold">
                 <MessageSquare aria-hidden className="size-4 text-primary" />
@@ -447,11 +542,15 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
         </aside>
       </div>
 
-      {!host && activeQuiz && !activeQuiz.submitted ? (
+      {!host && activeQuiz && !activeQuiz.submitted && quizLaunchId !== activeQuiz.launchId ? (
         <QuizPrompt
           quiz={activeQuiz}
           now={now}
-          href={quizUrl(locale, cls.id, activeQuiz.launchId)}
+          onStart={() => {
+            // The quiz opens in the side panel: leave full screen so it can be seen.
+            setExpanded(false);
+            setQuizLaunchId(activeQuiz.launchId);
+          }}
         />
       ) : null}
 
@@ -468,12 +567,11 @@ export function Classroom({ data }: { data: LiveClassroomData }) {
 }
 
 /**
- * Learner: a quiz was launched. Start Quiz opens it in a new tab (named per launch, so a
- * second click returns to the same tab), so the meeting in this tab is never interrupted.
+ * Learner: a quiz was launched. Start Quiz opens it in the side panel, beside the meeting, in
+ * this same tab (the meeting and attendance keep running).
  */
-function QuizPrompt({ quiz, now, href }: { quiz: LiveActiveQuiz; now: number; href: string }) {
+function QuizPrompt({ quiz, now, onStart }: { quiz: LiveActiveQuiz; now: number; onStart: () => void }) {
   const t = useTranslations('Live.quizPrompt');
-  const [blocked, setBlocked] = useState(false);
   const [minimised, setMinimised] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const left = (new Date(quiz.closesAt).getTime() - now) / 1000;
@@ -494,19 +592,13 @@ function QuizPrompt({ quiz, now, href }: { quiz: LiveActiveQuiz; now: number; hr
     };
   }, [quiz.launchId, t]);
 
-  const open = () => {
-    // Not "noopener": the quiz tab uses window.opener to bring the learner back here.
-    const win = window.open(href, `elms-live-quiz-${quiz.launchId}`);
-    setBlocked(!win);
-  };
-
   if (left <= 0) return null;
   if (minimised) {
     return (
       <button
         type="button"
         onClick={() => setMinimised(false)}
-        className="fixed bottom-4 end-4 z-[60] flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xl"
+        className="fixed bottom-4 end-4 z-[80] flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-xl"
       >
         <ClipboardList aria-hidden className="size-4" />
         {t('pill', { time: clock(left) })}
@@ -519,7 +611,7 @@ function QuizPrompt({ quiz, now, href }: { quiz: LiveActiveQuiz; now: number; hr
       aria-modal="false"
       aria-labelledby="quiz-prompt-title"
       aria-describedby="quiz-prompt-body"
-      className="fixed bottom-4 end-4 z-[60] w-[min(92vw,380px)] rounded-3xl border border-primary/40 bg-card p-5 shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4"
+      className="fixed bottom-4 end-4 z-[80] w-[min(92vw,380px)] rounded-3xl border border-primary/40 bg-card p-5 shadow-2xl motion-safe:animate-in motion-safe:slide-in-from-bottom-4"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-accent-deep">
@@ -539,23 +631,79 @@ function QuizPrompt({ quiz, now, href }: { quiz: LiveActiveQuiz; now: number; hr
       <p id="quiz-prompt-body" className="mt-1 text-sm text-muted-foreground">
         {t('body', { count: quiz.questionCount, time: clock(left) })}
       </p>
-      <Button ref={button} size="lg" className="mt-4 w-full" onClick={open}>
+      <Button ref={button} size="lg" className="mt-4 w-full" onClick={onStart}>
         {t('start')}
       </Button>
-      {blocked ? (
-        <p role="alert" className="mt-2 text-sm">
-          {t('blocked')}{' '}
-          <a
-            href={href}
-            target={`elms-live-quiz-${quiz.launchId}`}
-            className="font-medium text-primary underline"
-          >
-            {t('openLink')}
-          </a>
-        </p>
+      <p className="mt-2 text-xs text-muted-foreground">{t('besideHint')}</p>
+    </div>
+  );
+}
+
+/** The quiz paper, loaded and shown in the classroom's side panel. */
+function EmbeddedQuiz({ launchId, onClose }: { launchId: string; onClose: () => void }) {
+  const t = useTranslations('Live.quizTab');
+  const tCommon = useTranslations('Common');
+  const [paper, setPaper] = useState<Awaited<ReturnType<typeof fetchPaper>> | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    void fetchPaper(launchId).then((loaded) => active && setPaper(loaded));
+    return () => {
+      active = false;
+    };
+  }, [launchId]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {paper === undefined ? (
+        <div role="status" className="m-auto flex flex-col items-center gap-3 p-6">
+          <CubeLoader className="size-16" />
+          <p className="text-sm text-muted-foreground">{tCommon('loading')}</p>
+        </div>
+      ) : paper === null ? (
+        <div className="m-auto flex flex-col items-center gap-3 p-6 text-center">
+          <p role="alert" className="text-sm">{t('loadFailed')}</p>
+          <Button size="sm" variant="outline" onClick={onClose}>{t('backToClass')}</Button>
+        </div>
       ) : (
-        <p className="mt-2 text-xs text-muted-foreground">{t('newTabHint')}</p>
+        <LiveQuiz initial={paper} embedded onClose={onClose} />
       )}
     </div>
   );
+}
+
+/**
+ * Full screen for the meeting: the meeting panel covers the window, and the browser goes full
+ * screen where it allows. Leaving the browser's full screen (Escape) leaves it here too.
+ */
+function useBigScreen(): [boolean, (on: boolean) => void] {
+  const [expanded, setExpandedState] = useState(false);
+
+  const set = useCallback((on: boolean) => {
+    setExpandedState(on);
+    try {
+      if (on && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined);
+      if (!on && document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+    } catch {
+      // Full screen not allowed: the panel still fills the window.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onChange = () => {
+      if (!document.fullscreenElement) setExpandedState(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.fullscreenElement) setExpandedState(false);
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [expanded]);
+
+  return [expanded, set];
 }

@@ -22,7 +22,12 @@
       }
     },
     "android": {
-      "package": "com.example.obgynelms"
+      "package": "com.example.obgynelms",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "plugins": [
       [
@@ -40,7 +45,8 @@
           "photosPermission": "Select de-identified images for your avatar or assignments."
         }
       ],
-      "expo-document-picker"
+      "expo-document-picker",
+      "./plugins/with-live-classes"
     ],
     "extra": {
       "apiUrl": "http://localhost:4000"

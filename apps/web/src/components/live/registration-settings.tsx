@@ -12,6 +12,7 @@ import { Button, Input, Label, Select, Textarea } from '@obgyn/ui';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { fromLocalInput, toLocalInput } from '@/lib/live';
+import { DateTimeField } from './date-time-field';
 
 export interface DraftField {
   key: string;
@@ -123,7 +124,7 @@ export function RegistrationSettings({
       {value.mode !== 'OFF' ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-2">
               <Label htmlFor="reg-capacity">{t('capacity')}</Label>
               <Input
                 id="reg-capacity"
@@ -136,15 +137,17 @@ export function RegistrationSettings({
                 onChange={(e) => set({ capacity: e.target.value })}
               />
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-2">
               <Label htmlFor="reg-closes">{t('closesAt')}</Label>
-              <Input
+              <DateTimeField
                 id="reg-closes"
-                type="datetime-local"
                 value={value.closesAt}
-                onChange={(e) => set({ closesAt: e.target.value })}
+                clearable
+                placeholder={t('closesAtEmpty')}
+                describedBy="reg-closes-hint"
+                onChange={(closesAt) => set({ closesAt })}
               />
-              <p className="text-xs text-muted-foreground">{t('closesAtHint')}</p>
+              <p id="reg-closes-hint" className="text-xs text-muted-foreground">{t('closesAtHint')}</p>
             </div>
           </div>
 

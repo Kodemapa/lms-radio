@@ -25,6 +25,7 @@ export function LiveClassList({ items, staff = false, showCourse = true }: { ite
           <li key={c.id} className={`flex flex-col gap-2 surface p-4 ${c.status === 'LIVE' ? 'ring-2 ring-red-500/40' : ''}`}>
             <div className="flex flex-wrap items-center gap-2">
               <LiveStatusBadge status={c.status} label={t(`status.${c.status}`)} />
+              {c.format === 'WEBINAR' ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t('format.WEBINAR')}</span> : null}
               {showCourse ? <span className="truncate text-xs text-muted-foreground">{c.courseTitle}</span> : null}
               {!staff && c.registered && c.registrationMode !== 'OFF' ? (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-success"><CheckCircle2 aria-hidden className="size-3.5" />{t('registration.registeredBadge')}</span>

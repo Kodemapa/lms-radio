@@ -742,24 +742,57 @@ async function main() {
     lessonsCreated += 2;
   }
 
-  // A live class tomorrow at 10:00 IST (development mock meeting: no Zoom credentials in
-  // seed environments). Instructors schedule real ones from the course's Live classes tab.
+  // A live class (meeting) tomorrow at 10:00 IST and a webinar at 16:00, as development mock
+  // classes booked on the mock hosts (no Zoom credentials in seed environments). Instructors
+  // schedule real ones from the course's Live classes tab; the API books real Zoom hosts then.
   const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const startsAt = new Date(`${tomorrow.toISOString().slice(0, 10)}T10:00:00+05:30`);
-  await prisma.liveClass.create({
-    data: {
-      courseId: course.id,
-      hostId: institute.id,
+  const day = tomorrow.toISOString().slice(0, 10);
+  const BUFFER_MIN = 10;
+  const liveClasses = [
+    {
       title: 'Live case discussion: first-trimester scan',
       description: 'Bring your questions on NT measurement and the 11–13+6 week scan. Ask in the Q&A panel during the class.',
-      startsAt,
+      startsAt: new Date(`${day}T10:00:00+05:30`),
       durationMin: 60,
-      provider: 'MOCK',
+      format: 'MEETING' as const,
+      hostKey: 'mock1',
     },
-  });
+    {
+      title: 'Webinar: CTG interpretation in labour',
+      description: 'A presentation followed by questions from the Q&A panel. Attendees watch and listen.',
+      startsAt: new Date(`${day}T16:00:00+05:30`),
+      durationMin: 90,
+      format: 'WEBINAR' as const,
+      hostKey: 'mock2',
+    },
+  ];
+  for (const live of liveClasses) {
+    await prisma.liveClass.create({
+      data: {
+        courseId: course.id,
+        hostId: institute.id,
+        title: live.title,
+        description: live.description,
+        startsAt: live.startsAt,
+        durationMin: live.durationMin,
+        provider: 'MOCK',
+        format: live.format,
+        booking: {
+          create: {
+            hostKey: live.hostKey,
+            zoomUser: `${live.hostKey.replace('mock', 'mock-host-')}@example.invalid`,
+            zoomAccountId: 'mock',
+            format: live.format,
+            startsAt: live.startsAt,
+            endsAt: new Date(live.startsAt.getTime() + (live.durationMin + BUFFER_MIN) * 60_000),
+          },
+        },
+      },
+    });
+  }
 
   console.log(
-    `Removed ${removed.count} old course(s). Seeded "${course.title}": ${MODULES.length} modules, ${classNo} classes, ${lessonsCreated} lessons, 1 live class.`,
+    `Removed ${removed.count} old course(s). Seeded "${course.title}": ${MODULES.length} modules, ${classNo} classes, ${lessonsCreated} lessons, ${liveClasses.length} live classes.`,
   );
 }
 

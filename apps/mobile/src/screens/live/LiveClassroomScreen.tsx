@@ -287,6 +287,16 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     <Screen>
       {error ? <Banner message={error} tone="destructive" /> : null}
 
+      {/* Learners watch only where screenshots and recording are blocked (desktop, Android). */}
+      {classroom.canJoinHere === false ? (
+        <Card tone="wash">
+          <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Join from the desktop or Android app</Text>
+          <Text style={[styles.meta, { color: palette.mutedForeground }]}>
+            To protect the class, it can be watched only in the GIFS desktop app (Windows, Mac) or the GIFS Android app, where
+            screenshots and screen recording are blocked. You can still post questions here.
+          </Text>
+        </Card>
+      ) : (
       <ZoomMeetingStage
         joinInfo={joinInfo}
         inMeeting={inMeeting}
@@ -295,7 +305,9 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
         watermark={classroom.watermark}
         onJoin={() => void handleJoin()}
         onLeave={() => void handleLeave()}
+        onZoomError={(reason) => setError(`Zoom couldn't open the class (${reason}). Try again.`)}
       />
+      )}
 
       {isHost ? (
         <Card tone="wash">

@@ -1,4 +1,5 @@
 import { AUTH_ERROR_CODES, TokenPairSchema, type TokenPair } from '@obgyn/types';
+import { Platform } from 'react-native';
 import { type z } from 'zod';
 import { API_URL } from '../config/env';
 import { clearTokens, getOrCreateDeviceId, loadTokens, saveTokens } from './auth-storage';
@@ -110,7 +111,9 @@ export async function apiRequest<T = void>(path: string, options: RequestOptions
   const { method = 'GET', body, auth = true, schema, timeoutMs = 20_000, signal } = options;
 
   const exec = async (accessToken: string | null) => {
-    const headers: Record<string, string> = {};
+    // Which app this is (android / ios): the API lets learners watch live classes only in apps
+    // that block screenshots and recording.
+    const headers: Record<string, string> = { 'X-GIFS-Client': Platform.OS };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
 

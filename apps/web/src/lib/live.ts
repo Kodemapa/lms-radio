@@ -14,8 +14,8 @@ export interface ZoomEmbeddedClient {
   init(options: Record<string, unknown>): Promise<unknown>;
   join(options: Record<string, unknown>): Promise<unknown>;
   leaveMeeting(): Promise<unknown>;
-  on(event: string, listener: (payload: { state?: string; reason?: string }) => void): void;
-  off(event: string, listener: (payload: { state?: string; reason?: string }) => void): void;
+  on(event: string, listener: (payload: { state?: string; reason?: string; errorCode?: number }) => void): void;
+  off(event: string, listener: (payload: { state?: string; reason?: string; errorCode?: number }) => void): void;
   updateVideoOptions?(options: Record<string, unknown>): unknown;
 }
 interface ZoomEmbeddedGlobal {
@@ -45,8 +45,47 @@ function loadScript(src: string): Promise<void> {
   });
 }
 
+/**
+ * Messages of the Zoom SDK's own usage tracking and log upload (SDK 6.10.5): Snowplow
+ * ("Snowplow: Status 0, will not retry.") and Laplace ("[Laplace] Tracker report failure
+ * (status 0)", and its log cleanup "[AutoCleanLogPlugin]"). They are logged as errors when those
+ * requests are blocked (private windows, tracking protection, ad blockers). The meeting is
+ * unaffected. Real meeting messages (e.g. "[useRenderVideo]", "[JBH]") are kept.
+ */
+const ZOOM_ANALYTICS_PREFIXES = ['Snowplow:', '[Laplace]', '[AutoCleanLogPlugin]'];
+
+export function isZoomAnalyticsNoise(args: unknown[]): boolean {
+  const first = args[0];
+  return typeof first === 'string' && ZOOM_ANALYTICS_PREFIXES.some((prefix) => first.startsWith(prefix));
+}
+
+let consoleFiltered = false;
+/** Drop only that message, so the console (and Next's error overlay in development) stays meaningful. */
+function filterZoomAnalyticsNoise(): void {
+  if (consoleFiltered || typeof console === 'undefined') return;
+  consoleFiltered = true;
+  for (const level of ['error', 'warn'] as const) {
+    const original = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      if (!isZoomAnalyticsNoise(args)) original(...args);
+    };
+  }
+}
+
+/**
+ * Scale that makes content of `content` size fit inside `box` (aspect kept), and the offsets
+ * that centre it. Zoom draws a received screen share at its own fixed size, ignoring the size
+ * we ask for, so the classroom scales the whole Zoom view to the panel or the full screen.
+ */
+export function fitInside(content: { width: number; height: number }, box: { width: number; height: number }): { scale: number; x: number; y: number } {
+  if (content.width <= 0 || content.height <= 0 || box.width <= 0 || box.height <= 0) return { scale: 1, x: 0, y: 0 };
+  const scale = Math.min(box.width / content.width, box.height / content.height, 4);
+  return { scale, x: Math.max(0, (box.width - content.width * scale) / 2), y: Math.max(0, (box.height - content.height * scale) / 2) };
+}
+
 export function loadZoomSdk(version: string): Promise<ZoomEmbeddedGlobal> {
   if (!/^\d+\.\d+\.\d+$/.test(version)) return Promise.reject(new Error('Bad Zoom SDK version'));
+  filterZoomAnalyticsNoise();
   sdkLoading ??= (async () => {
     const base = `${ZOOM_CDN}/${version}`;
     // Vendor libraries first, in order (the SDK expects them as globals).

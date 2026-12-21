@@ -74,11 +74,13 @@ export function LiveClassesTab({ course, canEdit }: { course: InstructorCourse; 
         <div className="flex flex-wrap items-center gap-2">
           <LiveStatusBadge status={c.status} label={t(`status.${c.status}`)} />
           {c.provider === 'MOCK' ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">{t('mockBadge')}</span> : null}
+          {c.format === 'WEBINAR' ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t('format.WEBINAR')}</span> : null}
         </div>
         <p className="truncate font-semibold">{c.title}</p>
         <p className="text-sm text-muted-foreground">
           {when(c)} · {t('form.minutes', { count: c.durationMin })}
           {c.lessonTitle ? ` · ${t('linkedLesson', { title: c.lessonTitle })}` : ''}
+          {c.zoomHost ? ` · ${t('zoomHost', { host: c.zoomHost })}` : ''}
         </p>
         {c.status === 'CANCELLED' && c.cancelReason ? <p className="text-sm text-muted-foreground">{t('cancelledBecause', { reason: c.cancelReason })}</p> : null}
         {c.registrationMode !== 'OFF' ? (

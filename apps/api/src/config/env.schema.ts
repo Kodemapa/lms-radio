@@ -1,5 +1,6 @@
 import { IceServerSchema, MAX_SIGNED_URL_TTL_SECONDS } from '@obgyn/types';
 import { z } from 'zod';
+import { parseZoomHosts, type ZoomHostConfig } from '../live/zoom-hosts';
 
 const bool = z.enum(['true', 'false']).transform((value) => value === 'true');
 const optionalText = z.string().trim().min(1).optional().or(z.literal('').transform(() => undefined));
@@ -89,14 +90,42 @@ export const EnvSchema = z
      * Webhook secret token: verifies meeting.* events (attendance). Secrets stay in the API.
      */
     LIVE_PROVIDER: z.enum(['auto', 'zoom', 'mock']).default('auto'),
+    /**
+     * How a class gets its Zoom meeting. link (default): the instructor creates the meeting or
+     * webinar in Zoom and pastes its link; the LMS only reads it (GET) and never creates,
+     * changes, ends or deletes anything in Zoom. create: the older mode in which the LMS books
+     * a host and creates the meeting itself (kept, switched off).
+     */
+    LIVE_ZOOM_SOURCE: z.enum(['link', 'create']).default('link'),
+    /**
+     * Where learners may watch a live class: only apps that block screenshots and screen
+     * recording (desktop app: content protection; Android: FLAG_SECURE). Comma-separated from
+     * web, desktop, android, ios. Course staff may join anywhere. Default: desktop,android.
+     */
+    LIVE_LEARNER_CLIENTS: z
+      .string()
+      .default('desktop,android')
+      .transform((value, ctx) => {
+        const list = [...new Set(value.split(',').map((v) => v.trim().toLowerCase()).filter(Boolean))];
+        const bad = list.filter((v) => !['web', 'desktop', 'android', 'ios'].includes(v));
+        if (bad.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `unknown client(s): ${bad.join(', ')} (use web, desktop, android, ios)` });
+        return list as ('web' | 'desktop' | 'android' | 'ios')[];
+      }),
     ZOOM_ACCOUNT_ID: optionalText,
     ZOOM_CLIENT_ID: optionalText,
     ZOOM_CLIENT_SECRET: optionalText,
     ZOOM_SDK_KEY: optionalText,
     ZOOM_SDK_SECRET: optionalText,
     ZOOM_WEBHOOK_SECRET_TOKEN: optionalText,
-    /** The licensed Zoom user (email or user id) that hosts every class. */
+    /**
+     * Older single-host setting: the licensed Zoom user that hosts every class. Ignored once
+     * ZOOM_HOST_1_USER … are set (several hosts; see src/live/zoom-hosts.ts).
+     */
     ZOOM_HOST_USER: optionalText,
+    /** Minutes kept free on a host after each class (overruns, changeover). */
+    ZOOM_BOOKING_BUFFER_MIN: z.coerce.number().int().min(0).max(120).default(10),
+    /** Development only: how many stand-in hosts the mock provider books when none is configured. */
+    ZOOM_MOCK_HOSTS: z.coerce.number().int().min(1).max(10).default(3),
     /** Meeting SDK for Web version loaded by the classroom page (Zoom CDN). */
     ZOOM_SDK_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).default('6.10.5'),
     ZOOM_API_BASE_URL: z.string().url().default('https://api.zoom.us/v2'),
@@ -178,12 +207,6 @@ export const EnvSchema = z
         if (!env[key]) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: 'required when SMTP_HOST is set' });
       }
     }
-    const zoomKeys = ['ZOOM_ACCOUNT_ID', 'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET', 'ZOOM_SDK_KEY', 'ZOOM_SDK_SECRET', 'ZOOM_WEBHOOK_SECRET_TOKEN', 'ZOOM_HOST_USER'] as const;
-    if (env.LIVE_PROVIDER === 'zoom') {
-      for (const key of zoomKeys) {
-        if (!env[key]) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: 'required when LIVE_PROVIDER=zoom' });
-      }
-    }
     if (env.NODE_ENV === 'production' && env.LIVE_PROVIDER === 'mock') {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['LIVE_PROVIDER'], message: 'the mock meeting is for development only' });
     }
@@ -228,15 +251,23 @@ export const EnvSchema = z
     }
   });
 
-export type Env = z.output<typeof EnvSchema>;
+export type Env = z.output<typeof EnvSchema> & {
+  /** Zoom hosts from ZOOM_HOST_<n>_* (or the single ZOOM_HOST_USER), parsed by validateEnv. */
+  ZOOM_HOSTS?: ZoomHostConfig[];
+};
 
 export function validateEnv(raw: Record<string, unknown>): Env {
   const result = EnvSchema.safeParse(raw);
-  if (!result.success) {
-    const details = result.error.issues
-      .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
-      .join('\n');
-    throw new Error(`Invalid environment configuration:\n${details}`);
+  const issues = result.success ? [] : result.error.issues.map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`);
+  const zoom = parseZoomHosts(raw);
+  issues.push(...zoom.issues.map((issue) => `  - ${issue.path}: ${issue.message}`));
+  if (result.success && result.data.LIVE_PROVIDER === 'zoom' && !zoom.hosts.some((h) => h.account)) {
+    issues.push(
+      zoom.hosts.length === 0
+        ? '  - ZOOM_HOST_1_USER: at least one Zoom host is required when LIVE_PROVIDER=zoom'
+        : '  - ZOOM_ACCOUNT_ID: no Zoom host has complete app credentials (account id, client id/secret, SDK key/secret, webhook secret token)',
+    );
   }
-  return result.data;
+  if (!result.success || issues.length) throw new Error(`Invalid environment configuration:\n${issues.join('\n')}`);
+  return { ...result.data, ZOOM_HOSTS: zoom.hosts };
 }

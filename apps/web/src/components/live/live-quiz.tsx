@@ -16,7 +16,7 @@ import { errorMessage } from './schedule-dialog';
 const RETURN_AFTER_MS = 4000;
 
 /** Uncached read of the paper (the result must show right after submitting). */
-async function fetchPaper(launchId: string): Promise<LiveQuizPaper | null> {
+export async function fetchPaper(launchId: string): Promise<LiveQuizPaper | null> {
   const res = await bffFetch(`/api/proxy/learn/quiz-launches/${launchId}`).catch(() => null);
   return res?.ok ? LiveQuizPaperSchema.parse(await res.json()) : null;
 }
@@ -29,12 +29,14 @@ function post(message: LiveTabMessage) {
 }
 
 /**
- * The live quiz, in its own tab (the classroom tab keeps the meeting and its attendance
- * heartbeat running). Answers survive a reload; at 0:00 they are submitted automatically.
- * After submitting, the learner is sent back to the classroom tab where the browser allows
- * (window.opener + window.close); Return to Live Class does the same by hand.
+ * The live quiz. Answers survive a reload; at 0:00 they are submitted automatically.
+ *
+ * `embedded` (the web classroom): shown in the classroom's side panel, beside the meeting, in
+ * the same tab; "Back to the class" calls `onClose`.
+ * Otherwise (its own page, e.g. an old link): after submitting, the learner is sent back to the
+ * classroom tab where the browser allows (window.opener + window.close).
  */
-export function LiveQuiz({ initial }: { initial: LiveQuizPaper }) {
+export function LiveQuiz({ initial, embedded = false, onClose }: { initial: LiveQuizPaper; embedded?: boolean; onClose?: () => void }) {
   const t = useTranslations('Live.quizTab');
   const tLive = useTranslations('Live');
   const tExam = useTranslations('Exam');
@@ -58,7 +60,7 @@ export function LiveQuiz({ initial }: { initial: LiveQuizPaper }) {
   const [returnFailed, setReturnFailed] = useState(false);
   /** Opened from the classroom (Start Quiz), so we can switch back to it. Known after mount. */
   const [hasOpener, setHasOpener] = useState(false);
-  useEffect(() => setHasOpener(!!window.opener), []);
+  useEffect(() => setHasOpener(!embedded && !!window.opener), [embedded]);
   const submitted = useRef(!!initial.result);
   const left = (new Date(paper.closesAt).getTime() - now) / 1000;
 
@@ -71,6 +73,10 @@ export function LiveQuiz({ initial }: { initial: LiveQuizPaper }) {
   }, [answers, storageKey]);
 
   const returnToClass = useCallback(() => {
+    if (embedded) {
+      onClose?.();
+      return;
+    }
     post({ type: 'return-to-class', liveClassId: paper.liveClassId });
     const opener = window.opener as Window | null;
     let openerAlive = false;
@@ -84,7 +90,7 @@ export function LiveQuiz({ initial }: { initial: LiveQuizPaper }) {
     window.close();
     // Still here (opened by hand, or the browser kept it): explain how to get back.
     window.setTimeout(() => setReturnFailed(true), 400);
-  }, [paper.liveClassId]);
+  }, [paper.liveClassId, embedded, onClose]);
 
   const submit = useCallback(async () => {
     if (submitted.current) return;
@@ -138,11 +144,11 @@ export function LiveQuiz({ initial }: { initial: LiveQuizPaper }) {
   const result = paper.result;
 
   return (
-    <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4 md:p-6">
+    <div className={embedded ? 'relative flex w-full flex-col gap-4 p-3' : 'relative mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4 md:p-6'}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-accent-deep">{t('kicker', { title: paper.liveClassTitle })}</p>
-          <h1 className="text-2xl font-bold">{paper.title}</h1>
+          {embedded ? <h2 className="text-xl font-bold">{paper.title}</h2> : <h1 className="text-2xl font-bold">{paper.title}</h1>}
           <p className="text-sm text-muted-foreground">{tExam('passMark', { percent: paper.passPercent })}</p>
         </div>
         {!result && !paper.closed ? (
@@ -218,10 +224,10 @@ export function LiveQuiz({ initial }: { initial: LiveQuizPaper }) {
       <div className="flex flex-col items-start gap-2 border-t border-border pt-4">
         <Button variant={result || paper.closed ? 'default' : 'outline'} onClick={returnToClass}>
           <Undo2 aria-hidden className="size-4" />
-          {t('return')}
+          {embedded ? t('backToClass') : t('return')}
         </Button>
         {result && hasOpener ? <p className="text-sm text-muted-foreground">{t('returningSoon')}</p> : null}
-        {returnFailed ? (
+        {embedded ? null : returnFailed ? (
           <p role="status" className="text-sm">
             {t('returnFailed')}{' '}
             <a href={`/${locale}/live/${paper.liveClassId}`} className="font-medium text-primary underline">{t('openClassHere')}</a>

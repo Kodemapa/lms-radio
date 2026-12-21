@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ProtectedSurface } from '../../components/ProtectedSurface';
 import { AppButton, Badge } from '../../components/ui';
 import { spacing, usePalette } from '../../theme/tokens';
+import { NativeZoomSession } from './NativeZoomSession';
 
 interface Props {
   joinInfo: LiveJoin | null;
@@ -14,12 +15,14 @@ interface Props {
   watermark: WatermarkPayload;
   onJoin: () => void;
   onLeave: () => void;
+  /** The native Zoom session failed (authorisation, wrong passcode, network…). */
+  onZoomError?: (reason: string) => void;
 }
 
 /**
- * Protected native stage for live classes.
- * Supports server MOCK mode natively and isolates the ZOOM SDK integration point
- * so @zoom/meetingsdk-react-native can be plugged in when Zoom SDK binaries are configured.
+ * Protected native stage for live classes. MOCK mode is simulated here; in ZOOM mode the
+ * meeting or webinar opens in Zoom's native meeting screen (NativeZoomSession) and this
+ * stage shows its status underneath.
  */
 export function ZoomMeetingStage({
   joinInfo,
@@ -29,11 +32,24 @@ export function ZoomMeetingStage({
   watermark,
   onJoin,
   onLeave,
+  onZoomError,
 }: Props) {
   const palette = usePalette();
+  const webinar = joinInfo?.format === 'WEBINAR';
 
   return (
     <ProtectedSurface watermark={watermark} style={styles.stage}>
+      {inMeeting && joinInfo?.mode === 'ZOOM' ? (
+        <NativeZoomSession
+          join={joinInfo}
+          onJoined={() => undefined}
+          onLeft={onLeave}
+          onError={(reason) => {
+            onZoomError?.(reason);
+            onLeave();
+          }}
+        />
+      ) : null}
       <View style={styles.inner}>
         <View style={styles.topBar}>
           <Badge
@@ -41,13 +57,15 @@ export function ZoomMeetingStage({
               inMeeting
                 ? joinInfo?.mode === 'MOCK'
                   ? 'MOCK SESSION ACTIVE'
-                  : 'ZOOM MEETING CONNECTED'
+                  : webinar
+                    ? 'ZOOM WEBINAR CONNECTED'
+                    : 'ZOOM MEETING CONNECTED'
                 : classStatus
             }
             tone={inMeeting ? 'success' : classStatus === 'LIVE' ? 'primary' : 'neutral'}
           />
           {joinInfo?.mode === 'ZOOM' ? (
-            <Badge label={`Zoom #${joinInfo.meetingNumber}`} tone="neutral" />
+            <Badge label={`${webinar ? 'Webinar' : 'Zoom'} #${joinInfo.meetingNumber}`} tone="neutral" />
           ) : null}
         </View>
 

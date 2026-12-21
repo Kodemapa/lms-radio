@@ -3222,7 +3222,20 @@
     "form": {
       "newTitle": "Schedule a live class",
       "editTitle": "Edit live class",
-      "intro": "Learners join inside the LMS. Times are in your own time zone.",
+      "intro": "Create the meeting or webinar in Zoom first, then paste its link here. Learners watch it inside the GIFS desktop and Android apps. Times are in your own time zone.",
+      "zoomLink": "Zoom meeting or webinar link",
+      "zoomLinkHint": "Copy the invite link from the Zoom app or zoom.us. The LMS only reads it: nothing in Zoom is changed. Learners never see the link.",
+      "checkLink": "Check link",
+      "checkingLink": "Checking…",
+      "linkFound": "Found in Zoom: {format} · {account}",
+      "linkMock": "Link accepted (development mock: not checked with Zoom).",
+      "linkZoomTime": "Zoom time: {when}",
+      "linkWarnings": {
+        "WAITING_ROOM": "The waiting room is on in Zoom: you'll need to admit each learner. Turn it off for this meeting in Zoom to let them straight in.",
+        "NO_FIXED_TIME": "This Zoom meeting has no fixed time. Set the class time below.",
+        "IN_PAST": "Zoom's time for this meeting has passed. Check the link, or set the class time below."
+      },
+      "formatFromZoom": "Set by the Zoom link (meeting or webinar).",
       "title": "Title",
       "description": "What the class covers (optional)",
       "startsAt": "Starts",
@@ -3238,8 +3251,18 @@
       "invalid": "Check the title, start time and length.",
       "schedule": "Schedule class",
       "save": "Save changes",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "format": "Type",
+      "formatHint": {
+        "MEETING": "Everyone can speak and share video. Uses a Zoom meeting licence.",
+        "WEBINAR": "You present; learners watch, listen and ask questions in the Q&A panel. Needs a Zoom host with the Webinars licence."
+      },
+      "formatFixed": "The type can’t be changed after scheduling. Cancel and schedule again to change it."
     },
+    "hostInZoom": "Host in Zoom",
+    "hostInZoomHint": "Start the meeting in your Zoom app. Learners watch it here, in the desktop and Android apps.",
+    "appRequiredTitle": "Watch this class in the GIFS app",
+    "appRequiredBody": "To protect the class, it can be watched only in the GIFS desktop app (Windows, Mac) or the GIFS Android app, where screenshots and screen recording are blocked. You can still post questions here.",
     "toast": {
       "scheduled": "Class scheduled. Enrolled learners were notified.",
       "updated": "Class updated.",
@@ -3259,7 +3282,23 @@
       "QUIZ_IS_EXAM": "Timed exams can't be launched in a live class.",
       "TOO_FAST": "You're sending questions too quickly. Wait a few seconds.",
       "QUIZ_CLOSED": "Time is up: this quiz has closed.",
-      "ALREADY_SUBMITTED": "You've already submitted this quiz."
+      "ALREADY_SUBMITTED": "You've already submitted this quiz.",
+      "ZOOM_NO_HOST_FREE": "Every Zoom host that can run this class is already booked at that time. Pick another time, or shorten an overlapping class.",
+      "ZOOM_NO_SUITABLE_HOST": "No Zoom host is licensed for this class (webinar licence or capacity). Ask an administrator to add one.",
+      "ZOOM_HOST_BUSY": "The class is live and its Zoom host is booked right after it, so it can’t be extended that far.",
+      "ZOOM_HOST_MISSING": "The Zoom host this class was booked on is no longer configured. Ask an administrator.",
+      "ZOOM_AVAILABILITY_UNVERIFIED": "We couldn't check the Zoom hosts' own calendars, so the class wasn't booked (nothing in Zoom was changed). Try again in a few minutes, or ask an administrator.",
+      "ZOOM_LINK_INVALID": "That isn't a Zoom meeting or webinar link. Copy the invite link from Zoom (it looks like https://zoom.us/j/12345678901).",
+      "ZOOM_LINK_REQUIRED": "Paste the Zoom link of the meeting or webinar you created in Zoom.",
+      "ZOOM_LINK_NOT_FOUND": "Zoom has no meeting or webinar with this link in the Zoom accounts the LMS uses. Check the link, and that it was created in one of those accounts.",
+      "ZOOM_REGISTRATION_ON": "Registration is on for this meeting in Zoom. Turn it off in Zoom (the LMS handles registration), then check the link again.",
+      "ZOOM_AUTH_REQUIRED": "This meeting only lets people signed in to Zoom join. Turn off \"Only authenticated users can join\" for it in Zoom, then check the link again.",
+      "ZOOM_FORMAT_CHANGED": "The new link is a different type (meeting or webinar). Cancel this class and schedule a new one instead.",
+      "ZOOM_ACCOUNT_MISSING": "The Zoom account this class's meeting belongs to is no longer set up in the LMS. Ask an administrator.",
+      "LIVE_APP_REQUIRED": "Live classes can be watched only in the GIFS desktop or Android app.",
+      "ZOOM_HOST_RECURRING_NO_TIME": "No Zoom host could be booked: the free host has a recurring Zoom meeting or webinar with no fixed time, which could start at any moment, so the class wasn't booked (nothing in Zoom was changed). Ask an administrator to give it a fixed schedule in Zoom or to add a Zoom user for the LMS.",
+      "ZOOM_NOT_OURS": "Zoom reports that this meeting wasn't created by the LMS, so it was left unchanged. Cancel this class and schedule a new one.",
+      "ZOOM_MEETING_GONE": "This class's Zoom meeting no longer exists. Cancel this class and schedule a new one."
     },
     "attendance": {
       "open": "Attendance",
@@ -3301,6 +3340,26 @@
     "rejoin": "Rejoin",
     "joining": "Joining…",
     "joinHint": "Your browser may ask to use your microphone and camera.",
+    "connecting": "Connecting to the meeting…",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Exit full screen",
+    "shieldInactive": "The class is hidden while this window is not active. Audio keeps playing.",
+    "shieldCapture": "Screenshots and screen recording are not allowed. Click to continue.",
+    "shieldPrint": "Printing is not allowed.",
+    "picker": {
+      "choose": "Choose date and time",
+      "title": "Choose date and time",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "time": "Time",
+      "hour": "Hour",
+      "minute": "Minute",
+      "period": "AM or PM",
+      "am": "AM",
+      "pm": "PM",
+      "clear": "Clear",
+      "ok": "OK"
+    },
     "joinFailed": "Couldn't join the meeting. Try again.",
     "zoomError": "Couldn't join the meeting ({reason}). Try again.",
     "cancelledTitle": "This class was cancelled",
@@ -3315,7 +3374,9 @@
       "muteMic": "Mute microphone",
       "unmuteMic": "Unmute microphone",
       "stopVideo": "Stop video",
-      "startVideo": "Start video"
+      "startVideo": "Start video",
+      "badgeWebinar": "Development mock webinar",
+      "webinarAttendee": "Webinar: you’re watching. Ask questions in the Q&A panel."
     },
     "qa": {
       "listLabel": "Questions",
@@ -3376,13 +3437,13 @@
       "start": "Start Quiz",
       "later": "Later",
       "pill": "Quiz running · {time} · Open",
-      "newTabHint": "Opens in a new tab. The class keeps playing here.",
-      "blocked": "Your browser blocked the new tab.",
-      "openLink": "Open the quiz",
+      "besideHint": "Opens beside the class. The class keeps playing.",
       "submittedToast": "Quiz submitted: you scored {score}%."
     },
     "quizTab": {
       "kicker": "Live quiz · {title}",
+      "backToClass": "Back to Q&A",
+      "loadFailed": "The quiz couldn't be loaded. Try again.",
       "timeLeftLabel": "Time left",
       "submit": "Submit quiz",
       "submitting": "Submitting…",
@@ -3464,6 +3525,7 @@
         "unlimited": "Unlimited",
         "closesAt": "Registration closes",
         "closesAtHint": "Leave empty to keep registration open until the class ends.",
+        "closesAtEmpty": "When the class ends",
         "questions": "Questions",
         "questionsHint": "Learners' name and email come from their account. Add anything else you need, e.g. hospital or training level.",
         "question": "Question {n}",
@@ -3500,7 +3562,12 @@
         "yes": "Yes",
         "no": "No"
       }
-    }
+    },
+    "format": {
+      "MEETING": "Meeting",
+      "WEBINAR": "Webinar"
+    },
+    "zoomHost": "Host: {host}"
   },
   "Payments": {
     "title": "Payments",

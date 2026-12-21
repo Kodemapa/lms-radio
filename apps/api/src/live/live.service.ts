@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   attendanceWindow,
@@ -20,12 +21,15 @@ import {
   type LiveClassroom,
   type LiveClassroomState,
   type LiveClassSummary,
+  type LiveFormat,
+  type LiveClient,
   type LiveJoin,
   type LiveRegistrationField,
   type LiveRegistrationInfo,
   type LiveRegistrationsReport,
   LiveRegistrationFieldsSchema,
   maskEmail,
+  parseZoomLink,
   registrationBlock,
   seatsLeft,
   validateApplicationAnswers,
@@ -36,6 +40,7 @@ import {
   type LiveQuizResults,
   type NotificationKind,
   type QuizResult,
+  type ZoomLinkInfo,
 } from '@obgyn/types';
 import { type Prisma } from '@prisma/client';
 import { ACTIVE_ENROLLMENT } from '../common/enrollment';
@@ -52,7 +57,9 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LiveAttendanceService } from './live-attendance.service';
 import { LiveBus } from './live-bus';
-import { ZoomClient } from './zoom.client';
+import { type CalendarCheck, SlotTaken, ZoomBookingService } from './zoom-booking.service';
+import { type ZoomHostConfig } from './zoom-hosts';
+import { type LinkedMeetingStatus, type LinkedZoomMeeting, type OwnedZoomMeeting, type ZoomMeeting, ZoomCalendarUnknownError, ZoomClient, ZoomNotOursError } from './zoom.client';
 
 /** A long-poll re-reads the class version this often (changes made by another API process). */
 const RECHECK_MS = 3_000;
@@ -60,6 +67,8 @@ const RECHECK_MS = 3_000;
 const QUESTION_COOLDOWN_MS = 5_000;
 /** Learner list: classes that ended up to this long ago. */
 const PAST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+/** Zoom's meeting.started opens a scheduled class only if it starts within this of now. */
+const START_MATCH_MS = 2 * 60 * 60 * 1000;
 /** A class may be scheduled at most this far in the past (clock skew, "start now"). */
 const SCHEDULE_PAST_TOLERANCE_MS = 5 * 60 * 1000;
 
@@ -67,6 +76,7 @@ const CLASS_INCLUDE = {
   course: { select: { id: true, title: true, slug: true, status: true, instructorId: true } },
   lesson: { select: { id: true, title: true } },
   host: { select: { displayName: true } },
+  booking: { select: { hostKey: true, zoomUser: true, zoomAccountId: true } },
 } satisfies Prisma.LiveClassInclude;
 type ClassRow = Prisma.LiveClassGetPayload<{ include: typeof CLASS_INCLUDE }>;
 
@@ -106,6 +116,7 @@ export class LiveService {
     private readonly mail: MailService,
     private readonly audit: AuditService,
     private readonly config: AppConfigService,
+    private readonly bookings: ZoomBookingService,
   ) {}
 
   // ---- Access ---------------------------------------------------------------------------
@@ -164,6 +175,7 @@ export class LiveService {
       durationMin: cls.durationMin,
       status: cls.status,
       provider: cls.provider,
+      format: cls.format,
       lessonId: cls.lessonId,
       lessonTitle: cls.lesson?.title ?? null,
       completionPercent: cls.completionPercent,
@@ -203,6 +215,134 @@ export class LiveService {
     if (findFetalSexDeterminationText(text).length > 0) throw new BadRequestException({ code: 'PCPNDT_BLOCKED' });
   }
 
+  // ---- Zoom hosts --------------------------------------------------------------------------
+
+  /**
+   * The Zoom host a class's meeting lives on: the user and account it was created under (as
+   * booked), with that account's current credentials. Classes from before host booking use the
+   * single configured host.
+   */
+  private hostFor(cls: ClassRow): ZoomHostConfig {
+    const booking = cls.booking;
+    if (!booking) {
+      const legacy = this.zoom.readyHosts()[0];
+      if (!legacy) throw new ServiceUnavailableException({ code: 'ZOOM_NOT_CONFIGURED' });
+      return legacy;
+    }
+    const configured = this.zoom.host(booking.hostKey);
+    if (cls.provider === 'MOCK' && configured) return configured;
+    const account =
+      (configured?.account?.accountId === booking.zoomAccountId ? configured.account : null) ??
+      this.zoom.hosts().find((h) => h.account?.accountId === booking.zoomAccountId)?.account ??
+      null;
+    if (!configured && !account) throw ZoomBookingService.missingHost(booking.hostKey);
+    return {
+      ...(configured ?? { key: booking.hostKey, label: booking.hostKey, formats: [cls.format], meetingCapacity: null, webinarCapacity: null }),
+      user: booking.zoomUser,
+      account,
+    };
+  }
+
+  /** Staff lists: which host the class is booked on (pasted links: which Zoom account). */
+  private hostLabel(cls: ClassRow): string | null {
+    if (LiveService.linked(cls)) return this.zoom.accounts().find((a) => a.account.accountId === cls.zoomAccountId)?.label ?? null;
+    const key = cls.booking?.hostKey;
+    return key ? (this.zoom.host(key)?.label ?? key) : null;
+  }
+
+  /**
+   * The class uses a meeting the instructor created in Zoom (pasted link), or the development
+   * mock without a booking. The LMS never writes to Zoom for these: no update, delete or end.
+   */
+  private static linked(cls: { booking: unknown; zoomLink: string | null }): boolean {
+    return !cls.booking || cls.zoomLink !== null;
+  }
+
+  /** New classes: pasted Zoom links (default), or the older mode where the LMS creates meetings. */
+  private get linkMode(): boolean {
+    return (this.config.get('LIVE_ZOOM_SOURCE') ?? 'link') === 'link';
+  }
+
+  /** Learners may join only from these clients (staff anywhere). */
+  private learnerClients(): LiveClient[] {
+    return this.config.get('LIVE_LEARNER_CLIENTS') ?? ['desktop', 'android'];
+  }
+
+  /** Staff extras for lists: host/account label and the pasted link. */
+  private staffExtras(cls: ClassRow): Partial<LiveClassSummary> {
+    return { zoomHost: this.hostLabel(cls), zoomLink: cls.zoomLink };
+  }
+
+  /** Read a pasted link: the meeting in one of the configured Zoom accounts (GET only). */
+  private async readLink(link: string): Promise<{ link: string; meeting: LinkedZoomMeeting }> {
+    const parsed = parseZoomLink(link);
+    if (!parsed) throw new BadRequestException({ code: 'ZOOM_LINK_INVALID' });
+    return { link: link.trim(), meeting: await this.zoom.findLinkedMeeting(parsed.meetingNumber) };
+  }
+
+  /** The class's columns for a pasted meeting. */
+  private static linkColumns(link: string, meeting: LinkedZoomMeeting) {
+    return {
+      zoomLink: link,
+      zoomMeetingId: meeting.meetingNumber,
+      zoomPassword: meeting.password,
+      zoomAccountId: meeting.account.accountId,
+      zoomHostId: null,
+      zoomCreatedAt: null,
+    };
+  }
+
+  /** The class's Zoom meeting with the ownership record the LMS kept when it created it. */
+  private owned(cls: ClassRow): OwnedZoomMeeting {
+    return { id: cls.zoomMeetingId ?? '', hostId: cls.zoomHostId, createdAt: cls.zoomCreatedAt };
+  }
+
+  /** Ownership record of a meeting the LMS just created (saved with the class). */
+  private static meetingColumns(meeting: ZoomMeeting) {
+    return { zoomMeetingId: meeting.id, zoomPassword: meeting.password, zoomHostId: meeting.hostId, zoomCreatedAt: meeting.createdAt };
+  }
+
+  /**
+   * Real Zoom: before a host is booked, read its own Zoom calendar (GET only) and skip it if
+   * anything scheduled outside the LMS overlaps the slot, or if the calendar can't be read.
+   */
+  private calendarCheck(provider: 'ZOOM' | 'MOCK'): CalendarCheck | undefined {
+    if (provider !== 'ZOOM') return undefined;
+    return async (host, slot) => {
+      try {
+        return (await this.zoom.calendarClash(host, slot, this.bookings.bufferMs(), (entries) => this.ourMeetings(entries))) ? 'busy' : 'free';
+      } catch (error) {
+        if (error instanceof ZoomCalendarUnknownError) {
+          this.logger.warn(`Not booking Zoom ${host.key}: its calendar could not be verified (${error.message})`);
+          return error.floating ? 'floating' : 'unknown';
+        }
+        throw error;
+      }
+    };
+  }
+
+  /**
+   * Which calendar entries are meetings the LMS created: same Zoom id and the same creation
+   * time it recorded (a reused id with another creation time is not ours). Only ids are queried;
+   * nothing about the other entries is stored.
+   */
+  private async ourMeetings(entries: { id: string; createdAt: Date | null }[]): Promise<Set<string>> {
+    if (entries.length === 0) return new Set();
+    const rows = await this.prisma.liveClass.findMany({
+      where: { zoomMeetingId: { in: entries.map((e) => e.id) } },
+      select: { zoomMeetingId: true, zoomCreatedAt: true },
+    });
+    const recorded = new Map(rows.map((r) => [r.zoomMeetingId, r.zoomCreatedAt?.getTime() ?? null]));
+    return new Set(entries.filter((e) => e.createdAt && recorded.get(e.id) === e.createdAt.getTime()).map((e) => e.id));
+  }
+
+  /** Learners join webinars with a stand-in address (Zoom requires one; we don't share theirs). */
+  private webinarEmail(userId: string): string {
+    const host = new URL(this.config.get('APP_URL') ?? 'http://localhost').hostname.replace(/^www\./, '');
+    const domain = host.includes('.') ? host : 'example.invalid';
+    return `learner-${userId.replace(/-/g, '').slice(0, 16)}@${domain}`;
+  }
+
   // ---- Instructor: scheduling -------------------------------------------------------------
 
   async listForCourse(user: AuthUser, courseId: string): Promise<LiveClassList> {
@@ -220,6 +360,7 @@ export class LiveService {
           openQuestionCount: r._count.questions,
           registrationCount: r._count.registrations,
           registrationFields: readRegistrationFields(r.registrationFields),
+          ...this.staffExtras(r),
         }),
       ),
     };
@@ -244,6 +385,7 @@ export class LiveService {
           openQuestionCount: r._count.questions,
           registrationCount: r._count.registrations,
           registrationFields: readRegistrationFields(r.registrationFields),
+          ...this.staffExtras(r),
         }),
       ),
     };
@@ -257,7 +399,37 @@ export class LiveService {
     return lessonId;
   }
 
+  /**
+   * "Check link" in the schedule dialog: what Zoom says about the pasted meeting or webinar
+   * (title, type, time, owning account), read with GET only. Nothing is saved.
+   */
+  async checkLink(user: AuthUser, courseId: string, link: string): Promise<ZoomLinkInfo> {
+    await this.permissions.assert(user, courseId, 'edit');
+    const parsed = parseZoomLink(link);
+    if (!parsed) throw new BadRequestException({ code: 'ZOOM_LINK_INVALID' });
+    if (this.zoom.provider() === 'MOCK') {
+      return { meetingNumber: parsed.meetingNumber, format: parsed.webinarHint ? 'WEBINAR' : 'MEETING', topic: null, startsAt: null, durationMin: null, account: null, warnings: [], mock: true };
+    }
+    const { meeting } = await this.readLink(link);
+    const warnings: ZoomLinkInfo['warnings'] = [];
+    if (meeting.instant) warnings.push('INSTANT');
+    if (meeting.waitingRoom) warnings.push('WAITING_ROOM');
+    if (!meeting.startsAt) warnings.push('NO_FIXED_TIME');
+    else if (meeting.startsAt.getTime() + (meeting.durationMin ?? 0) * 60_000 < Date.now()) warnings.push('IN_PAST');
+    return {
+      meetingNumber: meeting.meetingNumber,
+      format: meeting.format,
+      topic: meeting.topic,
+      startsAt: meeting.startsAt?.toISOString() ?? null,
+      durationMin: meeting.durationMin,
+      account: meeting.accountLabel,
+      warnings,
+      mock: false,
+    };
+  }
+
   async create(user: AuthUser, courseId: string, input: LiveClassInput): Promise<LiveClassSummary> {
+    if (this.linkMode) return this.createFromLink(user, courseId, input);
     await this.permissions.assert(user, courseId, 'edit');
     const startsAt = new Date(input.startsAt);
     if (startsAt.getTime() < Date.now() - SCHEDULE_PAST_TOLERANCE_MS) throw new BadRequestException({ code: 'START_IN_PAST' });
@@ -268,8 +440,80 @@ export class LiveService {
     // Validate everything before Zoom: a rejected form must not leave a meeting behind.
     const registration = this.registrationSettings(input);
     const provider = this.zoom.provider();
-    const meeting =
-      provider === 'ZOOM' ? await this.zoom.createMeeting({ topic: title, agenda: description, startsAt, durationMin: input.durationMin }) : null;
+    const format: LiveFormat = input.format ?? 'MEETING';
+    const zoomInput = { topic: title, agenda: description, startsAt, durationMin: input.durationMin };
+    // A free host licensed for this format, booked for the slot (and the Zoom meeting created on it).
+    const { host, result: created } = await this.bookings.book(
+      { format, startsAt, durationMin: input.durationMin, expected: registration.registrationCapacity, provider },
+      this.zoom.bookableHosts(provider),
+      {
+        create: async (h): Promise<ZoomMeeting | null> => (provider === 'ZOOM' ? this.zoom.create(h, format, zoomInput) : null),
+        save: (tx, h, meeting, slot) =>
+          tx.liveClass.create({
+            data: {
+              courseId,
+              lessonId,
+              hostId: user.userId,
+              title,
+              description,
+              startsAt,
+              durationMin: input.durationMin,
+              provider,
+              format,
+              ...(meeting ? LiveService.meetingColumns(meeting) : {}),
+              completionPercent: input.completionPercent ?? LIVE_LIMITS.defaultCompletionPercent,
+              ...registration,
+              booking: {
+                create: { hostKey: h.key, zoomUser: h.user, zoomAccountId: h.account?.accountId ?? 'mock', format, startsAt: slot.startsAt, endsAt: slot.endsAt },
+              },
+            },
+            include: CLASS_INCLUDE,
+          }),
+        undo: async (h, meeting) => {
+          if (meeting) await this.zoom.remove(h, format, meeting);
+        },
+        checkCalendar: this.calendarCheck(provider),
+      },
+    );
+    await this.audit.log({
+      actorId: user.userId,
+      action: 'live.schedule',
+      resource: 'live_class',
+      resourceId: created.id,
+      metadata: { courseId, provider, format, zoomHost: host.key },
+    });
+    await this.tellLearners(created, 'LIVE_CLASS_SCHEDULED');
+    return this.summary(created, this.staffExtras(created));
+  }
+
+  /**
+   * Schedule a class on a meeting or webinar the instructor created in Zoom (pasted link). The
+   * LMS reads the meeting (GET) to learn its type, passcode and account, then saves the class
+   * and tells the learners. Nothing in Zoom is created, changed or booked.
+   */
+  private async createFromLink(user: AuthUser, courseId: string, input: LiveClassInput): Promise<LiveClassSummary> {
+    await this.permissions.assert(user, courseId, 'edit');
+    const startsAt = new Date(input.startsAt);
+    if (startsAt.getTime() < Date.now() - SCHEDULE_PAST_TOLERANCE_MS) throw new BadRequestException({ code: 'START_IN_PAST' });
+    const title = input.title.trim();
+    const description = input.description?.trim() || null;
+    this.screen(`${title}\n${description ?? ''}`);
+    const lessonId = await this.checkLesson(courseId, input.lessonId);
+    const registration = this.registrationSettings(input);
+    const provider = this.zoom.provider();
+    let format: LiveFormat = input.format ?? 'MEETING';
+    let zoom = {};
+    if (provider === 'ZOOM') {
+      if (!input.zoomLink) throw new BadRequestException({ code: 'ZOOM_LINK_REQUIRED' });
+      const { link, meeting } = await this.readLink(input.zoomLink);
+      format = meeting.format;
+      zoom = LiveService.linkColumns(link, meeting);
+    } else if (input.zoomLink) {
+      // Development mock: keep the link for display; nothing is checked.
+      const parsed = parseZoomLink(input.zoomLink);
+      if (!parsed) throw new BadRequestException({ code: 'ZOOM_LINK_INVALID' });
+      zoom = { zoomLink: input.zoomLink.trim() };
+    }
     const created = await this.prisma.liveClass.create({
       data: {
         courseId,
@@ -280,16 +524,22 @@ export class LiveService {
         startsAt,
         durationMin: input.durationMin,
         provider,
-        zoomMeetingId: meeting?.id ?? null,
-        zoomPassword: meeting?.password ?? null,
+        format,
+        ...zoom,
         completionPercent: input.completionPercent ?? LIVE_LIMITS.defaultCompletionPercent,
         ...registration,
       },
       include: CLASS_INCLUDE,
     });
-    await this.audit.log({ actorId: user.userId, action: 'live.schedule', resource: 'live_class', resourceId: created.id, metadata: { courseId, provider } });
+    await this.audit.log({
+      actorId: user.userId,
+      action: 'live.schedule',
+      resource: 'live_class',
+      resourceId: created.id,
+      metadata: { courseId, provider, format, source: 'link' },
+    });
     await this.tellLearners(created, 'LIVE_CLASS_SCHEDULED');
-    return this.summary(created);
+    return this.summary(created, this.staffExtras(created));
   }
 
   async update(user: AuthUser, id: string, input: Partial<LiveClassInput>): Promise<LiveClassSummary> {
@@ -309,49 +559,156 @@ export class LiveService {
     const lessonId = input.lessonId === undefined ? cls.lessonId : await this.checkLesson(cls.courseId, input.lessonId);
     const durationMin = input.durationMin ?? cls.durationMin;
     const registration = this.registrationSettings(input, cls);
-    if (cls.provider === 'ZOOM' && cls.zoomMeetingId) {
-      await this.zoom.updateMeeting(cls.zoomMeetingId, { topic: title, agenda: description, startsAt, durationMin });
+    const data = {
+      title,
+      description,
+      startsAt,
+      durationMin,
+      lessonId,
+      completionPercent: input.completionPercent ?? cls.completionPercent,
+      ...registration,
+      version: { increment: 1 },
+    } satisfies Prisma.LiveClassUncheckedUpdateInput;
+    const zoomInput = { topic: title, agenda: description, startsAt, durationMin };
+    if (LiveService.linked(cls)) {
+      // Pasted link: only the LMS record changes. A new link is read from Zoom (GET) first.
+      let zoom = {};
+      if (input.zoomLink !== undefined && input.zoomLink.trim() !== (cls.zoomLink ?? '')) {
+        if (cls.status === 'LIVE') throw new ConflictException({ code: 'CLASS_LIVE' });
+        if (cls.provider === 'ZOOM') {
+          const { link, meeting } = await this.readLink(input.zoomLink);
+          if (meeting.format !== cls.format) throw new BadRequestException({ code: 'ZOOM_FORMAT_CHANGED', format: meeting.format });
+          zoom = LiveService.linkColumns(link, meeting);
+        } else {
+          if (!parseZoomLink(input.zoomLink)) throw new BadRequestException({ code: 'ZOOM_LINK_INVALID' });
+          zoom = { zoomLink: input.zoomLink.trim() };
+        }
+      }
+      const saved = await this.prisma.liveClass.update({ where: { id }, data: { ...data, ...zoom }, include: CLASS_INCLUDE });
+      this.bus.notify(id);
+      await this.audit.log({ actorId: user.userId, action: 'live.update', resource: 'live_class', resourceId: id, metadata: { timeChanged, linkChanged: Object.keys(zoom).length > 0 } });
+      if (timeChanged && cls.status === 'SCHEDULED') await this.tellLearners(saved, 'LIVE_CLASS_RESCHEDULED');
+      return this.summary(saved, this.staffExtras(saved));
     }
-    const updated = await this.prisma.liveClass.update({
-      where: { id },
-      data: {
-        title,
-        description,
-        startsAt,
-        durationMin,
-        lessonId,
-        completionPercent: input.completionPercent ?? cls.completionPercent,
-        ...registration,
-        version: { increment: 1 },
-      },
-      include: CLASS_INCLUDE,
-    });
+    const updated =
+      timeChanged && cls.booking
+        ? await this.rebook(cls, zoomInput, data, registration.registrationCapacity)
+        : await (async () => {
+            if (cls.provider === 'ZOOM' && cls.zoomMeetingId) await this.zoom.update(this.hostFor(cls), cls.format, this.owned(cls), zoomInput);
+            return this.prisma.liveClass.update({ where: { id }, data, include: CLASS_INCLUDE });
+          })();
     this.bus.notify(id);
     await this.audit.log({ actorId: user.userId, action: 'live.update', resource: 'live_class', resourceId: id, metadata: { timeChanged } });
     if (timeChanged && cls.status === 'SCHEDULED') await this.tellLearners(updated, 'LIVE_CLASS_RESCHEDULED');
-    return this.summary(updated);
+    return this.summary(updated, this.staffExtras(updated));
+  }
+
+  /**
+   * New time for a booked class: keep its host if that host is free then, otherwise move the
+   * class to another free, suitable host (a new Zoom meeting there; the old one is deleted).
+   * Learners always join through the LMS, so a new meeting number changes nothing for them.
+   */
+  private async rebook(
+    cls: ClassRow,
+    zoomInput: { topic: string; agenda: string | null; startsAt: Date; durationMin: number },
+    data: Prisma.LiveClassUncheckedUpdateInput,
+    expected: number | null,
+  ): Promise<ClassRow> {
+    const host = this.hostFor(cls);
+    const slot = this.bookings.window(zoomInput.startsAt, zoomInput.durationMin);
+    const checkCalendar = this.calendarCheck(cls.provider);
+    let unverified = false;
+    let floating = false;
+    const kept = await this.bookings
+      .withHostLock(host.key, async () => {
+        if (!(await this.bookings.isFree(host.key, slot, cls.id))) return null;
+        if (checkCalendar) {
+          const calendar = await checkCalendar(host, slot);
+          unverified = calendar === 'unknown';
+          floating = calendar === 'floating';
+          if (calendar !== 'free') return null;
+        }
+        if (cls.provider === 'ZOOM' && cls.zoomMeetingId) await this.zoom.update(host, cls.format, this.owned(cls), zoomInput);
+        return this.prisma.$transaction(async (tx) => {
+          await this.bookings.confirmFree(tx, host.key, slot, cls.id);
+          await tx.zoomHostBooking.update({ where: { liveClassId: cls.id }, data: { startsAt: slot.startsAt, endsAt: slot.endsAt } });
+          return tx.liveClass.update({ where: { id: cls.id }, data, include: CLASS_INCLUDE });
+        });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof SlotTaken) return null;
+        throw error;
+      });
+    if (kept && kept !== 'busy') return kept;
+    // A live class can't change hosts: its meeting is running.
+    if (cls.status === 'LIVE') throw new ConflictException({ code: 'ZOOM_HOST_BUSY' });
+    const { result } = await this.bookings.book(
+      { format: cls.format, startsAt: zoomInput.startsAt, durationMin: zoomInput.durationMin, expected, provider: cls.provider, liveClassId: cls.id, excludeHostKeys: [host.key], unverified, floating },
+      this.zoom.bookableHosts(cls.provider),
+      {
+        create: async (h): Promise<ZoomMeeting | null> => (cls.provider === 'ZOOM' ? this.zoom.create(h, cls.format, zoomInput) : null),
+        save: async (tx, h, meeting, booked) => {
+          await tx.zoomHostBooking.update({
+            where: { liveClassId: cls.id },
+            data: { hostKey: h.key, zoomUser: h.user, zoomAccountId: h.account?.accountId ?? 'mock', startsAt: booked.startsAt, endsAt: booked.endsAt },
+          });
+          return tx.liveClass.update({
+            where: { id: cls.id },
+            data: { ...data, ...(meeting ? LiveService.meetingColumns(meeting) : {}) },
+            include: CLASS_INCLUDE,
+          });
+        },
+        undo: async (h, meeting) => {
+          if (meeting) await this.zoom.remove(h, cls.format, meeting);
+        },
+        checkCalendar,
+      },
+    );
+    if (cls.provider === 'ZOOM' && cls.zoomMeetingId) {
+      await this.zoom.remove(host, cls.format, this.owned(cls)).catch((error: unknown) => this.logger.warn(`Could not delete the old Zoom meeting: ${String(error)}`));
+    }
+    return result;
   }
 
   async cancel(user: AuthUser, id: string, reason: string | undefined): Promise<LiveClassSummary> {
     const { cls } = await this.asStaff(user, id, 'edit');
     if (cls.status !== 'SCHEDULED') throw new ConflictException({ code: cls.status === 'LIVE' ? 'CLASS_LIVE' : 'CLASS_CLOSED' });
-    if (cls.provider === 'ZOOM' && cls.zoomMeetingId) await this.zoom.deleteMeeting(cls.zoomMeetingId);
+    if (cls.provider === 'ZOOM' && cls.zoomMeetingId && !LiveService.linked(cls)) {
+      // A meeting Zoom says the LMS didn't create is left alone; the class is still cancelled here.
+      await this.zoom.remove(this.hostFor(cls), cls.format, this.owned(cls)).catch(async (error: unknown) => {
+        if (!(error instanceof ZoomNotOursError)) throw error;
+        await this.audit.log({ actorId: user.userId, action: 'live.zoom_not_ours', resource: 'live_class', resourceId: id, metadata: { step: 'cancel' } });
+      });
+    }
+    const cancelledAt = new Date();
     const updated = await this.prisma.liveClass.update({
       where: { id },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason?.trim() || null, version: { increment: 1 } },
+      data: { status: 'CANCELLED', cancelledAt, cancelReason: reason?.trim() || null, version: { increment: 1 } },
       include: CLASS_INCLUDE,
     });
+    await this.bookings.release(id, cancelledAt);
     this.bus.notify(id);
     await this.audit.log({ actorId: user.userId, action: 'live.cancel', resource: 'live_class', resourceId: id });
     await this.tellLearners(updated, 'LIVE_CLASS_CANCELLED');
     return this.summary(updated);
   }
 
-  /** The instructor starts the class (and becomes the Zoom host). */
-  async start(user: AuthUser, id: string): Promise<LiveClassSummary> {
+  /**
+   * The instructor opens the class: learners are told and can join. With a pasted link the
+   * instructor hosts in their Zoom app; otherwise they become the Zoom host in the LMS.
+   */
+  async start(user: AuthUser, id: string, opts: { force?: boolean } = {}): Promise<LiveClassSummary> {
     const { cls } = await this.asStaff(user, id, 'edit');
     if (cls.status === 'LIVE') return this.summary(cls);
     if (cls.status !== 'SCHEDULED') throw new ConflictException({ code: 'CLASS_CLOSED' });
+    // Pasted link: the instructor starts the meeting in their Zoom app first. The class opens
+    // (and learners are told) only once Zoom reports the meeting running.
+    if (cls.provider === 'ZOOM' && cls.zoomLink !== null) {
+      const status = await this.linkedStatus(cls, true);
+      if (status === 'waiting') throw new ConflictException({ code: 'ZOOM_MEETING_NOT_STARTED' });
+      if (status === 'gone') throw new ConflictException({ code: 'ZOOM_MEETING_GONE' });
+      if (status === 'unknown' && !opts.force) throw new ConflictException({ code: 'ZOOM_STATUS_UNKNOWN' });
+    }
     const updated = await this.prisma.liveClass.update({
       where: { id },
       data: { status: 'LIVE', startedAt: new Date(), hostId: user.userId, version: { increment: 1 } },
@@ -366,8 +723,12 @@ export class LiveService {
   async end(user: AuthUser, id: string): Promise<LiveClassSummary> {
     const { cls } = await this.asStaff(user, id, 'edit');
     if (cls.status !== 'LIVE') throw new ConflictException({ code: 'CLASS_NOT_LIVE' });
-    if (cls.provider === 'ZOOM' && cls.zoomMeetingId) {
-      await this.zoom.endMeeting(cls.zoomMeetingId).catch((error: unknown) => this.logger.warn(`Could not end Zoom meeting: ${String(error)}`));
+    // Pasted links: the instructor ends the meeting in Zoom; the LMS only closes the class.
+    if (cls.provider === 'ZOOM' && cls.zoomMeetingId && !LiveService.linked(cls)) {
+      const meetingId = cls.zoomMeetingId;
+      await Promise.resolve()
+        .then(() => this.zoom.end(this.hostFor(cls), cls.format, { ...this.owned(cls), id: meetingId }))
+        .catch((error: unknown) => this.logger.warn(`Could not end Zoom meeting: ${String(error)}`));
     }
     const ended = await this.finish(cls, new Date());
     await this.audit.log({ actorId: user.userId, action: 'live.end', resource: 'live_class', resourceId: id });
@@ -381,6 +742,8 @@ export class LiveService {
       data: { status: 'ENDED', endedAt, version: { increment: 1 } },
     });
     if (count === 0) return this.load(cls.id);
+    // The host is free again (classes often end early or a little late).
+    await this.bookings.release(cls.id, endedAt);
     await this.prisma.liveQuizLaunch.updateMany({ where: { liveClassId: cls.id, closedAt: null }, data: { closedAt: endedAt } });
     const ended = await this.load(cls.id);
     await this.attendance.finalize(ended);
@@ -594,37 +957,81 @@ export class LiveService {
 
   // ---- Classroom ----------------------------------------------------------------------------
 
-  async classroom(user: AuthUser, id: string): Promise<LiveClassroom> {
+  /** Is a pasted-link class's Zoom meeting running? Read only (GET); see ZoomClient. */
+  private async linkedStatus(cls: ClassRow, fresh = false): Promise<LinkedMeetingStatus> {
+    const account = this.zoom.accountById(cls.zoomAccountId);
+    if (!account) throw new ServiceUnavailableException({ code: 'ZOOM_ACCOUNT_MISSING' });
+    if (!cls.zoomMeetingId) throw new ConflictException({ code: 'NO_MEETING' });
+    return this.zoom.linkedMeetingStatus(account, cls.format, cls.zoomMeetingId, fresh);
+  }
+
+  async classroom(user: AuthUser, id: string, client: LiveClient = 'web'): Promise<LiveClassroom> {
     const { cls, role } = await this.asMember(user, id);
     const me = await this.prisma.user.findUniqueOrThrow({ where: { id: user.userId }, select: { displayName: true } });
+    const staff = allows(role, 'grade');
     return {
-      liveClass: this.summary(cls),
-      role: allows(role, 'grade') ? 'HOST' : 'ATTENDEE',
+      liveClass: this.summary(cls, allows(role, 'view') ? { zoomLink: cls.zoomLink } : {}),
+      role: staff ? 'HOST' : 'ATTENDEE',
       me: { displayName: me.displayName },
       watermark: { displayName: me.displayName, userRef: user.userId.slice(0, 8), sessionRef: user.sessionId.slice(0, 8) },
+      canJoinHere: role !== null || this.learnerClients().includes(client),
     };
   }
 
-  /** Join payload for the in-page meeting. Learners can join once the instructor has started. */
-  async join(user: AuthUser, id: string): Promise<LiveJoin> {
+  /**
+   * Join payload for the in-app meeting. Learners can join once the class has started, and
+   * only from an app that blocks screenshots and recording (LIVE_LEARNER_CLIENTS; staff anywhere).
+   */
+  async join(user: AuthUser, id: string, client: LiveClient = 'web'): Promise<LiveJoin> {
     const { cls, role } = await this.asMember(user, id);
+    if (role === null && !this.learnerClients().includes(client)) {
+      throw new ForbiddenException({ code: 'LIVE_APP_REQUIRED', clients: this.learnerClients() });
+    }
     if (cls.status === 'CANCELLED' || cls.status === 'ENDED') throw new ConflictException({ code: 'CLASS_CLOSED' });
     if (cls.status !== 'LIVE') throw new ConflictException({ code: 'CLASS_NOT_LIVE' });
     const me = await this.prisma.user.findUniqueOrThrow({ where: { id: user.userId }, select: { displayName: true } });
     const zoomHost = cls.hostId === user.userId && allows(role, 'edit');
     await this.audit.log({ actorId: user.userId, action: 'live.join', resource: 'live_class', resourceId: id, metadata: { host: zoomHost } });
-    if (cls.provider === 'MOCK') return { mode: 'MOCK', userName: me.displayName, host: zoomHost };
+    if (cls.provider === 'MOCK') return { mode: 'MOCK', format: cls.format, userName: me.displayName, host: zoomHost };
     if (!cls.zoomMeetingId) throw new ConflictException({ code: 'NO_MEETING' });
+    if (cls.zoomLink !== null) {
+      // Pasted link: everyone joins as a participant; the instructor hosts in their Zoom app.
+      const account = this.zoom.accountById(cls.zoomAccountId);
+      if (!account) throw new ServiceUnavailableException({ code: 'ZOOM_ACCOUNT_MISSING' });
+      // Joining before the host has started (or after they ended) only gets a Zoom error, so
+      // the classroom waits and retries instead. 'unknown' doesn't block: Zoom decides.
+      const status = await this.linkedStatus(cls);
+      if (status === 'waiting') throw new ConflictException({ code: 'ZOOM_MEETING_NOT_STARTED' });
+      if (status === 'gone') throw new ConflictException({ code: 'ZOOM_MEETING_GONE' });
+      const { sdkKey, signature } = this.zoom.accountSignature(account, cls.zoomMeetingId);
+      return {
+        mode: 'ZOOM',
+        format: cls.format,
+        sdkKey,
+        signature,
+        meetingNumber: cls.zoomMeetingId,
+        password: cls.zoomPassword ?? '',
+        userName: me.displayName.slice(0, 60),
+        // Webinars require an email; attendees get a stand-in address (theirs is never sent).
+        userEmail: cls.format === 'WEBINAR' ? this.webinarEmail(user.userId) : '',
+        zak: null,
+        customerKey: user.userId,
+        sdkVersion: this.zoom.sdkVersion,
+      };
+    }
+    const host = this.hostFor(cls);
     return {
       mode: 'ZOOM',
-      sdkKey: this.zoom.sdkKey,
-      signature: this.zoom.signature(cls.zoomMeetingId, zoomHost),
+      format: cls.format,
+      sdkKey: this.zoom.sdkKey(host),
+      signature: this.zoom.signature(host, cls.zoomMeetingId, zoomHost),
       meetingNumber: cls.zoomMeetingId,
       password: cls.zoomPassword ?? '',
       userName: me.displayName.slice(0, 60),
-      // Not sent to Zoom: participants are identified by customerKey only.
-      userEmail: '',
-      zak: zoomHost ? await this.zoom.hostZak() : null,
+      // Participants are identified by customerKey. Meetings need no email; webinars require
+      // one, so attendees get a stand-in address (their real one is never sent to Zoom).
+      userEmail: cls.format === 'WEBINAR' && !zoomHost ? this.webinarEmail(user.userId) : '',
+      zak: zoomHost ? await this.zoom.hostZak(host) : null,
       customerKey: user.userId,
       sdkVersion: this.zoom.sdkVersion,
     };
@@ -1012,16 +1419,44 @@ export class LiveService {
   // ---- Zoom webhooks ------------------------------------------------------------------------
 
   /**
-   * meeting.started / meeting.ended / meeting.participant_joined / meeting.participant_left.
+   * meeting.* and webinar.*: started / ended / participant_joined / participant_left.
    * Participants are matched by customer_key (our user id, set when joining through the LMS);
    * anyone else (e.g. joined from the Zoom app) is ignored.
    */
-  async handleZoomEvent(event: string, payload: unknown): Promise<void> {
+  /**
+   * The class a Zoom event is about. One Zoom meeting (e.g. a recurring one) may serve several
+   * classes: "started" opens the scheduled class within START_MATCH_MS of now; every other event
+   * goes to the class that is live.
+   */
+  private async classForEvent(meetingId: string, event: string): Promise<ClassRow | null> {
+    const rows = await this.prisma.liveClass.findMany({
+      where: { zoomMeetingId: meetingId, status: { in: ['SCHEDULED', 'LIVE'] } },
+      include: CLASS_INCLUDE,
+      orderBy: { startsAt: 'asc' },
+    });
+    const live = rows.find((r) => r.status === 'LIVE');
+    if (live || event !== 'meeting.started') return live ?? null;
+    const now = Date.now();
+    const near = rows
+      .filter((r) => Math.abs(r.startsAt.getTime() - now) <= START_MATCH_MS)
+      .sort((a, b) => Math.abs(a.startsAt.getTime() - now) - Math.abs(b.startsAt.getTime() - now));
+    return near[0] ?? null;
+  }
+
+  async handleZoomEvent(fullEvent: string, payload: unknown): Promise<void> {
+    const [kind, action] = fullEvent.split('.', 2);
+    if ((kind !== 'meeting' && kind !== 'webinar') || !action) return;
+    const event = `meeting.${action}`;
     const object = (payload as { object?: Record<string, unknown> } | null)?.object;
     const meetingId = object?.id !== undefined ? String(object.id) : null;
     if (!meetingId) return;
-    const cls = await this.prisma.liveClass.findUnique({ where: { zoomMeetingId: meetingId }, include: CLASS_INCLUDE });
+    const cls = await this.classForEvent(meetingId, event);
+    // Not one of our classes: the event (and any participant details in it) is dropped unread.
     if (!cls) return;
+    // An event from another Zoom account than the one the class's meeting belongs to is not about it.
+    const accountId = (payload as { account_id?: unknown } | null)?.account_id;
+    const classAccount = cls.zoomAccountId ?? cls.booking?.zoomAccountId ?? null;
+    if (classAccount && cls.provider === 'ZOOM' && typeof accountId === 'string' && accountId !== classAccount) return;
     const time = (value: unknown) => {
       const date = typeof value === 'string' ? new Date(value) : null;
       return date && !Number.isNaN(date.getTime()) ? date : new Date();

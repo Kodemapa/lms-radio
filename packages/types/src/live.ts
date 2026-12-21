@@ -15,6 +15,15 @@ export const LIVE_PROVIDERS = ['ZOOM', 'MOCK'] as const;
 export const LiveProviderSchema = z.enum(LIVE_PROVIDERS);
 export type LiveProvider = z.infer<typeof LiveProviderSchema>;
 
+/**
+ * MEETING: everyone can speak and share video (Zoom meeting licence).
+ * WEBINAR: the host (and panelists) present, attendees watch and ask questions in the LMS
+ * (Zoom Webinars add-on licence on the host user). Chosen when scheduling; fixed afterwards.
+ */
+export const LIVE_FORMATS = ['MEETING', 'WEBINAR'] as const;
+export const LiveFormatSchema = z.enum(LIVE_FORMATS);
+export type LiveFormat = z.infer<typeof LiveFormatSchema>;
+
 /** Limits shared by the forms and the API. */
 export const LIVE_LIMITS = {
   titleMax: 150,
@@ -177,11 +186,70 @@ export function attendanceWindow(
 
 // ---- Instructor: scheduling -------------------------------------------------------------
 
+/**
+ * A Zoom link the instructor pasted: the meeting or webinar number it points to.
+ * Accepts join links (…zoom.us/j/123…, /w/123… for webinars, /wc/join/123…, /s/123…, /my/…
+ * is not a number and is refused) on zoom.us / zoomgov.com and their subdomains, or a bare
+ * number. The passcode in the link (pwd=) is ignored: the LMS reads it from Zoom.
+ */
+export function parseZoomLink(input: string): { meetingNumber: string; webinarHint: boolean } | null {
+  const text = input.trim();
+  const bare = text.replace(/[\s-]/g, '');
+  if (/^\d{9,12}$/.test(bare)) return { meetingNumber: bare, webinarHint: false };
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  const zoomHost = ['zoom.us', 'zoomgov.com'].some((d) => host === d || host.endsWith(`.${d}`));
+  if (!zoomHost || (url.protocol !== 'https:' && url.protocol !== 'http:')) return null;
+  const match = url.pathname.match(/^\/(?:j|w|s|wc\/join|wc|webinar\/register)\/(\d{9,12})(?:\/|$)/i);
+  if (!match) return null;
+  return { meetingNumber: match[1]!, webinarHint: /^\/w\//i.test(url.pathname) };
+}
+
+export const LIVE_ZOOM_LINK_MAX = 500;
+export const ZoomLinkSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(LIVE_ZOOM_LINK_MAX)
+  .refine((value) => parseZoomLink(value) !== null, { message: 'Not a Zoom meeting or webinar link' });
+
+/** Instructor → "Check link": what Zoom says about a pasted link (read only). */
+export const ZoomLinkCheckInputSchema = z.object({ zoomLink: ZoomLinkSchema });
+export type ZoomLinkCheckInput = z.infer<typeof ZoomLinkCheckInputSchema>;
+
+export const ZoomLinkInfoSchema = z.object({
+  meetingNumber: z.string(),
+  format: LiveFormatSchema,
+  /** Zoom's title, and its next start time and length when it has a fixed schedule. */
+  topic: z.string().nullable(),
+  startsAt: z.string().datetime().nullable(),
+  durationMin: z.number().int().nullable(),
+  /** Which configured Zoom account the meeting belongs to (its label; never credentials). */
+  account: z.string().nullable(),
+  /** Zoom settings that change how learners join (shown to the instructor; not errors). */
+  warnings: z.array(z.enum(['INSTANT', 'WAITING_ROOM', 'NO_FIXED_TIME', 'IN_PAST'])),
+  /** Development only: no Zoom account is configured, nothing was checked. */
+  mock: z.boolean(),
+});
+export type ZoomLinkInfo = z.infer<typeof ZoomLinkInfoSchema>;
+
 export const LiveClassInputSchema = z.object({
   title: z.string().trim().min(1).max(LIVE_LIMITS.titleMax),
   description: z.string().trim().max(LIVE_LIMITS.descriptionMax).nullable().optional(),
   startsAt: z.string().datetime({ offset: true }),
   durationMin: z.number().int().min(LIVE_LIMITS.durationMinMin).max(LIVE_LIMITS.durationMinMax),
+  /**
+   * The Zoom meeting or webinar the instructor created in Zoom and pasted here. Required with
+   * real Zoom (create); on update, a new link replaces the old one. The LMS only reads it.
+   */
+  zoomLink: ZoomLinkSchema.optional(),
+  /** Development mock only (no Zoom account): meeting or webinar. With Zoom, Zoom decides. */
+  format: LiveFormatSchema.optional(),
   /** A LIVE_CLASS lesson in the curriculum; attending enough of the class completes it. */
   lessonId: z.string().uuid().nullable().optional(),
   completionPercent: z.number().int().min(1).max(100).optional(),
@@ -204,6 +272,11 @@ export const LiveClassSummarySchema = z.object({
   durationMin: z.number().int(),
   status: LiveClassStatusSchema,
   provider: LiveProviderSchema,
+  format: LiveFormatSchema.default('MEETING'),
+  /** Staff lists only: the Zoom host (account user) the class is booked on. */
+  zoomHost: z.string().nullable().optional(),
+  /** Staff only: the Zoom link the class uses (learners never get it). */
+  zoomLink: z.string().nullable().optional(),
   lessonId: z.string().uuid().nullable(),
   lessonTitle: z.string().nullable(),
   completionPercent: z.number().int(),
@@ -314,13 +387,25 @@ export const LiveClassroomSchema = z.object({
   role: z.enum(['HOST', 'ATTENDEE']),
   me: z.object({ displayName: z.string() }),
   watermark: z.object({ displayName: z.string(), userRef: z.string(), sessionRef: z.string() }),
+  /**
+   * Learners may watch only in the apps that block screenshots and recording (desktop,
+   * Android). false: this device can't join; the classroom says which apps can.
+   */
+  canJoinHere: z.boolean().default(true),
 });
 export type LiveClassroom = z.infer<typeof LiveClassroomSchema>;
+
+/** Where a request comes from (API: x-gifs-client header from the apps, or the desktop app's user agent). */
+export const LIVE_CLIENTS = ['web', 'desktop', 'android', 'ios'] as const;
+export type LiveClient = (typeof LIVE_CLIENTS)[number];
+/** The desktop app adds this to its user agent. */
+export const DESKTOP_USER_AGENT_MARK = 'GIFSDesktop/';
 
 /** What the browser needs to join. Secrets (SDK secret, OAuth) never leave the API. */
 export const LiveJoinSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('ZOOM'),
+    format: LiveFormatSchema.default('MEETING'),
     sdkKey: z.string(),
     signature: z.string(),
     meetingNumber: z.string(),
@@ -332,9 +417,49 @@ export const LiveJoinSchema = z.discriminatedUnion('mode', [
     customerKey: z.string(),
     sdkVersion: z.string(),
   }),
-  z.object({ mode: z.literal('MOCK'), userName: z.string(), host: z.boolean() }),
+  z.object({ mode: z.literal('MOCK'), format: LiveFormatSchema.default('MEETING'), userName: z.string(), host: z.boolean() }),
 ]);
 export type LiveJoin = z.infer<typeof LiveJoinSchema>;
+
+/** Admin diagnostics: one configured Zoom host (secrets never included). */
+export const ZoomHostStatusSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  /** The Zoom user, masked (e.g. cl***@example.org). */
+  user: z.string(),
+  formats: z.array(LiveFormatSchema),
+  meetingCapacity: z.number().int().nullable(),
+  webinarCapacity: z.number().int().nullable(),
+  /** App credentials complete. */
+  ready: z.boolean(),
+  /** Last 4 characters of the Zoom account id, to tell shared and separate accounts apart. */
+  accountRef: z.string().nullable(),
+  /** Active bookings that haven't ended yet. */
+  upcomingBookings: z.number().int(),
+  /** Live check against Zoom (only when requested). */
+  check: z
+    .object({
+      ok: z.boolean(),
+      licensed: z.boolean().nullable(),
+      webinar: z.boolean().nullable(),
+      webinarCapacity: z.number().int().nullable(),
+      meetingCapacity: z.number().int().nullable(),
+      /** Why the check failed, or a licence mismatch with the configuration. */
+      problems: z.array(z.string()),
+    })
+    .nullable(),
+});
+export type ZoomHostStatus = z.infer<typeof ZoomHostStatusSchema>;
+
+export const ZoomHostsReportSchema = z.object({
+  /** null: Zoom not configured and production (scheduling refused). */
+  provider: LiveProviderSchema.nullable(),
+  /** Where tokens and locks are shared: redis (all API processes) or memory (this process). */
+  coordination: z.enum(['redis', 'memory']),
+  bufferMin: z.number().int(),
+  hosts: z.array(ZoomHostStatusSchema),
+});
+export type ZoomHostsReport = z.infer<typeof ZoomHostsReportSchema>;
 
 export const LiveQuestionInputSchema = z.object({ text: z.string().trim().min(1).max(LIVE_LIMITS.questionMax) });
 export const LiveAnswerInputSchema = z.object({ answer: z.string().trim().min(1).max(LIVE_LIMITS.answerMax) });

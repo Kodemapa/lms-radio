@@ -23,3 +23,13 @@ for a non-local URL nothing is forwarded.
 
 Bundle ids are placeholders (`com.example.obgynelms`). The starter code for native
 capture blocking that CLAUDE.md mentions (`reference/`) isn't in the repo yet.
+
+## Live classes (Zoom)
+
+Real Zoom meetings and webinars open in Zoom's native meeting screen inside the app, using
+`@zoom/meetingsdk-react-native` (`src/screens/live/NativeZoomSession.tsx`). Without Zoom
+credentials on the API, classes are development mock meetings and nothing Zoom-related loads.
+
+`plugins/with-live-classes.js` (registered in `app.json`) runs on prebuild. It raises Android
+`minSdkVersion` to 28, which the Zoom SDK requires. It also sets FLAG_SECURE on every Android
+activity, so screenshots are blocked in Zoom's meeting screen too. Setup: `docs/ZOOM-SETUP.md`.

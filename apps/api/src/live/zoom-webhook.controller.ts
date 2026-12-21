@@ -11,9 +11,10 @@ interface ZoomEvent {
 }
 
 /**
- * Zoom event subscription endpoint (`<PUBLIC_API_URL>/zoom/webhook`). Every request must
- * carry a valid `x-zm-signature` over the raw body (secret token, 5-minute replay window);
- * anything else is refused before it is read.
+ * Zoom event subscription endpoint (`<PUBLIC_API_URL>/zoom/webhook`), shared by every Zoom
+ * account's app. Every request must carry a valid `x-zm-signature` over the raw body (one of
+ * the configured secret tokens, 5-minute replay window); anything else is refused before it
+ * is read. Handles meeting.* and webinar.* events.
  */
 @ApiExcludeController()
 @SkipThrottle()
@@ -35,9 +36,11 @@ export class ZoomWebhookController {
     @Headers('x-zm-signature') signature?: string,
   ): Promise<unknown> {
     const raw = req.rawBody?.toString('utf8') ?? '';
-    if (!this.zoom.verifyWebhook(raw, timestamp, signature)) throw new UnauthorizedException();
+    // Each Zoom account's app signs with its own secret token: find the one that matches.
+    const secret = this.zoom.webhookSecret(raw, timestamp, signature);
+    if (!secret) throw new UnauthorizedException();
     if (body.event === 'endpoint.url_validation' && typeof body.payload?.plainToken === 'string') {
-      return this.zoom.urlValidation(body.payload.plainToken);
+      return this.zoom.urlValidation(body.payload.plainToken, secret);
     }
     try {
       await this.live.handleZoomEvent(body.event ?? '', body.payload);
