@@ -19,4 +19,7 @@ dependencies {
   // only calls it (minimise / return to meeting), so it isn't bundled twice.
   compileOnly 'us.zoom.meetingsdk:zoomsdk:7.2.5'
   compileOnly 'androidx.activity:activity:1.9.3'
+  // ReactHost / ReactSurface: the Class Activities panel renders a React Native surface inside
+  // Zoom's meeting screen. The version comes from the app's React Native (as in expo-video); the app ships it, so compile only.
+  compileOnly 'com.facebook.react:react-android'
 }

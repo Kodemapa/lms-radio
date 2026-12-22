@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
+import { AppErrorBoundary } from './src/components/AppErrorBoundary';
 import { CaptureShieldProvider } from './src/components/CaptureShield';
 import { ToastHost } from './src/components/Toast';
 import { AuthProvider } from './src/context/AuthContext';
@@ -46,11 +47,13 @@ export default function App() {
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ThemeProvider>
         <CaptureShieldProvider>
-          <AuthProvider>
-            <FullscreenVideoProvider>
-              <AppInner />
-            </FullscreenVideoProvider>
-          </AuthProvider>
+          <AppErrorBoundary>
+            <AuthProvider>
+              <FullscreenVideoProvider>
+                <AppInner />
+              </FullscreenVideoProvider>
+            </AuthProvider>
+          </AppErrorBoundary>
         </CaptureShieldProvider>
       </ThemeProvider>
     </SafeAreaProvider>

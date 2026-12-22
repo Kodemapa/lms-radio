@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.system.Os
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -35,6 +36,7 @@ import us.zoom.sdk.ZoomSDK
  *  - The live quiz prompt (desktop: QuizPrompt). "Start Quiz" minimises the meeting the way
  *    Zoom's own Back key does (the meeting keeps running) and tells JS to open the quiz in the
  *    classroom's Q&A panel. returnToMeeting() brings Zoom's meeting screen back.
+ *  - The learner's "Class Activities" button and split Q&A / Quiz panel (ClassActivities.kt).
  * Capture blocking (FLAG_SECURE) is set separately on every activity by
  * plugins/with-live-classes.js.
  */
@@ -42,14 +44,28 @@ class LiveWatermarkModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LiveWatermark")
 
-    Events("onQuizStart")
+    Events("onQuizStart", "onClassActivitiesToggle")
 
     OnCreate {
       install()
       LiveWatermark.onQuizStart = { launchId -> sendEvent("onQuizStart", mapOf("launchId" to launchId)) }
+      ClassActivities.onToggle = { open -> sendEvent("onClassActivitiesToggle", mapOf("open" to open)) }
     }
 
-    OnDestroy { LiveWatermark.onQuizStart = null }
+    OnDestroy {
+      LiveWatermark.onQuizStart = null
+      ClassActivities.onToggle = null
+    }
+
+    /** Learner in a Zoom meeting: the Class Activities button and split panel (ClassActivities.kt). */
+    Function("setClassActivities") { enabled: Boolean, dark: Boolean ->
+      install()
+      ClassActivities.configure(enabled, dark)
+    }
+
+    Function("setClassActivitiesBadge") { show: Boolean -> ClassActivities.setBadge(show) }
+
+    Function("setClassActivitiesOpen") { open: Boolean -> ClassActivities.setOpen(open) }
 
     Function("show") { name: String, detail: String ->
       install()
@@ -94,12 +110,14 @@ class LiveWatermarkModule : Module() {
 internal data class QuizPrompt(val launchId: String, val title: String, val body: String)
 
 internal object LiveWatermark : Application.ActivityLifecycleCallbacks {
+  private const val TAG = "GifsLiveWatermark"
   private val main = Handler(Looper.getMainLooper())
   private var installed = false
   private var name: String? = null
   private var detail: String = ""
   private var prompt: QuizPrompt? = null
   private val overlays = WeakHashMap<Activity, WatermarkView>()
+  private var lastResumed: java.lang.ref.WeakReference<Activity>? = null
   var onQuizStart: ((String) -> Unit)? = null
 
   fun install(app: Application) {
@@ -142,10 +160,28 @@ internal object LiveWatermark : Application.ActivityLifecycleCallbacks {
     }
   }
 
-  /** Zoom's meeting screen back in front (after the quiz). False when no meeting is running. */
-  fun returnToMeeting(context: Context): Boolean {
-    val service = runCatching { ZoomSDK.getInstance().meetingService }.getOrNull() ?: return false
-    main.post { runCatching { service.returnToMeeting(context) } }
+  /**
+   * Zoom's meeting screen back in front (Return to meeting, after the quiz). The Zoom SDK must be
+   * called on the main thread (getMeetingService throws IllegalThreadStateException elsewhere,
+   * and JS calls arrive on the JS thread), so the work is posted there; the result is only
+   * whether Zoom is in the app at all.
+   */
+  fun returnToMeeting(requested: Context): Boolean {
+    val hasZoom = runCatching { Class.forName("us.zoom.sdk.ZoomSDK", false, requested.classLoader) }.isSuccess
+    if (!hasZoom) return false
+    main.post {
+      val service = runCatching { ZoomSDK.getInstance().meetingService }.getOrNull()
+      if (service == null) {
+        Log.w(TAG, "returnToMeeting: Zoom meeting service unavailable")
+        return@post
+      }
+      // Never start Zoom's screen from an activity that is gone (e.g. the meeting screen that
+      // was just closed): use the activity in front instead.
+      val alive = (requested as? Activity)?.takeIf { !it.isFinishing && !it.isDestroyed }
+      val context: Context = alive ?: lastResumed?.get()?.takeIf { !it.isFinishing && !it.isDestroyed } ?: requested
+      runCatching { service.returnToMeeting(context) }
+        .onFailure { Log.w(TAG, "returnToMeeting failed", it) }
+    }
     return true
   }
 
@@ -193,6 +229,8 @@ internal object LiveWatermark : Application.ActivityLifecycleCallbacks {
   }
 
   override fun onActivityResumed(activity: Activity) {
+    lastResumed = java.lang.ref.WeakReference(activity)
+    runCatching { ClassActivities.onResumed(activity) }
     if (name == null) return
     if (activity.isFinishing || activity.isDestroyed) return
     if (isZoom(activity)) {
@@ -206,10 +244,13 @@ internal object LiveWatermark : Application.ActivityLifecycleCallbacks {
 
   override fun onActivityDestroyed(activity: Activity) {
     runCatching { detach(activity) }
+    runCatching { ClassActivities.onDestroyed(activity) }
   }
   override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
   override fun onActivityStarted(activity: Activity) {}
-  override fun onActivityPaused(activity: Activity) {}
+  override fun onActivityPaused(activity: Activity) {
+    runCatching { ClassActivities.onPaused(activity) }
+  }
   override fun onActivityStopped(activity: Activity) {}
   override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 }

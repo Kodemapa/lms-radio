@@ -41,11 +41,23 @@ import { type AppStackParamList } from '../../navigation/types';
 import { radii, spacing, usePalette } from '../../theme/tokens';
 import { formatClock, formatDateTime } from '../../utils/format';
 import {
+  classActivitiesAvailable,
   hideMeetingQuizPrompt,
+  onClassActivitiesToggle,
   onMeetingQuizStart,
   returnToMeeting,
+  setClassActivities,
+  setClassActivitiesBadge,
   showMeetingQuizPrompt,
 } from '../../../modules/live-watermark';
+import {
+  classActivitiesBadge,
+  getClassActivities,
+  qaSignature as computeQaSignature,
+  resetClassActivities,
+  updateClassActivities,
+  useClassActivities,
+} from './classActivitiesStore';
 import { LiveQuizPanel, LiveQuizPrompt } from './LiveQuizPanel';
 import { toast } from '../../components/Toast';
 import { LivePill, LiveStatusBadge } from './LiveStatusBadge';
@@ -380,8 +392,12 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
       ? state.activeQuiz
       : null;
   const overZoom = inMeeting && joinInfo?.mode === 'ZOOM';
+  // Learner in Zoom's meeting screen: the "Class Activities" button and split Q&A / Quiz panel
+  // (native, inside the meeting screen) replace the "Quiz started" card. Older builds keep the card.
+  const panelMode = classActivitiesAvailable && isLearner && overZoom;
+  const panelActive = panelMode && !!classroom && zoomStatus === 'joined';
   // Primitive deps only: every poll brings new objects, and the card must not flicker.
-  const promptId = overZoom && pendingQuiz ? pendingQuiz.launchId : null;
+  const promptId = overZoom && !panelMode && pendingQuiz ? pendingQuiz.launchId : null;
   const promptTitle = pendingQuiz?.title ?? '';
   const promptCount = pendingQuiz?.questionCount ?? 0;
   const promptClosesAt = pendingQuiz?.closesAt ?? '';
@@ -411,6 +427,77 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
       hideMeetingQuizPrompt();
     };
   }, [promptId, promptTitle, promptCount, promptClosesAt]);
+
+  // ---- Class Activities (learner, Zoom) -------------------------------------------------------
+  const activities = useClassActivities();
+  const seenQaRef = useRef<string | null>(null);
+  const seenQuizRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    resetClassActivities(liveClassId);
+  }, [liveClassId]);
+
+  // The panel's data: the live state this screen polls.
+  useEffect(() => {
+    if (!classroom || classroom.role === 'HOST') return;
+    updateClassActivities({ classTitle: classroom.liveClass.title, watermark: classroom.watermark, state });
+  }, [classroom, state]);
+
+  useEffect(() => {
+    if (!panelActive) return;
+    setClassActivities(true, palette.dark);
+  }, [panelActive, palette.dark]);
+
+  useEffect(() => {
+    if (!panelActive) return;
+    return () => {
+      setClassActivities(false, false);
+      updateClassActivities({ open: false });
+    };
+  }, [panelActive]);
+
+  const qaSignature = computeQaSignature(state?.questions ?? []);
+  const activeQuizId = state?.activeQuiz && !state.activeQuiz.submitted ? state.activeQuiz.launchId : null;
+  const qaSignatureRef = useRef(qaSignature);
+  qaSignatureRef.current = qaSignature;
+  const activeQuizIdRef = useRef(activeQuizId);
+  activeQuizIdRef.current = activeQuizId;
+
+  useEffect(() => {
+    if (!panelActive) {
+      seenQaRef.current = null;
+      return;
+    }
+    const next = classActivitiesBadge({
+      open: activities.open,
+      tab: activities.tab,
+      qaSignature,
+      activeQuizId,
+      seenQa: seenQaRef.current,
+      seenQuiz: seenQuizRef.current,
+    });
+    seenQaRef.current = next.seenQa;
+    seenQuizRef.current = next.seenQuiz;
+    setClassActivitiesBadge(next.badge);
+  }, [panelActive, qaSignature, activeQuizId, activities.open, activities.tab]);
+
+  // Opened from the button (or collapsed): open on what is new, a quiz first.
+  useEffect(
+    () =>
+      onClassActivitiesToggle((open) => {
+        if (!open) {
+          updateClassActivities({ open: false });
+          return;
+        }
+        const quizId = activeQuizIdRef.current;
+        const current = getClassActivities();
+        let tab = current.tab;
+        if (quizId && quizId !== seenQuizRef.current && current.quizLaunchId !== quizId) tab = 'quiz';
+        else if (seenQaRef.current !== null && qaSignatureRef.current !== seenQaRef.current) tab = 'qa';
+        updateClassActivities({ open: true, tab });
+      }),
+    [],
+  );
 
   const closeQuiz = useCallback(() => {
     setQuizLaunchId(null);

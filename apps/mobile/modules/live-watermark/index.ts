@@ -17,7 +17,11 @@ interface LiveWatermarkNative {
   hideQuizPrompt(): void;
   returnToMeeting(): boolean;
   getZoomNativeSupport?: () => ZoomNativeSupport;
+  setClassActivities?: (enabled: boolean, dark: boolean) => void;
+  setClassActivitiesBadge?: (show: boolean) => void;
+  setClassActivitiesOpen?: (open: boolean) => void;
   addListener(event: 'onQuizStart', listener: (event: { launchId: string }) => void): { remove(): void };
+  addListener(event: 'onClassActivitiesToggle', listener: (event: { open: boolean }) => void): { remove(): void };
 }
 
 // Optional: a dev build made before this module existed simply has no overlay.
@@ -25,6 +29,8 @@ const native = requireOptionalNativeModule<LiveWatermarkNative>('LiveWatermark')
 /** Builds made before the quiz prompt was added have show/hide only. */
 const hasQuiz = typeof native?.showQuizPrompt === 'function';
 const hasZoomSupportCheck = typeof native?.getZoomNativeSupport === 'function';
+/** Builds made before Class Activities have the quiz card only (the classroom falls back to it). */
+const hasClassActivities = typeof native?.setClassActivities === 'function';
 
 /**
  * Checks whether the Zoom Meeting SDK native libraries match the running app process ABI
@@ -74,3 +80,33 @@ export function onMeetingQuizStart(listener: (launchId: string) => void): () => 
 }
 
 export const liveWatermarkAvailable = native !== null;
+
+/**
+ * Learner in Zoom's meeting screen (Android): the "Class Activities" button and the split Q&A /
+ * Quiz panel drawn inside it (ClassActivities.kt; the panel renders the React Native surface
+ * registered as CLASS_ACTIVITIES_SURFACE). False on builds without it.
+ */
+export const classActivitiesAvailable = hasClassActivities;
+
+/** Name of the React Native surface the native panel hosts (index.ts registers it). */
+export const CLASS_ACTIVITIES_SURFACE = 'GifsClassActivities';
+
+export function setClassActivities(enabled: boolean, dark: boolean): void {
+  if (hasClassActivities) native!.setClassActivities!(enabled, dark);
+}
+
+/** The dot on the button: a quiz was launched or something new was posted in the Q&A. */
+export function setClassActivitiesBadge(show: boolean): void {
+  if (hasClassActivities) native!.setClassActivitiesBadge!(show);
+}
+
+export function setClassActivitiesOpen(open: boolean): void {
+  if (hasClassActivities) native!.setClassActivitiesOpen!(open);
+}
+
+/** The learner opened or collapsed the panel (button, chevron or Back). */
+export function onClassActivitiesToggle(listener: (open: boolean) => void): () => void {
+  if (!hasClassActivities) return () => undefined;
+  const sub = native!.addListener('onClassActivitiesToggle', (event) => listener(event.open));
+  return () => sub.remove();
+}

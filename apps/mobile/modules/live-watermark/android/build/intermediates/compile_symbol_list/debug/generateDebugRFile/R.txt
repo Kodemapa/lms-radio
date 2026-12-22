@@ -1,0 +1,2 @@
+int drawable gifs_ic_class_activities 0x0
+int drawable gifs_ic_collapse 0x0

@@ -1,13 +1,16 @@
 // @ts-check
-/* global require, module */
+/* global require, module, __dirname */
 /* eslint-disable @typescript-eslint/no-require-imports -- Expo loads config plugins as CommonJS */
 /**
  * Expo config plugin for live classes (Zoom Meeting SDK for React Native).
  *
  * Android:
  *  - minSdkVersion 28: required by the Zoom Meeting SDK (us.zoom.meetingsdk:zoomsdk).
- *  - FLAG_SECURE on every activity, not only ours: Zoom's meeting screen is its own activity,
- *    which expo-screen-capture can't reach. CLAUDE.md rule 4 (capture blocking app-wide).
+ *  - Capture blocking everywhere (CLAUDE.md rule 4): GifsSecureWindows (plugins/native) puts
+ *    FLAG_SECURE on every activity, including Zoom's meeting screens, which expo-screen-capture
+ *    can't reach, and on the dialogs shown over them (Zoom's chat, Q&A, participant sheets).
+ *  - AppTheme on a Material Components theme: Zoom's meeting activities have no theme of their
+ *    own, and its chat input uses Material widgets that crash on an AppCompat-only theme.
  *  - Debug builds only: replace Zoom's network security config so cleartext HTTP to Metro and
  *    the local API works (see withDebugCleartext).
  * iOS: camera and microphone usage strings are in app.json; nothing else is needed.
@@ -18,11 +21,10 @@
 const fs = require('node:fs');
 // @ts-expect-error -- as above.
 const path = require('node:path');
-const { withDangerousMod, withGradleProperties, withMainApplication } = require('expo/config-plugins');
+const { withAndroidStyles, withDangerousMod, withGradleProperties, withMainApplication } = require('expo/config-plugins');
 
 const MIN_SDK = '28';
 const ZOOM_ARCHITECTURES = 'armeabi-v7a,arm64-v8a';
-const MARKER = 'GIFS: FLAG_SECURE on every activity';
 
 /** @param {import('expo/config-plugins').ExportedConfig} config */
 function withZoomArchitectures(config) {
@@ -57,55 +59,80 @@ function withMinSdk(config) {
   });
 }
 
-const KOTLIN = `
-    // ${MARKER} (including Zoom's meeting screen).
-    registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
-      override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {
-        activity.window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
-      }
-      override fun onActivityStarted(activity: android.app.Activity) {}
-      override fun onActivityResumed(activity: android.app.Activity) {}
-      override fun onActivityPaused(activity: android.app.Activity) {}
-      override fun onActivityStopped(activity: android.app.Activity) {}
-      override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) {}
-      override fun onActivityDestroyed(activity: android.app.Activity) {}
-    })`;
-
-const JAVA = `
-    // ${MARKER} (including Zoom's meeting screen).
-    registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
-      @Override public void onActivityCreated(android.app.Activity activity, android.os.Bundle savedInstanceState) {
-        activity.getWindow().setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE);
-      }
-      @Override public void onActivityStarted(android.app.Activity activity) {}
-      @Override public void onActivityResumed(android.app.Activity activity) {}
-      @Override public void onActivityPaused(android.app.Activity activity) {}
-      @Override public void onActivityStopped(android.app.Activity activity) {}
-      @Override public void onActivitySaveInstanceState(android.app.Activity activity, android.os.Bundle outState) {}
-      @Override public void onActivityDestroyed(android.app.Activity activity) {}
-    });`;
+const SECURE_CLASS = 'GifsSecureWindows';
+const SECURE_CALL_MARKER = 'GIFS: capture blocking on every window';
+/** The inline FLAG_SECURE callback earlier versions of this plugin wrote into MainApplication. */
+const LEGACY_KOTLIN_BLOCK =
+  /\n?[ \t]*\/\/ GIFS: FLAG_SECURE on every activity[^\n]*\n[ \t]*registerActivityLifecycleCallbacks\(object : android\.app\.Application\.ActivityLifecycleCallbacks \{[\s\S]*?\n[ \t]*\}\)\n/;
+const LEGACY_JAVA_BLOCK =
+  /\n?[ \t]*\/\/ GIFS: FLAG_SECURE on every activity[^\n]*\n[ \t]*registerActivityLifecycleCallbacks\(new android\.app\.Application\.ActivityLifecycleCallbacks\(\) \{[\s\S]*?\n[ \t]*\}\);\n/;
 
 /**
- * Inserts the callbacks right after `super.onCreate()` in MainApplication.
+ * Calls GifsSecureWindows.install(this) right after `super.onCreate()` in MainApplication,
+ * replacing the inline callback older versions of this plugin added.
  * @param {string} source
  * @param {'kt' | 'java'} language
  */
 function addSecureFlag(source, language) {
-  if (source.includes(MARKER)) return source;
+  let out = source.replace(language === 'kt' ? LEGACY_KOTLIN_BLOCK : LEGACY_JAVA_BLOCK, '');
+  if (out.includes(SECURE_CALL_MARKER)) return out;
   const call = language === 'kt' ? /super\.onCreate\(\)\s*\n/ : /super\.onCreate\(\);\s*\n/;
-  const match = source.match(call);
+  const match = out.match(call);
   if (!match || match.index === undefined) {
     throw new Error('with-live-classes: could not find super.onCreate() in MainApplication to add FLAG_SECURE');
   }
   const end = match.index + match[0].length;
-  return `${source.slice(0, end)}${language === 'kt' ? KOTLIN : JAVA}\n${source.slice(end)}`;
+  const line = `\n    // ${SECURE_CALL_MARKER} (activities, Zoom's meeting screens and their dialogs).\n    ${SECURE_CLASS}.install(this)${language === 'kt' ? '' : ';'}\n`;
+  return `${out.slice(0, end)}${line}${out.slice(end)}`;
 }
 
 /** @param {import('expo/config-plugins').ExportedConfig} config */
 function withSecureActivities(config) {
-  return withMainApplication(config, (mod) => {
+  config = withMainApplication(config, (mod) => {
     const language = mod.modResults.language === 'java' ? 'java' : 'kt';
     mod.modResults.contents = addSecureFlag(mod.modResults.contents, language);
+    return mod;
+  });
+  return withDangerousMod(config, [
+    'android',
+    async (mod) => {
+      const pkg = mod.android?.package;
+      if (!pkg) throw new Error('with-live-classes: android.package is required to add GifsSecureWindows');
+      writeSecureWindows(mod.modRequest.platformProjectRoot, pkg);
+      return mod;
+    },
+  ]);
+}
+
+/**
+ * Copies plugins/native/GifsSecureWindows.kt into the app's source set under its package.
+ * @param {string} androidRoot
+ * @param {string} pkg
+ */
+function writeSecureWindows(androidRoot, pkg) {
+  // @ts-expect-error -- Node global; the app's tsconfig has no Node types.
+  const template = fs.readFileSync(path.join(__dirname, 'native', `${SECURE_CLASS}.kt`), 'utf8');
+  const dir = path.join(androidRoot, 'app', 'src', 'main', 'java', ...pkg.split('.'));
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${SECURE_CLASS}.kt`), template.replace('__PACKAGE__', pkg));
+}
+
+/**
+ * Zoom's meeting activities declare no theme, so they run on the app theme. Its chat input
+ * (zm_chat_input → us.zoom.prism.checkbox.ZMPrismCheckBox) is a Material widget and throws
+ * "requires your app theme to be Theme.MaterialComponents" on an AppCompat theme, which closed
+ * the app as soon as a learner opened the chat. The Bridge variant passes Material's check while
+ * keeping AppCompat's widget styles, so the app's own native widgets look the same.
+ */
+const APP_THEME_PARENT = 'Theme.MaterialComponents.DayNight.NoActionBar.Bridge';
+
+/** @param {import('expo/config-plugins').ExportedConfig} config */
+function withMaterialAppTheme(config) {
+  return withAndroidStyles(config, (mod) => {
+    const styles = mod.modResults.resources.style ?? [];
+    const appTheme = styles.find((style) => style.$.name === 'AppTheme');
+    if (!appTheme) throw new Error('with-live-classes: AppTheme not found in styles.xml');
+    appTheme.$.parent = APP_THEME_PARENT;
     return mod;
   });
 }
@@ -158,6 +185,8 @@ function withDebugCleartext(config) {
 
 /** @param {import('expo/config-plugins').ExportedConfig} config */
 module.exports = function withLiveClasses(config) {
-  return withDebugCleartext(withSecureActivities(withZoomArchitectures(withMinSdk(config))));
+  return withDebugCleartext(withMaterialAppTheme(withSecureActivities(withZoomArchitectures(withMinSdk(config)))));
 };
 module.exports.addSecureFlag = addSecureFlag;
+module.exports.writeSecureWindows = writeSecureWindows;
+module.exports.APP_THEME_PARENT = APP_THEME_PARENT;
