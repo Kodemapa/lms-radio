@@ -25,7 +25,7 @@ export function BankTab({
 }: {
   course: InstructorCourse;
   locked: boolean;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -422,7 +422,7 @@ export function EntranceTab({
 }: {
   course: InstructorCourse;
   locked: boolean;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -453,7 +453,6 @@ export function EntranceTab({
 
   const saveEntrance = async () => {
     onError(null);
-    onNotice(null);
     const parsed = EntranceSettingsSchema.safeParse({
       enabled: entEnabled,
       questionCount: Number(entCount) || 10,

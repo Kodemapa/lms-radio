@@ -94,9 +94,25 @@ function isClearKeyDrmFailure(playback: Playback | null, message: string): boole
   return /drm|clearkey|cannot_handle|encryption/i.test(message);
 }
 
-function formatPlaybackError(message: string): string {
-  const clean = message.split(/=+\s*Beginning of DRM Plugin Log/i)[0]?.trim() ?? message;
-  return clean.length > 200 ? `${clean.slice(0, 197)}…` : clean;
+/**
+ * Turns a native player error into a learner-facing message. The raw text is never shown or logged:
+ * ExoPlayer messages can embed stream URLs, signed query strings and DRM plugin dumps.
+ */
+function describePlaybackError(message: string): string {
+  const m = message.toLowerCase();
+  if (/\b(401|403)\b|unauthori[sz]ed|forbidden|expired|invalid.?token/.test(m)) {
+    return 'Your playback session has expired. Tap Retry to get a fresh stream.';
+  }
+  if (/drm|clearkey|license|licence|keysystem|cannot_handle|encryption|mediadrm/.test(m)) {
+    return 'The protected stream could not be unlocked on this device. Tap Retry to request a new licence.';
+  }
+  if (/network|timeout|timed out|unable to connect|unknownhost|connection|offline|socket|\b5\d\d\b/.test(m)) {
+    return 'Network problem while loading the video. Check your connection and tap Retry.';
+  }
+  if (/decoder|codec|format|unsupported|mime/.test(m)) {
+    return 'This video format could not be played on this device. Tap Retry, or try another device.';
+  }
+  return 'The video could not be played. Tap Retry to reload it.';
 }
 
 export function VideoPlayerView({
@@ -266,14 +282,14 @@ export function VideoPlayerView({
               applyPlayback(fallback);
             })
             .catch(() => {
-              setPlayerError(formatPlaybackError(err.message));
+              setPlayerError(describePlaybackError(err.message));
             })
             .finally(() => {
               fallbackInFlightRef.current = false;
             });
           return;
         }
-        setPlayerError(formatPlaybackError(err.message));
+        setPlayerError(describePlaybackError(err.message));
       } else if (status === 'readyToPlay') {
         setPlayerError(null);
         if (!initialSeekDoneRef.current && initialPositionSec > 1) {
@@ -391,12 +407,25 @@ export function VideoPlayerView({
   return (
     <View style={{ gap: spacing.md }}>
       {error ? <Banner message={error} tone="destructive" /> : null}
+      {error && !playerSource ? (
+        <AppButton
+          title="Retry"
+          variant="outline"
+          icon={<RefreshCw size={15} color={palette.primary} />}
+          onPress={() => void loadGrant()}
+        />
+      ) : null}
       {drmWarning ? <Banner message={drmWarning} tone="primary" /> : null}
       {playerError ? (
-        <Banner
-          message={`Playback issue: ${playerError}. You can refresh the stream token below.`}
-          tone="destructive"
-        />
+        <View style={styles.playerErrorBox}>
+          <Banner message={playerError} tone="destructive" />
+          <AppButton
+            title="Retry"
+            variant="outline"
+            icon={<RefreshCw size={15} color={palette.primary} />}
+            onPress={() => void loadGrant()}
+          />
+        </View>
       ) : null}
 
       <ProtectedVideoStage
@@ -577,6 +606,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     flexWrap: 'wrap',
   },
+  playerErrorBox: { gap: spacing.sm },
   refreshChip: {
     flexDirection: 'row',
     alignItems: 'center',

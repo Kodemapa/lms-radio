@@ -16,6 +16,7 @@ import {
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 export function InstructorSubmissionsScreen() {
   const palette = usePalette();
@@ -26,7 +27,6 @@ export function InstructorSubmissionsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -66,10 +66,9 @@ export function InstructorSubmissionsScreen() {
     }
     setBusyId(sub.id);
     setError(null);
-    setNotice(null);
     try {
       await instructorApi.reviewSubmission(sub.id, { approve, feedback });
-      setNotice(approve ? `Approved ${sub.learner.displayName}'s submission.` : `Returned submission with feedback.`);
+      toast.success(approve ? `Approved ${sub.learner.displayName}'s submission.` : `Returned submission with feedback.`);
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save grade.');
@@ -106,7 +105,6 @@ export function InstructorSubmissionsScreen() {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {items.length === 0 ? (
         <EmptyState title={`No ${status.toLowerCase()} submissions`} />

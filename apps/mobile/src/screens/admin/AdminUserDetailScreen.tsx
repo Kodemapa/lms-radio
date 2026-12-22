@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { type AppStackParamList } from '../../navigation/types';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'AdminUserDetail'>;
 
@@ -30,7 +31,6 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -64,11 +64,10 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
     if (!clean || !detail) return;
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       await adminApi.changeUserRole(detail.user.id, selectedRole, clean);
       setReason('');
-      setNotice(`Role updated to ${selectedRole}. Sessions were revoked.`);
+      toast.success(`Role updated to ${selectedRole}. Sessions were revoked.`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update role.');
@@ -82,14 +81,13 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
     if (!clean || !detail) return;
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       if (detail.user.blockedAt) {
         await adminApi.unblockUser(detail.user.id, clean);
-        setNotice('User unblocked.');
+        toast.success('User unblocked.');
       } else {
         await adminApi.blockUser(detail.user.id, clean);
-        setNotice('User blocked and sessions revoked.');
+        toast.success('User blocked and sessions revoked.');
       }
       setReason('');
       await load();
@@ -140,7 +138,6 @@ export function AdminUserDetailScreen({ route, navigation }: Props) {
   return (
     <Screen refreshing={false} onRefresh={() => void load()}>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Card tone="wash">
         <Text style={{ color: palette.foreground, fontSize: 19, fontFamily: 'Inter_700Bold' }}>{u.displayName}</Text>

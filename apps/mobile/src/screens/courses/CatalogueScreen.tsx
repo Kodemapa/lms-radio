@@ -23,9 +23,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { catalogueApi, userApi } from '../../api/endpoints';
 import { CourseCard } from '../../components/CourseCard';
 import { Banner, EmptyState, LoadingView, Screen } from '../../components/ui';
+import { MenuButton } from '../../navigation/AppDrawer';
 import { type AppStackParamList, type MainTabParamList } from '../../navigation/types';
 import { useResponsive } from '../../theme/responsive';
 import { fonts, radii, softShadowStyle, spacing, typography, usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 type PriceFilter = 'free' | 'paid';
@@ -143,7 +145,10 @@ export function CatalogueScreen() {
     try {
       if (currentlySaved) await userApi.removeFromWishlist(courseId);
       else await userApi.addToWishlist(courseId);
+      if (currentlySaved) toast.success('Removed from your wishlist.');
+      else toast.success('Added to your wishlist.');
     } catch {
+      toast.error('Something went wrong. Please try again.');
       setWishIds((prev) => {
         const next = new Set(prev);
         if (currentlySaved) next.add(courseId);
@@ -204,6 +209,7 @@ export function CatalogueScreen() {
   return (
     <Screen edges={['top', 'left', 'right']} refreshing={refreshing} onRefresh={() => void load(true)}>
       <View style={styles.titleRow}>
+        <MenuButton />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.screenTitle, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(22) }]}>
             Courses
@@ -228,7 +234,9 @@ export function CatalogueScreen() {
         <TextInput
           value={search}
           onChangeText={setSearch}
-          placeholder="Search fetal ultrasound, Doppler, biometry…"
+          placeholder="Search courses"
+          returnKeyType="search"
+          accessibilityLabel="Search courses"
           placeholderTextColor={palette.mutedForeground}
           style={[styles.searchInput, { color: palette.foreground }]}
         />

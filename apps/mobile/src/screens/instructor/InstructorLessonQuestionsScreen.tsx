@@ -25,6 +25,7 @@ import {
 import { type AppStackParamList } from '../../navigation/types';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatClock } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'InstructorLessonQuestions'>;
 
@@ -38,7 +39,6 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
   const [bank, setBank] = useState<BankQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Edit / Create modal
   const [modal, setModal] = useState(false);
@@ -130,7 +130,7 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
         : await instructorApi.addQuestion(lessonId, parsed.data);
       setQuestions(next);
       setModal(false);
-      setNotice(editing ? 'Question updated.' : 'Question added.');
+      toast.success(editing ? 'Question updated.' : 'Question added.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed.');
     } finally {
@@ -170,7 +170,7 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
       setQuestions(next);
       setBankModal(false);
       setSelectedBankIds(new Set());
-      setNotice('Added questions from bank.');
+      toast.success('Added questions from bank.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to add from bank.');
     } finally {
@@ -201,7 +201,6 @@ export function InstructorLessonQuestionsScreen({ route, navigation }: Props) {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {questions.length === 0 ? (
         <EmptyState

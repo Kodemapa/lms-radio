@@ -17,6 +17,7 @@ import {
 import { type AppStackParamList } from '../../navigation/types';
 import { usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'AdminCourseReview'>;
 
@@ -30,7 +31,6 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -60,10 +60,9 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
   const publish = async (course: ReviewQueueItem) => {
     setBusyId(course.id);
     setError(null);
-    setNotice(null);
     try {
       await adminApi.publishCourse(course.id);
-      setNotice(`Published "${course.title}".`);
+      toast.success(`Published "${course.title}".`);
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to publish course.');
@@ -80,10 +79,9 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
     }
     setBusyId(course.id);
     setError(null);
-    setNotice(null);
     try {
       await adminApi.rejectCourse(course.id, note);
-      setNotice(`Requested changes on "${course.title}".`);
+      toast.success(`Requested changes on "${course.title}".`);
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed.');
@@ -99,7 +97,6 @@ export function AdminCourseReviewScreen({ navigation }: Props) {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Text style={[styles.sectionTitle, { color: palette.foreground }]}>
         Pending queue ({queue.length})

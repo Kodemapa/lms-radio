@@ -24,22 +24,43 @@ export function formatPriceLabel(price: Price): string {
   return formatInr(effective);
 }
 
-export function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+/**
+ * All dates in the app are shown in Indian Standard Time, whatever the phone's own
+ * time zone. IST is a fixed UTC+05:30 with no daylight saving, so plain offset
+ * arithmetic is exact and doesn't depend on the JS engine's Intl time-zone data.
+ */
+export const IST_TIME_ZONE = 'Asia/Kolkata';
+const IST_OFFSET_MS = 330 * 60 * 1000;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The wall-clock fields of `date` in IST (read them with the getUTC* methods). */
+function istFields(date: Date): Date {
+  return new Date(date.getTime() + IST_OFFSET_MS);
 }
 
-export function formatDateOnly(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
+function toDate(value: string | Date): Date {
+  return value instanceof Date ? value : new Date(value);
+}
+
+/** "20 Dec 2026" in IST. */
+export function formatDateOnly(value: string | Date): string {
+  const d = istFields(toDate(value));
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** "3:05 pm" in IST. */
+export function formatTimeIst(value: string | Date): string {
+  const d = istFields(toDate(value));
+  if (Number.isNaN(d.getTime())) return '—';
+  const h24 = d.getUTCHours();
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h24 < 12 ? 'am' : 'pm'}`;
+}
+
+/** "20 Dec 2026, 3:05 pm IST". */
+export function formatDateTime(value: string | Date): string {
+  const d = toDate(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${formatDateOnly(d)}, ${formatTimeIst(d)} IST`;
 }

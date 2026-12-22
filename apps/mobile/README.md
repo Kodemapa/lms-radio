@@ -32,4 +32,10 @@ credentials on the API, classes are development mock meetings and nothing Zoom-r
 
 `plugins/with-live-classes.js` (registered in `app.json`) runs on prebuild. It raises Android
 `minSdkVersion` to 28, which the Zoom SDK requires. It also sets FLAG_SECURE on every Android
-activity, so screenshots are blocked in Zoom's meeting screen too. Setup: `docs/ZOOM-SETUP.md`.
+activity, so screenshots are blocked in Zoom's meeting screen too. In debug builds it also
+allows cleartext HTTP (the Zoom SDK's network security config would otherwise block Metro).
+
+`modules/live-watermark` is a local Expo module (autolinked) that draws the sliding user
+watermark natively over Zoom's meeting screen while a class is open; the React Native
+watermark sits underneath Zoom's screen and can't be seen there. Changing it needs a native
+rebuild (`pnpm android`). Setup: `docs/ZOOM-SETUP.md`.

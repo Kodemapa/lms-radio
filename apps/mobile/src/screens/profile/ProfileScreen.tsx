@@ -1,31 +1,19 @@
 import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import {
-  Activity,
-  CheckCircle2,
-  CheckSquare,
   ChevronRight,
   CreditCard,
   FileText,
-  FolderTree,
-  GraduationCap,
   Heart,
   HelpCircle,
-  Inbox,
   KeyRound,
-  Layers,
   LogOut,
   Mail,
-  MessageSquare,
   Monitor,
   Moon,
-  Radio,
   Shield,
-  ShieldCheck,
   Sun,
   UserCog,
-  UserPlus,
-  Users,
 } from 'lucide-react-native';
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -33,6 +21,7 @@ import { AppButton, Badge, Card, Screen } from '../../components/ui';
 import { optionalFileUrl } from '../../config/env';
 import { useAuth } from '../../context/AuthContext';
 import { type ThemePreference, useThemePreference } from '../../context/ThemeContext';
+import { MenuButton } from '../../navigation/AppDrawer';
 import { type AppStackParamList } from '../../navigation/types';
 import { useResponsive } from '../../theme/responsive';
 import { fonts, radii, spacing, typography, usePalette } from '../../theme/tokens';
@@ -87,96 +76,21 @@ export function ProfileScreen() {
     },
   ];
 
-  const instructorRows: RowItem[] = [
-    {
-      label: 'Instructor Studio (Dashboard)',
-      icon: <Layers size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('InstructorHome'),
-    },
-    {
-      label: 'Courses & Create Course',
-      icon: <GraduationCap size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('InstructorCourses'),
-    },
-    {
-      label: 'Submissions to Grade',
-      icon: <CheckSquare size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('InstructorSubmissions'),
-    },
-    {
-      label: 'Learner Reviews',
-      icon: <MessageSquare size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('InstructorReviews'),
-    },
-    {
-      label: 'Live Classes Studio',
-      icon: <Radio size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('InstructorLiveClasses'),
-    },
-  ];
+  // Admins read the support inbox rather than write to it, so they don't get
+  // the Contact Support row. Learners and instructors keep it.
+  const isAdmin = user?.role === 'ADMIN';
 
-  const adminRows: RowItem[] = [
-    {
-      label: 'Admin Console (Dashboard)',
-      icon: <ShieldCheck size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminHome'),
-    },
-    {
-      label: 'Users & Add Instructor',
-      icon: <UserPlus size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminUsers'),
-    },
-    {
-      label: 'Instructor Applications',
-      icon: <GraduationCap size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminApplications'),
-    },
-    {
-      label: 'Course Review Queue',
-      icon: <CheckCircle2 size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminCourseReview'),
-    },
-    {
-      label: 'Categories & Form Fields',
-      icon: <FolderTree size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminCategories'),
-    },
-    {
-      label: 'Contact Inbox',
-      icon: <Inbox size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminMessages'),
-    },
-    {
-      label: 'CMS, FAQs, Settings & Mail',
-      icon: <FileText size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminContent'),
-    },
-    {
-      label: 'Audit Log & CSV Exports',
-      icon: <Activity size={18} color={palette.accentDeep} />,
-      onPress: () => navigation.navigate('AdminAudit'),
-    },
-  ];
-
-  const exploreRows: RowItem[] = [
-    {
-      label: 'Faculty & Instructors',
-      icon: <Users size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('Instructors'),
-    },
-    {
-      label: 'Become an Instructor',
-      icon: <GraduationCap size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('BecomeInstructor'),
-    },
-    {
-      label: 'Contact Support',
-      icon: <Mail size={18} color={palette.primary} />,
-      onPress: () => navigation.navigate('Contact'),
-    },
-  ];
-
+  // Instructor, admin and faculty links live in the navigation drawer (hamburger menu).
   const helpRows: RowItem[] = [
+    ...(isAdmin
+      ? []
+      : [
+          {
+            label: 'Contact Support',
+            icon: <Mail size={18} color={palette.primary} />,
+            onPress: () => navigation.navigate('Contact'),
+          },
+        ]),
     {
       label: 'Frequently Asked Questions',
       icon: <HelpCircle size={18} color={palette.primary} />,
@@ -238,9 +152,12 @@ export function ProfileScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <Text style={[styles.screenTitle, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(22) }]}>
-        Profile
-      </Text>
+      <View style={styles.titleRow}>
+        <MenuButton />
+        <Text style={[styles.screenTitle, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(22) }]}>
+          Profile
+        </Text>
+      </View>
 
       <Card>
         <View style={styles.profileHeader}>
@@ -312,13 +229,8 @@ export function ProfileScreen() {
         </View>
       </Card>
 
-      {(user?.role === 'FACULTY' || user?.role === 'ADMIN')
-        ? renderGroup('Instructor Studio', instructorRows)
-        : null}
-      {user?.role === 'ADMIN' ? renderGroup('Admin Console', adminRows) : null}
       {renderGroup('Account & Security', accountRows)}
-      {renderGroup('Faculty & Support', exploreRows)}
-      {renderGroup('Help & Legal', helpRows)}
+      {renderGroup('Help & Support', helpRows)}
 
       <AppButton
         title="Sign Out"
@@ -334,6 +246,7 @@ const styles = StyleSheet.create({
   screenTitle: {
     ...typography.pageTitle,
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   profileHeader: {
     flexDirection: 'row',
     alignItems: 'center',

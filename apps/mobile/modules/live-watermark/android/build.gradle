@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.livewatermark'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.livewatermark"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // The app already ships the Zoom Meeting SDK (@zoom/meetingsdk-react-native); this module
+  // only calls it (minimise / return to meeting), so it isn't bundled twice.
+  compileOnly 'us.zoom.meetingsdk:zoomsdk:7.2.5'
+  compileOnly 'androidx.activity:activity:1.9.3'
+}

@@ -25,6 +25,8 @@ import {
   LiveAttendanceReportSchema,
   LiveClassListSchema,
   LiveClassSummarySchema,
+  ZoomLinkInfoSchema,
+  type ZoomLinkInfo,
   LiveQuizChoicesSchema,
   LiveQuizResultsSchema,
   LiveRegistrationsReportSchema,
@@ -585,6 +587,14 @@ export const instructorApi = {
       schema: LiveClassListSchema,
     }),
 
+  /** "Check link": what Zoom says about a pasted meeting/webinar link (read only). */
+  checkZoomLink: (courseId: string, zoomLink: string): Promise<ZoomLinkInfo> =>
+    apiRequest(`/instructor/courses/${encodeURIComponent(courseId)}/live-classes/zoom-link`, {
+      method: 'POST',
+      body: { zoomLink },
+      schema: ZoomLinkInfoSchema,
+    }),
+
   createLiveClass: (courseId: string, body: LiveClassInput): Promise<LiveClassSummary> =>
     apiRequest(`/instructor/courses/${encodeURIComponent(courseId)}/live-classes`, {
       method: 'POST',
@@ -599,7 +609,8 @@ export const instructorApi = {
       schema: LiveClassSummarySchema,
     }),
 
-  cancelLiveClass: (id: string, reason: string): Promise<LiveClassSummary> =>
+  /** reason is optional (shown to learners); omitted when empty, as on desktop. */
+  cancelLiveClass: (id: string, reason?: string): Promise<LiveClassSummary> =>
     apiRequest(`/instructor/live-classes/${encodeURIComponent(id)}/cancel`, {
       method: 'POST',
       body: { reason },

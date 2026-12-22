@@ -36,6 +36,7 @@ import { AppBackdrop, AppButton, AppInput, Badge, Banner, Card } from '../../../
 import { type AppStackParamList } from '../../../navigation/types';
 import { fonts, radii, softShadowStyle, typography, usePalette } from '../../../theme/tokens';
 import { formatDurationShort } from '../../../utils/format';
+import { DateTimeField } from '../../../components/DateTimeField';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 type LessonKindOption = 'VIDEO' | 'PDF' | 'QUIZ' | 'ASSIGNMENT' | 'IMAGING';
@@ -68,7 +69,7 @@ export function CurriculumTab({
   locked: boolean;
   onCourseChange: (next: InstructorCourse) => void;
   navigation: Nav;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -747,8 +748,14 @@ export function CurriculumTab({
                 {lsExamEnabled ? (
                   <>
                     <AppInput label="Duration (minutes)" value={lsExamDuration} onChangeText={setLsExamDuration} keyboardType="number-pad" />
-                    <AppInput label="Opens at (ISO, optional)" value={lsExamOpens} onChangeText={setLsExamOpens} placeholder="2026-12-20T09:00:00Z" />
-                    <AppInput label="Closes at (ISO, optional)" value={lsExamCloses} onChangeText={setLsExamCloses} placeholder="2026-12-20T12:00:00Z" />
+                    <DateTimeField label="Opens at (optional)" value={lsExamOpens} onChange={setLsExamOpens} optional />
+                    <DateTimeField
+                      label="Closes at (optional)"
+                      value={lsExamCloses}
+                      onChange={setLsExamCloses}
+                      optional
+                      minimumDate={lsExamOpens ? new Date(lsExamOpens) : undefined}
+                    />
                     <View style={styles.switchRow}>
                       <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Require camera proctoring</Text>
                       <Switch value={lsExamProctored} onValueChange={setLsExamProctored} />

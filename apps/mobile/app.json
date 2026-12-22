@@ -6,6 +6,7 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -18,11 +19,18 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Used for live classes and scanning/uploading clinical assignments.",
         "NSMicrophoneUsageDescription": "Used for live classes audio participation.",
-        "NSPhotoLibraryUsageDescription": "Used to select de-identified images for profile avatar and assignments."
+        "NSPhotoLibraryUsageDescription": "Used to select de-identified images for profile avatar and assignments.",
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "android": {
       "package": "com.example.obgynelms",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      },
+      "allowBackup": false,
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -46,7 +54,8 @@
         }
       ],
       "expo-document-picker",
-      "./plugins/with-live-classes"
+      "./plugins/with-live-classes",
+      "./plugins/with-media3-player-layouts"
     ],
     "extra": {
       "apiUrl": "http://localhost:4000"

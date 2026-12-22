@@ -81,7 +81,8 @@ export type AppStackParamList = {
   };
   InstructorSubmissions: undefined;
   InstructorReviews: undefined;
-  InstructorLiveClasses: undefined;
+  /** `openSchedule` opens the schedule form as soon as the screen has loaded. */
+  InstructorLiveClasses: { openSchedule?: boolean } | undefined;
   InstructorProctor: { lessonId: string; title?: string };
   InstructorStudentReport: { courseId: string; userId: string; studentName?: string };
 };

@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["LiveWatermarkModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.livewatermark.LiveWatermarkModule"]
+  }
+}

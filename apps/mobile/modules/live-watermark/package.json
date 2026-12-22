@@ -1,0 +1,10 @@
+{
+  "name": "live-watermark",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sliding user watermark drawn natively over Zoom's meeting screens (CLAUDE.md rule 3).",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "author": "GIFS e-LMS",
+  "homepage": "https://example.invalid/live-watermark"
+}

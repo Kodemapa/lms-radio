@@ -26,7 +26,7 @@ export function PricingTab({
   course: InstructorCourse;
   locked: boolean;
   onCourseChange: (next: InstructorCourse) => void;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -45,7 +45,6 @@ export function PricingTab({
 
   const savePricing = async () => {
     onError(null);
-    onNotice(null);
     const pricePaise = isFree ? 0 : Math.round((Number(priceInr) || 0) * 100);
     const discountPaise =
       !isFree && discountInr.trim() !== '' ? Math.round((Number(discountInr) || 0) * 100) : null;
@@ -152,7 +151,7 @@ export function CertificateDesignTab({
 }: {
   course: InstructorCourse;
   locked: boolean;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -195,7 +194,6 @@ export function CertificateDesignTab({
 
   const saveTemplate = async () => {
     onError(null);
-    onNotice(null);
     const parsed = CertificateTemplateSchema.safeParse({
       ...tpl,
       issuerName: tpl.issuerName?.trim() || null,

@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { CaptureShieldProvider } from './src/components/CaptureShield';
+import { ToastHost } from './src/components/Toast';
 import { AuthProvider } from './src/context/AuthContext';
 import { FullscreenVideoProvider } from './src/context/FullscreenVideoContext';
 import { ThemeProvider } from './src/context/ThemeContext';
@@ -24,6 +25,7 @@ function AppInner() {
     <>
       <StatusBar style={palette.dark ? 'light' : 'dark'} />
       <RootNavigator />
+      <ToastHost />
     </>
   );
 }

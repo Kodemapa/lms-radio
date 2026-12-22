@@ -12,12 +12,13 @@ import {
   TouchableOpacity,
   View,
   type KeyboardTypeOptions,
+  type ReturnKeyTypeOptions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { AppBackdrop } from './AppBackdrop';
-import { AppScrollView } from './AppScrollView';
+import { AppScrollView, useRevealFocusedInput } from './AppScrollView';
 import { GlobalLoader } from './GlobalLoader';
 import { useResponsive } from '../theme/responsive';
 import { fonts, radii, softShadowStyle, spacing, typography, usePalette } from '../theme/tokens';
@@ -225,6 +226,12 @@ export function AppInput({
   helper,
   error,
   maxLength,
+  inputRef,
+  returnKeyType,
+  onSubmitEditing,
+  onBlur,
+  autoComplete,
+  textContentType,
 }: {
   label: string;
   value: string;
@@ -237,18 +244,38 @@ export function AppInput({
   helper?: string;
   error?: string | null;
   maxLength?: number;
+  /** Lets a form move focus to this field (keyboard "Next"). */
+  inputRef?: React.Ref<TextInput>;
+  /** Defaults to "done" for single-line fields, which closes the keyboard. */
+  returnKeyType?: ReturnKeyTypeOptions;
+  /** Runs on the keyboard's Next/Done key, e.g. to focus the next field or submit. */
+  onSubmitEditing?: () => void;
+  onBlur?: () => void;
+  autoComplete?: React.ComponentProps<typeof TextInput>['autoComplete'];
+  textContentType?: React.ComponentProps<typeof TextInput>['textContentType'];
 }) {
   const palette = usePalette();
   const [revealSecret, setRevealSecret] = useState(false);
   const masked = secureTextEntry && !revealSecret;
+  const revealFocused = useRevealFocusedInput();
+  const returnKey = returnKeyType ?? (multiline ? undefined : 'done');
 
   return (
     <View style={styles.fieldGroup}>
       <Text style={[styles.label, { color: palette.foreground }]}>{label}</Text>
       <View style={styles.inputWrap}>
         <TextInput
+          ref={inputRef}
           value={value}
           onChangeText={onChangeText}
+          onFocus={revealFocused}
+          onBlur={onBlur}
+          returnKeyType={returnKey}
+          // "Next" keeps the keyboard up while focus moves; "Done" closes it.
+          submitBehavior={multiline ? undefined : returnKey === 'next' ? 'submit' : 'blurAndSubmit'}
+          onSubmitEditing={onSubmitEditing}
+          autoComplete={autoComplete}
+          textContentType={textContentType}
           placeholder={placeholder}
           placeholderTextColor={palette.mutedForeground}
           secureTextEntry={masked}

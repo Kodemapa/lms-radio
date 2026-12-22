@@ -15,6 +15,7 @@ import {
 import { type AppStackParamList } from '../../navigation/types';
 import { spacing, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'LiveRegistration'>;
 
@@ -43,7 +44,6 @@ export function LiveRegistrationScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async (keepContent = false) => {
     // Swapping in the loading view would reset the scroll position.
@@ -75,7 +75,6 @@ export function LiveRegistrationScreen({ route, navigation }: Props) {
     if (!info) return;
     setSaving(true);
     setError(null);
-    setNotice(null);
     try {
       const payload: Record<string, string | number> = {};
       for (const field of info.fields) {
@@ -91,7 +90,7 @@ export function LiveRegistrationScreen({ route, navigation }: Props) {
       }
       const updated = await liveApi.register(liveClassId, payload);
       setInfo(updated);
-      setNotice('Registration saved.');
+      toast.success('Registration saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save registration.');
     } finally {
@@ -102,11 +101,10 @@ export function LiveRegistrationScreen({ route, navigation }: Props) {
   const handleCancel = async () => {
     setSaving(true);
     setError(null);
-    setNotice(null);
     try {
       await liveApi.unregister(liveClassId);
       await load(true);
-      setNotice('Registration cancelled.');
+      toast.success('Registration cancelled.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to cancel registration.');
     } finally {
@@ -132,7 +130,6 @@ export function LiveRegistrationScreen({ route, navigation }: Props) {
   return (
     <Screen>
       {error ? <Banner message={error} tone="destructive" /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
       {blockReason ? <Banner message={blockReason} tone="primary" /> : null}
 
       <Card>

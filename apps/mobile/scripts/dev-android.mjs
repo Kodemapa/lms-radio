@@ -122,11 +122,70 @@ function createForwarder(adb, port) {
   };
 }
 
+/**
+ * Zoom Meeting SDK 7.2.5 ships ARM native libraries only (arm64-v8a, armeabi-v7a).
+ * Expo CLI's `run:android` otherwise passes `-PreactNativeArchitectures=x86_64` on
+ * x86_64 emulators, omitting `libzReflection.so` and crashing when joining a class.
+ * Passing `--all-arch` makes Gradle use `reactNativeArchitectures` from gradle.properties
+ * (`armeabi-v7a,arm64-v8a`) whenever connected devices support ARM (including Pixel 8
+ * x86_64 emulators with `libndk_translation`).
+ */
+function resolveRunAndroidArgs(args, adb) {
+  if (!args.includes('run:android')) return args;
+  if (args.includes('--all-arch')) return args;
+
+  const variantIdx = args.indexOf('--variant');
+  const variant = variantIdx >= 0 ? args[variantIdx + 1] : '';
+  if (typeof variant === 'string' && variant.toLowerCase().includes('release')) return args;
+
+  if (!adb) return args;
+
+  const run = (...cmd) =>
+    spawnSync(adb, cmd, { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+  const listed = run('devices');
+  if (listed.status !== 0) return args;
+
+  const ready = listed.stdout
+    .split(/\r?\n/)
+    .map((line) => line.split('\t'))
+    .filter((cols) => cols.length === 2 && cols[1].trim() === 'device')
+    .map(([serial]) => serial);
+
+  if (ready.length === 0) return [...args, '--all-arch'];
+
+  let anyArmSupported = false;
+  let anyArmUnsupported = false;
+  for (const serial of ready) {
+    const abilist = (run('-s', serial, 'shell', 'getprop', 'ro.product.cpu.abilist').stdout ?? '').trim();
+    const primary = (run('-s', serial, 'shell', 'getprop', 'ro.product.cpu.abi').stdout ?? '').trim();
+    const abis = abilist ? abilist.split(',').map((s) => s.trim()) : primary ? [primary] : [];
+    const supportsArm = abis.includes('arm64-v8a') || abis.includes('armeabi-v7a');
+    if (supportsArm) {
+      anyArmSupported = true;
+      if (primary === 'x86_64' || primary === 'x86') {
+        info(
+          `${serial} reports primary ABI ${primary} with ARM support (${abilist}). Building ARM architectures (--all-arch) so the Zoom SDK loads cleanly.`,
+        );
+      }
+    } else {
+      anyArmUnsupported = true;
+      warn(
+        `${serial} reports ABIs [${abis.join(', ')}] with NO ARM support. Zoom Meeting SDK 7.2.5 requires arm64-v8a or armeabi-v7a; live classes will show a compatibility notice instead of crashing.`,
+      );
+    }
+  }
+
+  if (anyArmSupported && !anyArmUnsupported) {
+    return [...args, '--all-arch'];
+  }
+  return args;
+}
+
 const url = apiUrl();
 await checkApi(url);
 
+const adb = findAdb();
 if (['localhost', '127.0.0.1'].includes(url.hostname)) {
-  const adb = findAdb();
   if (adb) {
     const forward = createForwarder(adb, url.port || '80');
     forward();
@@ -139,12 +198,13 @@ if (['localhost', '127.0.0.1'].includes(url.hostname)) {
   info(`The app uses ${url.origin}, so no port forwarding is needed.`);
 }
 
+const expoArgs = resolveRunAndroidArgs(process.argv.slice(2), adb);
 const expoCli = createRequire(import.meta.url).resolve('expo/bin/cli');
-const expo = spawn(process.execPath, [expoCli, ...process.argv.slice(2)], {
+const expo = spawn(process.execPath, [expoCli, ...expoArgs], {
   cwd: MOBILE_DIR,
   stdio: 'inherit',
 });
 // Ctrl+C reaches Expo directly; stay alive until it has shut down.
-process.on('SIGINT', () => {});
+process.on('SIGINT', () => { });
 process.on('SIGTERM', () => expo.kill('SIGTERM'));
 expo.on('exit', (code) => process.exit(code ?? 1));

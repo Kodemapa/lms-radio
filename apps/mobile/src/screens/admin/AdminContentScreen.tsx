@@ -6,7 +6,6 @@ import {
   type AdminMailStatus,
   type ContentPage,
   type Faq,
-  type MessageOverride,
   type SiteSettings,
   type ThemePreference,
 } from '@obgyn/types';
@@ -27,8 +26,9 @@ import {
   Screen,
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
-type Section = 'pages' | 'faqs' | 'settings' | 'text' | 'mail';
+type Section = 'pages' | 'faqs' | 'settings' | 'mail';
 
 export function AdminContentScreen() {
   const palette = usePalette();
@@ -37,14 +37,12 @@ export function AdminContentScreen() {
   const [pages, setPages] = useState<ContentPage[]>([]);
   const [faqs, setFaqs] = useState<Faq[]>([]);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
-  const [overrides, setOverrides] = useState<MessageOverride[]>([]);
   const [mail, setMail] = useState<AdminMailStatus | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Page editor modal
   const [pageModal, setPageModal] = useState(false);
@@ -62,10 +60,6 @@ export function AdminContentScreen() {
   const [faqPos, setFaqPos] = useState('0');
   const [faqPublished, setFaqPublished] = useState(true);
 
-  // UI Override inputs
-  const [ovrKey, setOvrKey] = useState('');
-  const [ovrVal, setOvrVal] = useState('');
-
   // Mail test
   const [testTo, setTestTo] = useState('');
 
@@ -73,17 +67,15 @@ export function AdminContentScreen() {
     if (isRefresh) setRefreshing(true);
     try {
       setError(null);
-      const [p, f, s, m, ms] = await Promise.all([
+      const [p, f, s, ms] = await Promise.all([
         adminApi.pages(),
         adminApi.faqs(),
         adminApi.settings(),
-        adminApi.messageOverrides(),
         adminApi.mailStatus(),
       ]);
       setPages(p);
       setFaqs(f);
       setSettings(s);
-      setOverrides(m);
       setMail(ms);
       if (ms.adminEmail) setTestTo((prev) => prev || ms.adminEmail || '');
     } catch (err) {
@@ -116,7 +108,7 @@ export function AdminContentScreen() {
       if (editPage) await adminApi.updatePage(editPage.id, parsed.data);
       else await adminApi.createPage(parsed.data);
       setPageModal(false);
-      setNotice('Page saved.');
+      toast.success('Page saved.');
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save page.');
@@ -163,7 +155,7 @@ export function AdminContentScreen() {
       if (editFaq) await adminApi.updateFaq(editFaq.id, parsed.data);
       else await adminApi.createFaq(parsed.data);
       setFaqModal(false);
-      setNotice('FAQ saved.');
+      toast.success('FAQ saved.');
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save FAQ.');
@@ -195,7 +187,6 @@ export function AdminContentScreen() {
   const saveSiteSettings = async () => {
     if (!settings) return;
     setError(null);
-    setNotice(null);
     const parsed = SiteSettingsSchema.safeParse(settings);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Invalid site settings.');
@@ -205,7 +196,7 @@ export function AdminContentScreen() {
     try {
       const updated = await adminApi.saveSettings(parsed.data);
       setSettings(updated);
-      setNotice('Site settings saved.');
+      toast.success('Site settings saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save site settings.');
     } finally {
@@ -213,31 +204,13 @@ export function AdminContentScreen() {
     }
   };
 
-  const saveOverride = async (key: string, value: string | null) => {
-    setError(null);
-    setNotice(null);
-    setSaving(true);
-    try {
-      await adminApi.saveMessageOverride({ locale: 'en', key: key.trim(), value });
-      setOvrKey('');
-      setOvrVal('');
-      setNotice(value ? `Saved override for ${key}.` : `Restored default text for ${key}.`);
-      await load(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save text override.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const sendTestMail = async () => {
     setError(null);
-    setNotice(null);
     setSaving(true);
     try {
       const res = await adminApi.sendMailTest(testTo.trim());
       if (res.sent) {
-        setNotice(`Test email sent to ${testTo.trim()}.`);
+        toast.success(`Test email sent to ${testTo.trim()}.`);
       } else {
         setError(`Test email failed (${res.error ?? 'ERROR'}): ${res.detail ?? ''}`);
       }
@@ -263,7 +236,6 @@ export function AdminContentScreen() {
             ['pages', `Pages (${pages.length})`],
             ['faqs', `FAQs (${faqs.length})`],
             ['settings', 'Site Settings'],
-            ['text', `UI Text (${overrides.length})`],
             ['mail', 'Mail'],
           ] as [Section, string][]
         ).map(([key, label]) => {
@@ -289,7 +261,6 @@ export function AdminContentScreen() {
       </AppScrollView>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {section === 'pages' ? (
         <>
@@ -462,47 +433,6 @@ export function AdminContentScreen() {
           </View>
           <AppButton title="Save settings" loading={saving} onPress={saveSiteSettings} />
         </Card>
-      ) : null}
-
-      {section === 'text' ? (
-        <>
-          <Card>
-            <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Add / update UI text override</Text>
-            <AppInput
-              label="Message key (e.g. Footer.about)"
-              value={ovrKey}
-              onChangeText={setOvrKey}
-            />
-            <AppInput
-              label="Override text"
-              value={ovrVal}
-              onChangeText={setOvrVal}
-              multiline
-              autoCapitalize="sentences"
-            />
-            <AppButton
-              title="Save override"
-              disabled={!ovrKey.trim() || !ovrVal.trim()}
-              loading={saving}
-              onPress={() => void saveOverride(ovrKey, ovrVal.trim())}
-            />
-          </Card>
-          {overrides.map((o) => (
-            <Card key={o.key}>
-              <View style={styles.rowBetween}>
-                <Text style={{ color: palette.primary, fontSize: 13, fontFamily: 'Inter_600SemiBold', flex: 1 }}>
-                  {o.key}
-                </Text>
-                <TouchableOpacity onPress={() => void saveOverride(o.key, null)}>
-                  <Text style={{ color: palette.destructive, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
-                    Restore default
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <Text style={{ color: palette.foreground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>{o.value}</Text>
-            </Card>
-          ))}
-        </>
       ) : null}
 
       {section === 'mail' && mail ? (

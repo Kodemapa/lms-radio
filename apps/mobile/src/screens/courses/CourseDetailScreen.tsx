@@ -46,6 +46,7 @@ import { publicFileUrl } from '../../config/env';
 import { type AppStackParamList } from '../../navigation/types';
 import { fonts, radii, typography, usePalette } from '../../theme/tokens';
 import { formatDateTime, formatDurationShort, formatPriceLabel } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'CourseDetail'>;
 type DetailTab = 'overview' | 'curriculum' | 'instructor' | 'reviews';
@@ -64,7 +65,6 @@ export function CourseDetailScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Review editor state
   const [ratingInput, setRatingInput] = useState(5);
@@ -121,8 +121,11 @@ export function CourseDetailScreen({ route, navigation }: Props) {
     try {
       if (next) await userApi.addToWishlist(course.id);
       else await userApi.removeFromWishlist(course.id);
+      if (next) toast.success('Added to your wishlist.');
+      else toast.success('Removed from your wishlist.');
     } catch {
       setWishlisted(!next);
+      toast.error('Something went wrong. Please try again.');
     }
   };
 
@@ -138,7 +141,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
       await catalogueApi.enrollFree(course.slug);
       setEnrolled(true);
       setPaymentRequired(false);
-      setNotice('Enrolled! You can start the course now.');
+      toast.success('Enrolled! You can start the course now.');
     } catch (err) {
       if (err instanceof ApiError && err.status === 402) {
         setError('Paid course checkout is completed on the web/desktop portal.');
@@ -175,7 +178,6 @@ export function CourseDetailScreen({ route, navigation }: Props) {
     if (!course) return;
     setSavingReview(true);
     setError(null);
-    setNotice(null);
     try {
       await catalogueApi.saveReview(course.slug, {
         rating: ratingInput,
@@ -183,7 +185,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
       });
       const updated = await catalogueApi.reviews(course.slug);
       setReviews(updated);
-      setNotice('Your review has been saved.');
+      toast.success('Your review has been saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save review.');
     } finally {
@@ -200,7 +202,7 @@ export function CourseDetailScreen({ route, navigation }: Props) {
       setRatingInput(5);
       setCommentInput('');
       setReviews(await catalogueApi.reviews(course.slug));
-      setNotice('Your review was deleted.');
+      toast.success('Your review was deleted.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete review.');
     } finally {
@@ -223,7 +225,6 @@ export function CourseDetailScreen({ route, navigation }: Props) {
   return (
     <Screen refreshing={false} onRefresh={() => void load()}>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {/* Breadcrumb + wishlist action */}
       <View style={styles.rowBetween}>

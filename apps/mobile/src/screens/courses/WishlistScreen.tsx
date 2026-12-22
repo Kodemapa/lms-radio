@@ -6,6 +6,7 @@ import { userApi } from '../../api/endpoints';
 import { CourseCard } from '../../components/CourseCard';
 import { Banner, EmptyState, LoadingView, Screen } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
+import { toast } from '../../components/Toast';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -40,8 +41,10 @@ export function WishlistScreen() {
     setItems((prev) => prev.filter((c) => c.id !== courseId));
     try {
       await userApi.removeFromWishlist(courseId);
+      toast.success('Removed from your wishlist.');
     } catch {
       setItems(previous);
+      toast.error('Something went wrong. Please try again.');
     }
   };
 

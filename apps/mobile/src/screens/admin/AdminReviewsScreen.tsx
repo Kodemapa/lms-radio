@@ -14,6 +14,7 @@ import {
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type ReviewFilter = (typeof ADMIN_REVIEW_STATUSES)[number];
 
@@ -28,7 +29,6 @@ export function AdminReviewsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -62,10 +62,9 @@ export function AdminReviewsScreen() {
     }
     setBusyKey(key);
     setError(null);
-    setNotice(null);
     try {
       await adminApi.decideReview(rev.courseId, rev.userId, decision, reason);
-      setNotice(`Moderation action "${decision}" applied.`);
+      toast.success(`Moderation action "${decision}" applied.`);
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Moderation failed.');
@@ -111,7 +110,6 @@ export function AdminReviewsScreen() {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {items.length === 0 ? (
         <EmptyState title={`No ${status.toLowerCase()} reviews`} />

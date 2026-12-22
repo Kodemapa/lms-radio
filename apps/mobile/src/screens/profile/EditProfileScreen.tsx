@@ -3,15 +3,31 @@ import { type NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { uploadLearnerFile, userApi } from '../../api/endpoints';
+import { SelectField, type SelectOption } from '../../components/SelectField';
 import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
 import { optionalFileUrl } from '../../config/env';
 import { useAuth } from '../../context/AuthContext';
 import { type AppStackParamList } from '../../navigation/types';
 import { spacing, usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'EditProfile'>;
+
+const LEARNER_TYPE_LABELS: Record<LearnerType, string> = {
+  MBBS_STUDENT: 'MBBS Student',
+  OBG_RESIDENT: 'OBG Resident',
+  SONOLOGIST: 'Sonologist',
+  NURSE_MIDWIFE: 'Nurse Midwife',
+  FACULTY: 'Faculty',
+  OTHER: 'Other',
+};
+
+const LEARNER_TYPE_OPTIONS: SelectOption<LearnerType>[] = LEARNER_TYPES.map((type) => ({
+  value: type,
+  label: LEARNER_TYPE_LABELS[type],
+}));
 
 export function EditProfileScreen({ navigation }: Props) {
   const palette = usePalette();
@@ -24,7 +40,6 @@ export function EditProfileScreen({ navigation }: Props) {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const pickAvatar = async () => {
     setError(null);
@@ -55,7 +70,7 @@ export function EditProfileScreen({ navigation }: Props) {
         purpose: 'AVATAR',
       });
       setAvatarAssetId(assetId);
-      setNotice('Photo uploaded. Tap Save Changes to update your profile.');
+      toast.success('Photo uploaded. Tap Save Changes to update your profile.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to upload photo.');
     } finally {
@@ -71,7 +86,6 @@ export function EditProfileScreen({ navigation }: Props) {
     }
     setSaving(true);
     setError(null);
-    setNotice(null);
     try {
       await userApi.updateProfile({
         displayName: trimmedName,
@@ -80,7 +94,7 @@ export function EditProfileScreen({ navigation }: Props) {
         avatarAssetId,
       });
       await refreshUser();
-      setNotice('Profile saved.');
+      toast.success('Profile saved.');
       navigation.goBack();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save profile.');
@@ -94,7 +108,6 @@ export function EditProfileScreen({ navigation }: Props) {
   return (
     <Screen>
       {error ? <Banner message={error} tone="destructive" /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Card>
         <View style={styles.avatarRow}>
@@ -139,37 +152,14 @@ export function EditProfileScreen({ navigation }: Props) {
           placeholder="Resident in OB-GYN & Fetal Medicine"
         />
 
-        <View style={{ gap: spacing.xs }}>
-          <Text style={[styles.label, { color: palette.foreground }]}>Role / Background</Text>
-          <View style={styles.chips}>
-            {LEARNER_TYPES.map((type) => {
-              const selected = learnerType === type;
-              return (
-                <TouchableOpacity
-                  key={type}
-                  onPress={() => setLearnerType(type)}
-                  style={[
-                    styles.chip,
-                    {
-                      borderColor: selected ? palette.primary : palette.border,
-                      backgroundColor: selected ? palette.primaryLight : palette.card,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={{
-                      color: selected ? palette.primary : palette.foreground,
-                      fontSize: 12,
-                      fontFamily: 'Inter_600SemiBold',
-                    }}
-                  >
-                    {type.replace('_', ' ')}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
+        {/* Professional background only: this never changes the account's role or access. */}
+        <SelectField
+          label="Role / Background"
+          placeholder="Select role / background"
+          value={learnerType}
+          options={LEARNER_TYPE_OPTIONS}
+          onSelect={setLearnerType}
+        />
 
         <AppButton title="Save Changes" loading={saving} onPress={() => void handleSave()} />
       </Card>
@@ -195,20 +185,5 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  label: {
-    fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
   },
 });

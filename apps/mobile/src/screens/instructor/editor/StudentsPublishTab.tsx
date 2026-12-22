@@ -1,5 +1,6 @@
 import {
   InviteCollaboratorSchema,
+  canEditCourse,
   STUDENT_SORTS,
   ownsCourse,
   submissionProblems,
@@ -19,13 +20,12 @@ import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AlertCircle,
   BarChart3,
+  CalendarPlus,
   CheckCircle2,
   ChevronRight,
   Clock,
   Download,
   ExternalLink,
-  Plus,
-  Radio,
   RotateCcw,
   Send,
   Trash2,
@@ -33,7 +33,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { instructorApi } from '../../../api/instructor-endpoints';
 import {
@@ -48,6 +48,11 @@ import {
 import { type AppStackParamList } from '../../../navigation/types';
 import { radii, usePalette } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
+import { saveCsvFile } from '../../../utils/save-csv';
+import { toast } from '../../../components/Toast';
+import { LIVE, liveErrorMessage } from '../../live/liveText';
+import { ScheduleClassModal } from '../../live/ScheduleClassModal';
+import { StaffLiveClassList } from '../../live/StaffLiveClasses';
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -77,7 +82,7 @@ export function PublishTab({
   onCourseChange: (next: InstructorCourse) => void;
   onDeleted: () => void;
   navigation: Nav;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -94,7 +99,6 @@ export function PublishTab({
 
   const submitForReview = async () => {
     onError(null);
-    onNotice(null);
     setBusy(true);
     try {
       onCourseChange(await instructorApi.submitCourse(course.id));
@@ -241,9 +245,13 @@ export function PublishTab({
   );
 }
 
+/**
+ * Course editor → Live classes, as on desktop (apps/web/src/components/live/live-classes-tab.tsx):
+ * schedule, reschedule, cancel, open the classroom and read attendance. Editors schedule;
+ * graders can see the list and attendance.
+ */
 export function CourseLiveTab({
   course,
-  navigation,
   onError,
 }: {
   course: InstructorCourse;
@@ -251,14 +259,20 @@ export function CourseLiveTab({
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
-  const [classes, setClasses] = useState<LiveClassSummary[]>([]);
+  const canEdit = canEditCourse(course.myRole);
+  const [items, setItems] = useState<LiveClassSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [editing, setEditing] = useState<{ existing: LiveClassSummary | null } | null>(null);
 
   const load = useCallback(async () => {
     try {
       const list = await instructorApi.courseLiveClasses(course.id);
-      setClasses(list.items);
+      setItems(list.items);
+      setFailed(false);
+      onError(null);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Unable to load course live classes.');
+      setFailed(true);
+      onError(liveErrorMessage(err, LIVE.loadFailed));
     }
   }, [course.id, onError]);
 
@@ -266,45 +280,66 @@ export function CourseLiveTab({
     void load();
   }, [load]);
 
+  const upcoming = (items ?? []).filter((c) => c.status === 'SCHEDULED' || c.status === 'LIVE').sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const past = (items ?? []).filter((c) => c.status === 'ENDED' || c.status === 'CANCELLED');
+
   return (
     <View style={{ gap: 12 }}>
-      <View style={styles.rowBetween}>
-        <Text style={[styles.heading, { color: palette.foreground }]}>
-          Course live classes ({classes.length})
-        </Text>
-        <AppButton
-          title="Schedule / manage"
-          icon={<Plus size={14} color={palette.primaryForeground} />}
-          onPress={() => navigation.navigate('InstructorLiveClasses')}
-        />
+      <View style={[styles.rowBetween, { flexWrap: 'wrap', alignItems: 'flex-start' }]}>
+        <View style={{ flex: 1, minWidth: 200, gap: 4 }}>
+          <Text style={[styles.heading, { color: palette.foreground }]}>{LIVE.staffTitle}</Text>
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 }}>{LIVE.tabIntro}</Text>
+        </View>
+        {canEdit ? (
+          <AppButton
+            title={LIVE.schedule}
+            icon={<CalendarPlus size={14} color={palette.primaryForeground} />}
+            onPress={() => setEditing({ existing: null })}
+          />
+        ) : null}
       </View>
 
-      {classes.length === 0 ? (
-        <EmptyState
-          title="No live classes for this course"
-          subtitle="Tap Schedule / manage to create Zoom masterclasses linked to this course."
-        />
+      {items === null ? (
+        failed ? (
+          <AppButton title={LIVE.retry} variant="outline" onPress={() => void load()} />
+        ) : (
+          <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 13 }}>Loading…</Text>
+        )
       ) : (
-        classes.map((cls) => (
-          <Card key={cls.id}>
-            <View style={styles.rowBetween}>
-              <Badge label={cls.status} tone={cls.status === 'LIVE' ? 'destructive' : 'primary'} />
-              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
-                {formatDateTime(cls.startsAt)} · {cls.durationMin}m
-              </Text>
-            </View>
-            <Text style={{ color: palette.foreground, fontSize: 15, fontFamily: 'Inter_600SemiBold' }}>{cls.title}</Text>
-            <AppButton
-              title={cls.status === 'LIVE' ? 'Host classroom' : 'Open classroom'}
-              variant="secondary"
-              icon={<Radio size={14} color={palette.primary} />}
-              onPress={() =>
-                navigation.navigate('LiveClassroom', { liveClassId: cls.id, title: cls.title })
-              }
-            />
-          </Card>
-        ))
+        <>
+          <Text style={[styles.heading, { color: palette.foreground }]}>{LIVE.upcoming}</Text>
+          <StaffLiveClassList
+            items={upcoming}
+            showCourse={false}
+            canEdit={() => canEdit}
+            onEdit={(c) => setEditing({ existing: c })}
+            onChanged={() => void load()}
+          />
+          {past.length ? (
+            <>
+              <Text style={[styles.heading, { color: palette.foreground }]}>{LIVE.past}</Text>
+              <StaffLiveClassList
+                items={past}
+                showCourse={false}
+                canEdit={() => canEdit}
+                onEdit={(c) => setEditing({ existing: c })}
+                onChanged={() => void load()}
+              />
+            </>
+          ) : null}
+        </>
       )}
+
+      {editing ? (
+        <ScheduleClassModal
+          key={editing.existing?.id ?? 'new'}
+          courses={[{ id: course.id, title: course.title }]}
+          initialCourseId={course.id}
+          existing={editing.existing}
+          onClose={() => setEditing(null)}
+          onSaved={() => void load()}
+        />
+      ) : null}
     </View>
   );
 }
@@ -335,9 +370,12 @@ export function StudentsTab({
     setExporting(true);
     try {
       const csv = await instructorApi.studentsCsv(course.id);
-      await Share.share({ title: `${course.slug}-students.csv`, message: csv });
+      const saved = await saveCsvFile(`${course.slug}-students`, csv);
+      toast.success(`CSV downloaded successfully. Saved to ${saved.location} as ${saved.fileName}.`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Export failed.');
+      const message = err instanceof Error ? err.message : 'CSV download failed.';
+      onError(message);
+      toast.error(`CSV download failed: ${message}`);
     } finally {
       setExporting(false);
     }
@@ -558,7 +596,7 @@ export function TeamTab({
   onError,
 }: {
   course: InstructorCourse;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -675,7 +713,7 @@ export function TrashTab({
   course: InstructorCourse;
   locked: boolean;
   onCourseChange: (next: InstructorCourse) => void;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();

@@ -1,7 +1,7 @@
 import { type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Shield } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View, type TextInput } from 'react-native';
 import { ApiError } from '../../api/client';
 import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +19,7 @@ export function LoginScreen({ navigation }: Props) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const passwordRef = useRef<TextInput>(null);
 
   const submit = async () => {
     clearBanner();
@@ -59,8 +60,12 @@ export function LoginScreen({ navigation }: Props) {
           label="Email or Mobile (+91…)"
           value={identifier}
           onChangeText={setIdentifier}
-          placeholder="learner@example.com or +919876543210"
+          placeholder="Enter email or mobile"
           keyboardType="email-address"
+          autoComplete="username"
+          textContentType="username"
+          returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
         <AppInput
           label="Password"
@@ -68,6 +73,11 @@ export function LoginScreen({ navigation }: Props) {
           onChangeText={setPassword}
           placeholder="Enter your password"
           secureTextEntry
+          inputRef={passwordRef}
+          autoComplete="current-password"
+          textContentType="password"
+          returnKeyType="go"
+          onSubmitEditing={() => void submit()}
         />
         <AppButton title="Sign in" onPress={submit} loading={busy} />
 

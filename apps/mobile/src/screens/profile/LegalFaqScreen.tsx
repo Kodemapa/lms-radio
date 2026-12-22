@@ -1,7 +1,8 @@
 import { parseContentBlocks, type ContentPage, type Faq } from '@obgyn/types';
 import { type NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Minus, Plus } from 'lucide-react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { contentApi } from '../../api/endpoints';
 import { AppButton, Banner, Card, EmptyState, LoadingView, Screen } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
@@ -53,12 +54,7 @@ export function LegalFaqScreen({ route, navigation }: Props) {
         faqs.length === 0 ? (
           <EmptyState title="No FAQs published yet" />
         ) : (
-          faqs.map((faq) => (
-            <Card key={faq.id}>
-              <Text style={[styles.heading, { color: palette.foreground }]}>{faq.question}</Text>
-              <Text style={[styles.body, { color: palette.mutedForeground }]}>{faq.answer}</Text>
-            </Card>
-          ))
+          faqs.map((faq) => <FaqItem key={faq.id} faq={faq} />)
         )
       ) : page ? (
         <Card>
@@ -68,10 +64,7 @@ export function LegalFaqScreen({ route, navigation }: Props) {
               return (
                 <Text
                   key={idx}
-                  style={[
-                    block.level === 2 ? styles.h2 : styles.h3,
-                    { color: palette.foreground },
-                  ]}
+                  style={[block.level === 2 ? styles.h2 : styles.h3, { color: palette.foreground }]}
                 >
                   {block.text}
                 </Text>
@@ -82,7 +75,9 @@ export function LegalFaqScreen({ route, navigation }: Props) {
                 <View key={idx} style={styles.list}>
                   {block.items.map((item, li) => (
                     <View key={li} style={styles.listRow}>
-                      <Text style={{ color: palette.primary, fontFamily: 'Inter_600SemiBold' }}>•</Text>
+                      <Text style={{ color: palette.primary, fontFamily: 'Inter_600SemiBold' }}>
+                        •
+                      </Text>
                       <Text style={[styles.body, { color: palette.mutedForeground, flex: 1 }]}>
                         {item}
                       </Text>
@@ -105,7 +100,84 @@ export function LegalFaqScreen({ route, navigation }: Props) {
   );
 }
 
+/** One FAQ card: the question is always shown; tapping it (or +/-) slides the answer open or shut. */
+function FaqItem({ faq }: { faq: Faq }) {
+  const palette = usePalette();
+  const [open, setOpen] = useState(false);
+  const [answerHeight, setAnswerHeight] = useState(0);
+  const progress = useRef(new Animated.Value(0)).current;
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    Animated.timing(progress, {
+      toValue: next ? 1 : 0,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  };
+
+  return (
+    <Card>
+      {/* One child, so Card's gap doesn't leave space under a closed question. */}
+      <View>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={toggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityHint={open ? 'Hides the answer' : 'Shows the answer'}
+          style={styles.faqHeader}
+        >
+          <Text style={[styles.heading, styles.faqQuestion, { color: palette.foreground }]}>
+            {faq.question}
+          </Text>
+          <View
+            style={[
+              styles.faqIcon,
+              { backgroundColor: open ? palette.primary : palette.primaryLight },
+            ]}
+          >
+            {open ? (
+              <Minus size={16} color={palette.primaryForeground} />
+            ) : (
+              <Plus size={16} color={palette.primary} />
+            )}
+          </View>
+        </TouchableOpacity>
+        <Animated.View
+          style={{
+            overflow: 'hidden',
+            height: progress.interpolate({ inputRange: [0, 1], outputRange: [0, answerHeight] }),
+            opacity: progress,
+          }}
+          importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+          accessibilityElementsHidden={!open}
+        >
+          <View
+            style={styles.faqAnswer}
+            onLayout={(e) => setAnswerHeight(Math.ceil(e.nativeEvent.layout.height))}
+          >
+            <Text style={[styles.body, { color: palette.mutedForeground }]}>{faq.answer}</Text>
+          </View>
+        </Animated.View>
+      </View>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  faqHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  faqQuestion: { flex: 1, minWidth: 0 },
+  faqIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  faqAnswer: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 10 },
   pageTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', marginBottom: 4 },
   h2: { fontSize: 17, fontFamily: 'Inter_600SemiBold', marginTop: 8 },
   h3: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginTop: 6 },

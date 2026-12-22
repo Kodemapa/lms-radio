@@ -10,6 +10,21 @@ import { radii, usePalette } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'EntranceTest'>;
 
+/** Same wording as the desktop/web entrance test (messages/en.json → Entrance). */
+const NO_ATTEMPTS = "You've used all your attempts. Please contact the course team.";
+const ENTRANCE_ERRORS: Record<string, string> = {
+  NO_ATTEMPTS_LEFT: NO_ATTEMPTS,
+  ALREADY_PASSED: "You've already passed the entrance test.",
+  NO_ENTRANCE_TEST: "This course doesn't have an entrance test.",
+  EMPTY_POOL: "The entrance test isn't ready yet. Please contact the course team.",
+  ALREADY_SUBMITTED: 'This attempt has already been submitted.',
+};
+
+function entranceError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.code && ENTRANCE_ERRORS[err.code]) return ENTRANCE_ERRORS[err.code]!;
+  return fallback;
+}
+
 export function EntranceTestScreen({ route, navigation }: Props) {
   const { slug, title } = route.params;
   const palette = usePalette();
@@ -37,6 +52,8 @@ export function EntranceTestScreen({ route, navigation }: Props) {
   }, [loadStatus]);
 
   const startAttempt = async () => {
+    // Repeated taps while a request is running start only one attempt.
+    if (busy) return;
     setBusy(true);
     setError(null);
     setResult(null);
@@ -45,7 +62,9 @@ export function EntranceTestScreen({ route, navigation }: Props) {
       setPaper(next);
       setAnswers({});
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to start entrance test.');
+      setError(entranceError(err, 'Unable to start entrance test.'));
+      // The server's count may have moved on (another device, or the last attempt): refresh it.
+      if (err instanceof ApiError && (err.code === 'NO_ATTEMPTS_LEFT' || err.code === 'ALREADY_PASSED')) await loadStatus();
     } finally {
       setBusy(false);
     }
@@ -64,7 +83,7 @@ export function EntranceTestScreen({ route, navigation }: Props) {
   };
 
   const submitPaper = async () => {
-    if (!paper) return;
+    if (!paper || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -76,7 +95,7 @@ export function EntranceTestScreen({ route, navigation }: Props) {
       }
       await loadStatus();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to submit entrance test.');
+      setError(entranceError(err, 'Unable to submit entrance test.'));
     } finally {
       setBusy(false);
     }
@@ -84,10 +103,14 @@ export function EntranceTestScreen({ route, navigation }: Props) {
 
   if (loading) return <LoadingView label="Loading entrance test…" />;
 
+  // An open attempt can always be resumed; otherwise a new one needs an attempt left (as on desktop).
+  const attemptsLeft =
+    !!status && (status.maxAttempts === null || status.attemptsUsed < status.maxAttempts || !!status.openAttemptId);
+
   return (
     <Screen>
       <Text style={[styles.heading, { color: palette.foreground }]}>{title}</Text>
-      {error ? <Banner message={error} /> : null}
+      {error && error !== NO_ATTEMPTS ? <Banner message={error} /> : null}
 
       {result ? (
         <Card>
@@ -159,12 +182,17 @@ export function EntranceTestScreen({ route, navigation }: Props) {
               title="Go to course outline"
               onPress={() => navigation.replace('CourseOutline', { slug, title })}
             />
-          ) : (
+          ) : attemptsLeft ? (
             <AppButton
               title={status.openAttemptId ? 'Resume attempt' : 'Start entrance test'}
               onPress={startAttempt}
               loading={busy}
+              disabled={busy}
             />
+          ) : (
+            <Text accessibilityRole="alert" style={{ color: palette.destructive, fontFamily: 'Inter_500Medium', fontSize: 14 }}>
+              {NO_ATTEMPTS}
+            </Text>
           )}
         </Card>
       ) : null}

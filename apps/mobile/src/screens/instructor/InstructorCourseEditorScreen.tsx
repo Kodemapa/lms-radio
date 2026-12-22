@@ -29,6 +29,7 @@ import {
   TeamTab,
   TrashTab,
 } from './editor/StudentsPublishTab';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'InstructorCourseEditor'>;
 type BuildTab = 'details' | 'curriculum' | 'bank' | 'entrance' | 'certDesign' | 'pricing' | 'publish';
@@ -63,7 +64,6 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -128,7 +128,6 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
 
   const selectTab = (next: StudioTab) => {
     setError(null);
-    setNotice(null);
     setTab(next);
   };
 
@@ -311,7 +310,6 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
       </AppScrollView>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {tab === 'details' ? (
         <DetailsTab
@@ -321,7 +319,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
             setCourse(updated);
             setTab('curriculum');
           }}
-          onNotice={setNotice}
+          onNotice={toast.success}
           onError={setError}
         />
       ) : null}
@@ -331,25 +329,25 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
           locked={locked}
           onCourseChange={setCourse}
           navigation={navigation}
-          onNotice={setNotice}
+          onNotice={toast.success}
           onError={setError}
         />
       ) : null}
       {tab === 'bank' ? (
-        <BankTab course={course} locked={locked} onNotice={setNotice} onError={setError} />
+        <BankTab course={course} locked={locked} onNotice={toast.success} onError={setError} />
       ) : null}
       {tab === 'entrance' ? (
-        <EntranceTab course={course} locked={locked} onNotice={setNotice} onError={setError} />
+        <EntranceTab course={course} locked={locked} onNotice={toast.success} onError={setError} />
       ) : null}
       {tab === 'certDesign' ? (
-        <CertificateDesignTab course={course} locked={locked} onNotice={setNotice} onError={setError} />
+        <CertificateDesignTab course={course} locked={locked} onNotice={toast.success} onError={setError} />
       ) : null}
       {tab === 'pricing' ? (
         <PricingTab
           course={course}
           locked={locked}
           onCourseChange={setCourse}
-          onNotice={setNotice}
+          onNotice={toast.success}
           onError={setError}
         />
       ) : null}
@@ -359,7 +357,7 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
           onCourseChange={setCourse}
           onDeleted={() => navigation.goBack()}
           navigation={navigation}
-          onNotice={setNotice}
+          onNotice={toast.success}
           onError={setError}
         />
       ) : null}
@@ -371,13 +369,13 @@ export function InstructorCourseEditorScreen({ route, navigation }: Props) {
       ) : null}
       {tab === 'reports' ? <ReportsTab course={course} onError={setError} /> : null}
       {tab === 'analytics' ? <AnalyticsTab course={course} onError={setError} /> : null}
-      {tab === 'team' ? <TeamTab course={course} onNotice={setNotice} onError={setError} /> : null}
+      {tab === 'team' ? <TeamTab course={course} onNotice={toast.success} onError={setError} /> : null}
       {tab === 'trash' ? (
         <TrashTab
           course={course}
           locked={locked}
           onCourseChange={setCourse}
-          onNotice={setNotice}
+          onNotice={toast.success}
           onError={setError}
         />
       ) : null}

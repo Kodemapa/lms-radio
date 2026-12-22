@@ -8,6 +8,7 @@ import { learningApi, uploadLearnerFile } from '../../api/endpoints';
 import { AppButton, AppInput, Badge, Banner, Card } from '../../components/ui';
 import { spacing, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 interface Props {
   lessonId: string;
@@ -43,7 +44,6 @@ export function AssignmentLessonView({
   const [deidentified, setDeidentified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const pickPdf = async () => {
     setError(null);
@@ -99,7 +99,6 @@ export function AssignmentLessonView({
 
     setSubmitting(true);
     setError(null);
-    setNotice(null);
     try {
       let fileAssetId = submission?.fileAssetId ?? null;
       if (attachment) {
@@ -118,7 +117,7 @@ export function AssignmentLessonView({
       });
       setSubmission(next);
       setAttachment(null);
-      setNotice('Assignment submitted for review.');
+      toast.success('Assignment submitted for review.');
       if (next.status === 'APPROVED') {
         onCompletedChange(true);
       }
@@ -132,7 +131,6 @@ export function AssignmentLessonView({
   return (
     <View style={{ gap: spacing.md }}>
       {error ? <Banner message={error} tone="destructive" /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Card>
         <View style={styles.headerRow}>

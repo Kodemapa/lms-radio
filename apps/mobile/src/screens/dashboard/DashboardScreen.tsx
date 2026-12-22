@@ -1,6 +1,7 @@
 import {
   formatCountdown,
   secondsLeft,
+  type AdminStats,
   type LiveClassSummary,
   type MyCourse,
   type MyExam,
@@ -13,22 +14,19 @@ import {
   Bell,
   BookOpen,
   Clock,
-  GraduationCap,
-  Layers,
   Monitor,
   Moon,
   Play,
   Radio,
   ShieldAlert,
-  ShieldCheck,
   Sun,
   TrendingUp,
-  UserPlus,
-  Users,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { adminApi } from '../../api/admin-endpoints';
 import { learningApi, liveApi, notificationsApi, userApi } from '../../api/endpoints';
+import { AdminStatsPanel } from '../../components/AdminStatsPanel';
 import { CourseThumbnail } from '../../components/CourseThumbnail';
 import {
   AppButton,
@@ -41,6 +39,7 @@ import {
   Screen,
 } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
+import { MenuButton } from '../../navigation/AppDrawer';
 import { type ThemePreference, useThemePreference } from '../../context/ThemeContext';
 import { type AppStackParamList } from '../../navigation/types';
 import { useResponsive } from '../../theme/responsive';
@@ -69,6 +68,7 @@ export function DashboardScreen() {
   const { preference, setPreference } = useThemePreference();
   const navigation = useNavigation<Nav>();
   const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
   const [courses, setCourses] = useState<MyCourse[]>([]);
   const [liveClasses, setLiveClasses] = useState<LiveClassSummary[]>([]);
   const [examsData, setExamsData] = useState<MyExams | null>(null);
@@ -77,18 +77,40 @@ export function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Admin-only: the same platform stats the Admin Console shows.
+  const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
+  const [adminStatsError, setAdminStatsError] = useState<string | null>(null);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
       setError(null);
-      const [learning, live, count, exams] = await Promise.all([
-        userApi.myLearning(),
+      const [learning, live, count, exams, stats] = await Promise.all([
+        // Admins don't see "My learning" on Home, so don't fetch it for them.
+        isAdmin ? Promise.resolve([] as MyCourse[]) : userApi.myLearning(),
         liveApi.mine().catch(() => ({ items: [] })),
         notificationsApi.unreadCount().catch(() => 0),
         learningApi.myExams().catch(() => null),
+        // Only admins may read platform stats; a failure here shouldn't hide the rest of Home.
+        isAdmin
+          ? adminApi.stats().then(
+              (value) => ({ value, error: null }),
+              (err: unknown) => ({
+                value: null,
+                error: err instanceof Error ? err.message : 'Unable to load admin statistics.',
+              }),
+            )
+          : Promise.resolve(null),
       ]);
       setCourses(learning);
+      if (stats) {
+        // Keep the last good numbers on a failed refresh.
+        if (stats.value) setAdminStats(stats.value);
+        setAdminStatsError(stats.error);
+      } else {
+        setAdminStats(null);
+        setAdminStatsError(null);
+      }
       setLiveClasses(
         live.items.filter((c) => c.status === 'LIVE' || c.status === 'SCHEDULED').slice(0, 3),
       );
@@ -100,7 +122,7 @@ export function DashboardScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useFocusEffect(
     useCallback(() => {
@@ -136,12 +158,16 @@ export function DashboardScreen() {
   return (
     <Screen edges={['top', 'left', 'right']} refreshing={refreshing} onRefresh={() => void load(true)}>
       <View style={styles.headerRow}>
+        <MenuButton />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[styles.greeting, { color: palette.foreground, fontFamily: 'Inter_700Bold', fontSize: scaleFont(21) }]}>
             Welcome, {user?.displayName ?? 'Learner'}
           </Text>
-          <Text style={{ color: palette.mutedForeground, ...typography.bodyMuted, marginTop: 2 }}>
-            Continue your fetal medicine & ultrasound training
+          <Text
+            style={{ color: palette.mutedForeground, ...typography.bodyMuted, marginTop: 2 }}
+            numberOfLines={2}
+          >
+            {isAdmin ? 'Manage your LMS' : 'Continue your fetal medicine & ultrasound training'}
           </Text>
         </View>
         <View style={styles.headerActions}>
@@ -169,59 +195,19 @@ export function DashboardScreen() {
         </View>
       </View>
 
-      {/* Quick discovery shortcuts matching desktop site header links */}
-      <View style={styles.quickNavRow}>
-        <QuickPill
-          label="Catalogue"
-          icon={<BookOpen size={14} color={palette.primary} />}
-          onPress={() => navigation.navigate('MainTabs', { screen: 'CoursesTab' })}
-        />
-        <QuickPill
-          label="Instructors"
-          icon={<Users size={14} color={palette.primary} />}
-          onPress={() => navigation.navigate('Instructors')}
-        />
-        <QuickPill
-          label="Live classes"
-          icon={<Radio size={14} color={palette.primary} />}
-          onPress={() => navigation.navigate('MainTabs', { screen: 'LiveTab' })}
-        />
-        <QuickPill
-          label="Teach with us"
-          icon={<GraduationCap size={14} color={palette.primary} />}
-          onPress={() => navigation.navigate('BecomeInstructor')}
-        />
-        {(user?.role === 'FACULTY' || user?.role === 'ADMIN') ? (
-          <>
-            <QuickPill
-              label="Instructor Studio"
-              icon={<Layers size={14} color={palette.primary} />}
-              onPress={() => navigation.navigate('InstructorHome')}
-            />
-            <QuickPill
-              label="Create Course"
-              icon={<BookOpen size={14} color={palette.primary} />}
-              onPress={() => navigation.navigate('InstructorCourses')}
-            />
-          </>
-        ) : null}
-        {user?.role === 'ADMIN' ? (
-          <>
-            <QuickPill
-              label="Admin Console"
-              icon={<ShieldCheck size={14} color={palette.accentDeep} />}
-              onPress={() => navigation.navigate('AdminHome')}
-            />
-            <QuickPill
-              label="Add Instructor"
-              icon={<UserPlus size={14} color={palette.accentDeep} />}
-              onPress={() => navigation.navigate('AdminUsers')}
-            />
-          </>
-        ) : null}
-      </View>
-
       {error ? <Banner message={error} /> : null}
+
+      {isAdmin ? (
+        <>
+          {adminStatsError ? (
+            <Card>
+              <Banner message={adminStatsError} />
+              <AppButton title="Retry" variant="outline" onPress={() => void load(true)} />
+            </Card>
+          ) : null}
+          {adminStats ? <AdminStatsPanel stats={adminStats} /> : null}
+        </>
+      ) : null}
 
       {/* Proctored Exams panel matching web learning/page.tsx + ExamsDashboard */}
       {sortedExams.length > 0 ? (
@@ -272,140 +258,119 @@ export function DashboardScreen() {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: palette.foreground }]}>My learning</Text>
-        {courses.length === 0 ? (
-          <EmptyState
-            title="No enrolled courses yet"
-            subtitle="Browse published courses and enrol to start learning."
-            action={
-              <AppButton
-                title="Browse courses"
-                icon={<BookOpen size={16} color={palette.primaryForeground} />}
-                onPress={() => navigation.navigate('MainTabs', { screen: 'CoursesTab' })}
-              />
-            }
-          />
-        ) : (
-          courses.map((item) => (
-            <Card key={item.course.id}>
-              <CourseThumbnail
-                slug={item.course.slug}
-                title={item.course.title}
-                thumbnailAssetId={item.course.thumbnailAssetId}
-                categoryName={item.course.category?.name}
-                compact
-              />
-              <View style={styles.rowBetween}>
-                <Badge label={`${item.progress.percent}% complete`} tone="primary" />
-                {item.certificateSerial ? <Badge label="Certified" tone="success" /> : null}
-              </View>
-              <Text style={[styles.cardTitle, { color: palette.foreground }]}>
-                {item.course.title}
-              </Text>
-              <ProgressBar percent={item.progress.percent} />
-              <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
-                {item.progress.completed} of {item.progress.total} lessons completed
-              </Text>
-              {item.paymentRequired ? (
-                <Banner message="This course is now paid. Complete purchase on the web/desktop portal to unlock." />
-              ) : null}
-              <View style={styles.actionsRow}>
+      {/* Admins manage courses rather than study them: no "My learning" on their Home. */}
+      {isAdmin ? null : (
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: palette.foreground }]}>My learning</Text>
+          {courses.length === 0 ? (
+            <EmptyState
+              title="No enrolled courses yet"
+              subtitle="Browse published courses and enrol to start learning."
+              action={
                 <AppButton
-                  title={item.resumeLessonId ? 'Continue' : 'Start'}
-                  icon={<Play size={15} color={palette.primaryForeground} />}
-                  style={{ flex: 1, minWidth: 110 }}
-                  disabled={item.paymentRequired}
-                  onPress={() => {
-                    if (item.resumeLessonId) {
-                      navigation.navigate('LessonPlayer', {
-                        lessonId: item.resumeLessonId,
-                        courseSlug: item.course.slug,
-                        courseTitle: item.course.title,
-                      });
-                    } else {
+                  title="Browse courses"
+                  icon={<BookOpen size={16} color={palette.primaryForeground} />}
+                  onPress={() => navigation.navigate('MainTabs', { screen: 'CoursesTab' })}
+                />
+              }
+            />
+          ) : (
+            courses.map((item) => (
+              <Card key={item.course.id}>
+                <CourseThumbnail
+                  slug={item.course.slug}
+                  title={item.course.title}
+                  thumbnailAssetId={item.course.thumbnailAssetId}
+                  categoryName={item.course.category?.name}
+                  compact
+                />
+                <View style={styles.rowBetween}>
+                  <Badge label={`${item.progress.percent}% complete`} tone="primary" />
+                  {item.certificateSerial ? <Badge label="Certified" tone="success" /> : null}
+                </View>
+                <Text style={[styles.cardTitle, { color: palette.foreground }]}>
+                  {item.course.title}
+                </Text>
+                <ProgressBar percent={item.progress.percent} />
+                <Text style={{ color: palette.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 12 }}>
+                  {item.progress.completed} of {item.progress.total} lessons completed
+                </Text>
+                {item.paymentRequired ? (
+                  <Banner message="This course is now paid. Complete purchase on the web/desktop portal to unlock." />
+                ) : null}
+                <View style={styles.actionsRow}>
+                  <AppButton
+                    title={item.resumeLessonId ? 'Continue' : 'Start'}
+                    icon={<Play size={15} color={palette.primaryForeground} />}
+                    style={{ flex: 1, minWidth: 110 }}
+                    disabled={item.paymentRequired}
+                    onPress={() => {
+                      if (item.resumeLessonId) {
+                        navigation.navigate('LessonPlayer', {
+                          lessonId: item.resumeLessonId,
+                          courseSlug: item.course.slug,
+                          courseTitle: item.course.title,
+                        });
+                      } else {
+                        navigation.navigate('CourseOutline', {
+                          slug: item.course.slug,
+                          title: item.course.title,
+                        });
+                      }
+                    }}
+                  />
+                  <AppButton
+                    title="Progress"
+                    variant="outline"
+                    icon={<TrendingUp size={15} color={palette.primary} />}
+                    onPress={() =>
+                      navigation.navigate('CourseProgressReport', {
+                        slug: item.course.slug,
+                        title: item.course.title,
+                      })
+                    }
+                  />
+                  {item.certificateSerial ? (
+                    <AppButton
+                      title="Certificate"
+                      variant="secondary"
+                      icon={<Award size={15} color={palette.primary} />}
+                      onPress={() =>
+                        navigation.navigate('Certificate', { serial: item.certificateSerial! })
+                      }
+                    />
+                  ) : null}
+                </View>
+                <View style={styles.cardFooterLinks}>
+                  <TouchableOpacity
+                    onPress={() =>
                       navigation.navigate('CourseOutline', {
                         slug: item.course.slug,
                         title: item.course.title,
-                      });
+                      })
                     }
-                  }}
-                />
-                <AppButton
-                  title="Progress"
-                  variant="outline"
-                  icon={<TrendingUp size={15} color={palette.primary} />}
-                  onPress={() =>
-                    navigation.navigate('CourseProgressReport', {
-                      slug: item.course.slug,
-                      title: item.course.title,
-                    })
-                  }
-                />
-                {item.certificateSerial ? (
-                  <AppButton
-                    title="Certificate"
-                    variant="secondary"
-                    icon={<Award size={15} color={palette.primary} />}
-                    onPress={() =>
-                      navigation.navigate('Certificate', { serial: item.certificateSerial! })
-                    }
-                  />
-                ) : null}
-              </View>
-              <View style={styles.cardFooterLinks}>
-                <TouchableOpacity
-                  onPress={() =>
-                    navigation.navigate('CourseOutline', {
-                      slug: item.course.slug,
-                      title: item.course.title,
-                    })
-                  }
-                >
-                  <Text style={{ color: palette.primary, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
-                    Chapters & lessons →
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('CourseDetail', { slug: item.course.slug })}
-                >
-                  <Text style={{ color: palette.mutedForeground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
-                    Course info
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </Card>
-          ))
-        )}
-      </View>
+                  >
+                    <Text style={{ color: palette.primary, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
+                      Chapters & lessons →
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => navigation.navigate('CourseDetail', { slug: item.course.slug })}
+                  >
+                    <Text style={{ color: palette.mutedForeground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
+                      Course info
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </Card>
+            ))
+          )}
+        </View>
+      )}
     </Screen>
   );
 }
 
-function QuickPill({
-  label,
-  icon,
-  onPress,
-}: {
-  label: string;
-  icon: React.ReactNode;
-  onPress: () => void;
-}) {
-  const palette = usePalette();
-  return (
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={onPress}
-      style={[
-        styles.quickPill,
-        { backgroundColor: palette.card, borderColor: palette.border },
-      ]}
-    >
-      {icon}
-      <Text style={[styles.quickPillText, { color: palette.foreground }]}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
 
 function ExamStatusCard({
   exam,
@@ -531,17 +496,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bellBadgeText: { color: '#ffffff', fontFamily: fonts.bold, fontSize: 10 },
-  quickNavRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  quickPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  quickPillText: { fontFamily: fonts.medium, fontSize: 13 },
   section: { gap: 10 },
   sectionTitle: { ...typography.heading },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },

@@ -10,6 +10,7 @@ import {
 import { type NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   ClipboardCheck,
+  ExternalLink,
   Eye,
   EyeOff,
   MessageSquare,
@@ -17,10 +18,11 @@ import {
   Send,
   Square,
   Users,
+  WifiOff,
   X,
 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { liveApi } from '../../api/endpoints';
 import { instructorApi } from '../../api/instructor-endpoints';
@@ -37,8 +39,19 @@ import {
 } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
 import { radii, spacing, usePalette } from '../../theme/tokens';
-import { formatDateTime } from '../../utils/format';
-import { ZoomMeetingStage } from './ZoomMeetingStage';
+import { formatClock, formatDateTime } from '../../utils/format';
+import {
+  hideMeetingQuizPrompt,
+  onMeetingQuizStart,
+  returnToMeeting,
+  showMeetingQuizPrompt,
+} from '../../../modules/live-watermark';
+import { LiveQuizPanel, LiveQuizPrompt } from './LiveQuizPanel';
+import { toast } from '../../components/Toast';
+import { LivePill, LiveStatusBadge } from './LiveStatusBadge';
+import { LIVE, liveErrorMessage } from './liveText';
+import { checkZoomCompatibility, validateZoomJoinParams } from './NativeZoomSession';
+import { ZoomMeetingStage, type ZoomSessionStatus } from './ZoomMeetingStage';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'LiveClassroom'>;
 
@@ -52,6 +65,12 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
   const [joinInfo, setJoinInfo] = useState<LiveJoin | null>(null);
   const [inMeeting, setInMeeting] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [zoomStatus, setZoomStatus] = useState<ZoomSessionStatus>('idle');
+  /** Left the meeting (Rejoin), and why joining failed: shown on the stage, as on desktop. */
+  const [left, setLeft] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  /** The live-state poll is failing: "Reconnecting…". */
+  const [connected, setConnected] = useState(true);
   const [questionText, setQuestionText] = useState('');
   const [sendingQ, setSendingQ] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -65,10 +84,15 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
   const [selectedQuizLesson, setSelectedQuizLesson] = useState('');
   const [quizSec, setQuizSec] = useState('120');
   const [quizResults, setQuizResults] = useState<LiveQuizResults | null>(null);
+  /** Learner: the quiz open in place of the Q&A (desktop EmbeddedQuiz), never a separate screen. */
+  const [quizLaunchId, setQuizLaunchId] = useState<string | null>(null);
 
   const versionRef = useRef<number | null>(null);
   const inMeetingRef = useRef(false);
+  const joiningRef = useRef(false);
+  const attendanceActiveRef = useRef(false);
   inMeetingRef.current = inMeeting;
+  attendanceActiveRef.current = inMeeting && (joinInfo?.mode === 'MOCK' || zoomStatus === 'joined');
 
   const loadClassroom = useCallback(async () => {
     setLoading(true);
@@ -92,7 +116,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
           .catch(() => undefined);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to open live classroom.');
+      setError(liveErrorMessage(err, "You don't have access to this live class."));
     } finally {
       setLoading(false);
     }
@@ -119,11 +143,14 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
           if (!active) break;
           versionRef.current = next.version;
           setState(next);
+          setConnected(true);
           if (next.status === 'ENDED' && inMeetingRef.current) {
             setInMeeting(false);
+            setZoomStatus('idle');
           }
         } catch {
           if (!active) break;
+          setConnected(false);
           await new Promise((r) => setTimeout(r, 2000));
         }
       }
@@ -136,44 +163,104 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     };
   }, [classroom, liveClassId]);
 
+  const attendanceActive = inMeeting && (joinInfo?.mode === 'MOCK' || zoomStatus === 'joined');
+
   useEffect(() => {
-    if (!inMeeting) return;
+    if (!attendanceActive) return;
     void liveApi.heartbeat(liveClassId, true).catch(() => {});
     const timer = setInterval(() => {
       void liveApi.heartbeat(liveClassId, true).catch(() => {});
     }, LIVE_ATTENDANCE.heartbeatSec * 1000);
     return () => clearInterval(timer);
-  }, [inMeeting, liveClassId]);
+  }, [attendanceActive, liveClassId]);
 
   useEffect(() => {
     return () => {
-      if (inMeetingRef.current) {
+      if (attendanceActiveRef.current) {
         void liveApi.leave(liveClassId).catch(() => {});
       }
     };
   }, [liveClassId]);
 
-  const handleJoin = async () => {
+  const handleJoin = async (skipStatusCheck = false) => {
+    if (joiningRef.current || inMeetingRef.current) return;
+    if (!skipStatusCheck && state?.status !== 'LIVE') {
+      setJoinError(
+        state?.status === 'SCHEDULED'
+          ? LIVE.waitingTitle
+          : state?.status === 'CANCELLED'
+            ? LIVE.cancelledTitle
+            : LIVE.endedTitle,
+      );
+      return;
+    }
+
+    joiningRef.current = true;
     setJoining(true);
-    setError(null);
+    setJoinError(null);
+    setLeft(false);
     try {
       const info = await liveApi.join(liveClassId);
-      setJoinInfo(info);
-      setInMeeting(true);
-      if (info.mode === 'MOCK') {
+      if (info.mode === 'ZOOM') {
+        const compat = checkZoomCompatibility();
+        if (!compat.supported) {
+          setJoinError(
+            compat.message ??
+              'This device or emulator architecture is not supported by the Zoom Meeting SDK.',
+          );
+          return;
+        }
+        const paramError = validateZoomJoinParams(info);
+        if (paramError) {
+          setJoinError(paramError);
+          return;
+        }
+        setJoinInfo(info);
+        setZoomStatus('connecting');
+        setInMeeting(true);
+      } else {
+        setJoinInfo(info);
+        setZoomStatus('joined');
+        setInMeeting(true);
         await liveApi.mockEvent(liveClassId, 'joined').catch(() => {});
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to join meeting.');
+      setJoinError(liveErrorMessage(err, LIVE.joinFailed));
     } finally {
+      joiningRef.current = false;
       setJoining(false);
     }
   };
 
-  const handleLeave = async () => {
+  const handleZoomJoined = useCallback(() => {
+    setZoomStatus('joined');
+    setJoinError(null);
+  }, []);
+
+  const handleZoomWaiting = useCallback(() => {
+    setZoomStatus('waiting');
+  }, []);
+
+  const handleZoomFailed = useCallback((reason: string) => {
+    joiningRef.current = false;
+    setJoining(false);
     setInMeeting(false);
+    setZoomStatus('idle');
+    setLeft(false);
+    setJoinError(reason || LIVE.joinFailed);
+  }, []);
+
+  const handleLeave = async () => {
+    const wasActive = attendanceActiveRef.current;
+    const mode = joinInfo?.mode;
+    joiningRef.current = false;
+    setJoining(false);
+    setInMeeting(false);
+    setZoomStatus('idle');
+    setLeft(true);
+    if (!wasActive) return;
     try {
-      if (joinInfo?.mode === 'MOCK') {
+      if (mode === 'MOCK') {
         await liveApi.mockEvent(liveClassId, 'left').catch(() => {});
       }
       await liveApi.leave(liveClassId);
@@ -191,7 +278,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
       await liveApi.askQuestion(liveClassId, trimmed);
       setQuestionText('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to post question.');
+      setError(liveErrorMessage(err, 'Unable to post question.'));
     } finally {
       setSendingQ(false);
     }
@@ -202,8 +289,10 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     setError(null);
     try {
       await instructorApi.startLiveClass(liveClassId);
+      // A class on a pasted Zoom link is hosted in Zoom (Host in Zoom); others join here at once (desktop).
+      if (!classroom?.liveClass.zoomLink) await handleJoin(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to start class.');
+      setError(liveErrorMessage(err, 'Something went wrong. Try again.'));
     } finally {
       setHostBusy(false);
     }
@@ -214,11 +303,24 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     setError(null);
     try {
       await instructorApi.endLiveClass(liveClassId);
+      toast.success(LIVE.toast.ended);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to end class.');
+      setError(liveErrorMessage(err, 'Something went wrong. Try again.'));
     } finally {
       setHostBusy(false);
     }
+  };
+
+  const confirmEnd = () => {
+    Alert.alert(LIVE.endTitle, LIVE.endBody, [
+      { text: LIVE.back, style: 'cancel' },
+      { text: LIVE.end, style: 'destructive', onPress: () => void endHostClass() },
+    ]);
+  };
+
+  /** The instructor hosts a pasted-link class in their own Zoom app (desktop: Host in Zoom). */
+  const hostInZoom = (link: string) => {
+    void Linking.openURL(link).catch(() => setError("Zoom couldn't be opened on this device."));
   };
 
   const launchLiveQuiz = async () => {
@@ -232,7 +334,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
       });
       setLaunchModal(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to launch live quiz.');
+      setError(liveErrorMessage(err, 'Unable to launch live quiz.'));
     } finally {
       setHostBusy(false);
     }
@@ -244,7 +346,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     try {
       await instructorApi.closeLiveQuiz(state.activeQuiz.launchId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to close live quiz.');
+      setError(liveErrorMessage(err, 'Unable to close live quiz.'));
     } finally {
       setHostBusy(false);
     }
@@ -256,7 +358,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     try {
       await instructorApi.answerLiveQuestion(qId, ans);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to send answer.');
+      setError(liveErrorMessage(err, 'Unable to send answer.'));
     }
   };
 
@@ -264,9 +366,57 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     try {
       await instructorApi.hideLiveQuestion(qId, hidden);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update visibility.');
+      setError(liveErrorMessage(err, 'Unable to update visibility.'));
     }
   };
+
+  // Learner tapped Start Quiz on the card drawn over Zoom's meeting: open it here.
+  useEffect(() => onMeetingQuizStart((id) => setQuizLaunchId(id)), []);
+
+  // Over Zoom's own meeting screen the app is hidden, so the "Quiz started" card is drawn natively.
+  const isLearner = classroom?.role !== 'HOST';
+  const pendingQuiz =
+    isLearner && state?.activeQuiz && !state.activeQuiz.submitted && quizLaunchId !== state.activeQuiz.launchId
+      ? state.activeQuiz
+      : null;
+  const overZoom = inMeeting && joinInfo?.mode === 'ZOOM';
+  // Primitive deps only: every poll brings new objects, and the card must not flicker.
+  const promptId = overZoom && pendingQuiz ? pendingQuiz.launchId : null;
+  const promptTitle = pendingQuiz?.title ?? '';
+  const promptCount = pendingQuiz?.questionCount ?? 0;
+  const promptClosesAt = pendingQuiz?.closesAt ?? '';
+  const serverOffset = useRef(0);
+  if (state?.serverNow) serverOffset.current = new Date(state.serverNow).getTime() - Date.now();
+  useEffect(() => {
+    if (!promptId) {
+      hideMeetingQuizPrompt();
+      return;
+    }
+    const tick = () => {
+      const left = Math.ceil((new Date(promptClosesAt).getTime() - (Date.now() + serverOffset.current)) / 1000);
+      if (left <= 0) {
+        hideMeetingQuizPrompt();
+        return;
+      }
+      showMeetingQuizPrompt(
+        promptId,
+        promptTitle,
+        `${promptCount} ${promptCount === 1 ? 'question' : 'questions'} · ${formatClock(left)} left`,
+      );
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearInterval(timer);
+      hideMeetingQuizPrompt();
+    };
+  }, [promptId, promptTitle, promptCount, promptClosesAt]);
+
+  const closeQuiz = useCallback(() => {
+    setQuizLaunchId(null);
+    // Back from the quiz: bring Zoom's meeting screen back if the learner is in one.
+    if (inMeetingRef.current) returnToMeeting();
+  }, []);
 
   if (loading) {
     return <LoadingView label="Entering live classroom..." />;
@@ -282,30 +432,57 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
   }
 
   const isHost = classroom.role === 'HOST';
+  const cls = classroom.liveClass;
 
   return (
     <Screen>
+      <View style={{ gap: 6 }}>
+        <View style={styles.pills}>
+          <LiveStatusBadge status={state.status} />
+          {cls.format === 'WEBINAR' ? <LivePill label="Webinar" /> : null}
+          {cls.provider === 'MOCK' ? <LivePill label={LIVE.mockBadge} tone="amber" /> : null}
+          {!connected ? (
+            <View style={styles.iconTitle} accessibilityRole="alert">
+              <WifiOff size={14} color={palette.rating} />
+              <Text style={{ color: palette.rating, fontSize: 12, fontFamily: 'Inter_500Medium' }}>{LIVE.reconnecting}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={[styles.classTitle, { color: palette.foreground }]} accessibilityRole="header">
+          {cls.title}
+        </Text>
+        <Text style={[styles.meta, { color: palette.mutedForeground }]}>
+          {cls.courseTitle}
+          {cls.hostName ? ` · With ${cls.hostName}` : ''}
+        </Text>
+      </View>
+
       {error ? <Banner message={error} tone="destructive" /> : null}
 
       {/* Learners watch only where screenshots and recording are blocked (desktop, Android). */}
       {classroom.canJoinHere === false ? (
         <Card tone="wash">
-          <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Join from the desktop or Android app</Text>
-          <Text style={[styles.meta, { color: palette.mutedForeground }]}>
-            To protect the class, it can be watched only in the GIFS desktop app (Windows, Mac) or the GIFS Android app, where
-            screenshots and screen recording are blocked. You can still post questions here.
-          </Text>
+          <Text style={[styles.sectionTitle, { color: palette.foreground }]}>{LIVE.appRequiredTitle}</Text>
+          <Text style={[styles.meta, { color: palette.mutedForeground }]}>{LIVE.appRequiredBody}</Text>
         </Card>
       ) : (
       <ZoomMeetingStage
+        cls={cls}
+        isHost={isHost}
         joinInfo={joinInfo}
         inMeeting={inMeeting}
         joining={joining}
+        zoomStatus={zoomStatus}
+        left={left}
+        joinError={joinError}
         classStatus={state.status}
         watermark={classroom.watermark}
         onJoin={() => void handleJoin()}
         onLeave={() => void handleLeave()}
-        onZoomError={(reason) => setError(`Zoom couldn't open the class (${reason}). Try again.`)}
+        onManageRegistration={() => navigation.navigate('LiveRegistration', { liveClassId, title: cls.title })}
+        onZoomJoined={handleZoomJoined}
+        onZoomWaiting={handleZoomWaiting}
+        onZoomError={handleZoomFailed}
       />
       )}
 
@@ -321,9 +498,20 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
             </View>
           </View>
           <View style={styles.hostActions}>
+            {cls.zoomLink && state.status !== 'ENDED' && state.status !== 'CANCELLED' ? (
+              <View style={{ gap: 4, flexBasis: '100%' }}>
+                <AppButton
+                  title={LIVE.hostInZoom}
+                  variant="outline"
+                  icon={<ExternalLink size={14} color={palette.primary} />}
+                  onPress={() => hostInZoom(cls.zoomLink!)}
+                />
+                <Text style={[styles.meta, { color: palette.mutedForeground }]}>{LIVE.hostInZoomHint}</Text>
+              </View>
+            ) : null}
             {state.status === 'SCHEDULED' ? (
               <AppButton
-                title="Start class now"
+                title={LIVE.start}
                 icon={<Play size={14} color={palette.primaryForeground} />}
                 loading={hostBusy}
                 onPress={() => void startHostClass()}
@@ -332,11 +520,11 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
             ) : null}
             {state.status === 'LIVE' ? (
               <AppButton
-                title="End class"
+                title={LIVE.end}
                 variant="destructive"
                 icon={<Square size={14} color={palette.destructiveForeground} />}
                 loading={hostBusy}
-                onPress={() => void endHostClass()}
+                onPress={confirmEnd}
               />
             ) : null}
             {quizChoices && quizChoices.quizzes.length > 0 && state.status === 'LIVE' ? (
@@ -352,7 +540,16 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
         </Card>
       ) : null}
 
-      {state.activeQuiz ? (
+      {!isHost && pendingQuiz ? (
+        <LiveQuizPrompt
+          key={pendingQuiz.launchId}
+          quiz={pendingQuiz}
+          serverNow={state.serverNow}
+          onStart={() => setQuizLaunchId(pendingQuiz.launchId)}
+        />
+      ) : null}
+
+      {state.activeQuiz && (isHost || (state.activeQuiz.submitted && quizLaunchId !== state.activeQuiz.launchId)) ? (
         <Card style={{ borderColor: palette.primary, borderWidth: 1.5 }}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
@@ -394,19 +591,19 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
             </View>
           ) : (
             <AppButton
-              title={state.activeQuiz.submitted ? 'View Submission' : 'Open Live Quiz'}
+              title="View Submission"
               icon={<ClipboardCheck size={16} color={palette.primaryForeground} />}
-              onPress={() =>
-                navigation.navigate('LiveQuiz', {
-                  launchId: state.activeQuiz!.launchId,
-                  liveClassId,
-                })
-              }
+              onPress={() => setQuizLaunchId(state.activeQuiz!.launchId)}
             />
           )}
         </Card>
       ) : null}
 
+      {!isHost && quizLaunchId ? (
+        <Card>
+          <LiveQuizPanel key={quizLaunchId} launchId={quizLaunchId} onClose={closeQuiz} />
+        </Card>
+      ) : (
       <Card>
         <View style={styles.rowBetween}>
           <View style={styles.iconTitle}>
@@ -512,6 +709,7 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
           )}
         </View>
       </Card>
+      )}
 
       <Modal visible={launchModal} animationType="slide" onRequestClose={() => setLaunchModal(false)}>
         <View style={[styles.modalRoot, { backgroundColor: palette.background, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }]}>
@@ -574,6 +772,8 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  pills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  classTitle: { fontSize: 20, lineHeight: 26, fontFamily: 'Inter_700Bold' },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',

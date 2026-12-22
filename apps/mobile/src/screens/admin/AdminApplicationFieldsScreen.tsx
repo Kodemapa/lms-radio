@@ -21,6 +21,7 @@ import {
   Screen,
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 export function AdminApplicationFieldsScreen() {
   const palette = usePalette();
@@ -30,7 +31,6 @@ export function AdminApplicationFieldsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Extra field editor modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -76,7 +76,7 @@ export function AdminApplicationFieldsScreen() {
         hidden: patch.hidden ?? field.hidden,
       });
       setStd(updated);
-      setNotice(`Updated built-in field "${field.key}".`);
+      toast.success(`Updated built-in field "${field.key}".`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed.');
     }
@@ -133,10 +133,10 @@ export function AdminApplicationFieldsScreen() {
     try {
       if (editing) {
         await adminApi.updateExtraField(editing.id, parsed.data);
-        setNotice(`Updated question "${parsed.data.label}".`);
+        toast.success(`Updated question "${parsed.data.label}".`);
       } else {
         await adminApi.createExtraField(parsed.data);
-        setNotice(`Added question "${parsed.data.label}".`);
+        toast.success(`Added question "${parsed.data.label}".`);
       }
       setModalOpen(false);
       await load(true);
@@ -188,7 +188,6 @@ export function AdminApplicationFieldsScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Text style={[styles.sectionTitle, { color: palette.foreground }]}>Built-in questions</Text>
       {std.map((f) => (

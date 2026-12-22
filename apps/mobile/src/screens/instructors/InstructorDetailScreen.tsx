@@ -9,6 +9,7 @@ import { Badge, Banner, Card, EmptyState, LoadingView, Screen } from '../../comp
 import { optionalFileUrl } from '../../config/env';
 import { type AppStackParamList } from '../../navigation/types';
 import { usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'InstructorDetail'>;
 
@@ -56,7 +57,10 @@ export function InstructorDetailScreen({ route, navigation }: Props) {
     try {
       if (saved) await userApi.removeFromWishlist(courseId);
       else await userApi.addToWishlist(courseId);
+      if (saved) toast.success('Removed from your wishlist.');
+      else toast.success('Added to your wishlist.');
     } catch {
+      toast.error('Something went wrong. Please try again.');
       setWishIds((prev) => {
         const next = new Set(prev);
         if (saved) next.add(courseId);

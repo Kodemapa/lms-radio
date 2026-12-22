@@ -7,6 +7,7 @@ import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { type AppStackParamList } from '../../navigation/types';
 import { spacing, usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'ChangePassword'>;
 
@@ -22,16 +23,14 @@ export function ChangePasswordScreen({ navigation }: Props) {
   const [requesting, setRequesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const handleRequestOtp = async () => {
     setRequesting(true);
     setError(null);
-    setNotice(null);
     try {
       const res = await authApi.requestPasswordChangeOtp(channel);
       setChallengeId(res.challengeId);
-      setNotice('Verification code sent. Check your messages and enter the 6-digit code.');
+      toast.success('Verification code sent. Check your messages and enter the 6-digit code.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send OTP.');
     } finally {
@@ -41,7 +40,6 @@ export function ChangePasswordScreen({ navigation }: Props) {
 
   const handleSubmit = async () => {
     setError(null);
-    setNotice(null);
     const candidate =
       mode === 'password'
         ? { currentPassword, newPassword }
@@ -58,7 +56,7 @@ export function ChangePasswordScreen({ navigation }: Props) {
     setSaving(true);
     try {
       await authApi.changePassword(parsed.data);
-      setNotice('Password updated.');
+      toast.success('Password updated.');
       navigation.goBack();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to change password.');
@@ -70,7 +68,6 @@ export function ChangePasswordScreen({ navigation }: Props) {
   return (
     <Screen>
       {error ? <Banner message={error} tone="destructive" /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <View style={styles.tabs}>
         <TouchableOpacity

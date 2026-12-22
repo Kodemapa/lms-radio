@@ -20,6 +20,7 @@ import {
 import { type AppStackParamList } from '../../navigation/types';
 import { usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'InstructorProctor'>;
 
@@ -36,7 +37,6 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -64,7 +64,7 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
     try {
       const res = await instructorApi.noticeAllExam(lessonId, broadcastMsg.trim());
       setBroadcastMsg('');
-      setNotice(`Notice sent to ${res.sent} active sittings.`);
+      toast.success(`Notice sent to ${res.sent} active sittings.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Broadcast failed.');
     } finally {
@@ -88,7 +88,7 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
       else if (kind === 'notice') await instructorApi.noticeExamSession(sessionId, msg);
       else await instructorApi.terminateExamSession(sessionId, msg);
       setSessionMsg((prev) => ({ ...prev, [sessionId]: '' }));
-      setNotice(`Action "${kind}" sent.`);
+      toast.success(`Action "${kind}" sent.`);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Action failed.');
@@ -129,7 +129,6 @@ export function InstructorProctorScreen({ route, navigation }: Props) {
   return (
     <Screen refreshing={false} onRefresh={() => void load()}>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Banner
         tone="primary"

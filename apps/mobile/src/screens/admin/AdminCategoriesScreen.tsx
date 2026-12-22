@@ -16,6 +16,7 @@ import {
   Screen,
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 export function AdminCategoriesScreen() {
   const palette = usePalette();
@@ -24,7 +25,6 @@ export function AdminCategoriesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -92,10 +92,10 @@ export function AdminCategoriesScreen() {
     try {
       if (editing) {
         await adminApi.updateCategory(editing.id, parsed.data);
-        setNotice(`Updated "${parsed.data.name}".`);
+        toast.success(`Updated "${parsed.data.name}".`);
       } else {
         await adminApi.createCategory(parsed.data);
-        setNotice(`Created "${parsed.data.name}".`);
+        toast.success(`Created "${parsed.data.name}".`);
       }
       setModalOpen(false);
       await load(true);
@@ -135,7 +135,7 @@ export function AdminCategoriesScreen() {
           void (async () => {
             try {
               await adminApi.deleteCategory(cat.id);
-              setNotice(`Deleted "${cat.name}".`);
+              toast.success(`Deleted "${cat.name}".`);
               await load(true);
             } catch (err) {
               setError(err instanceof Error ? err.message : 'Delete failed.');
@@ -164,7 +164,6 @@ export function AdminCategoriesScreen() {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {items.length === 0 ? (
         <EmptyState title="No categories yet" />

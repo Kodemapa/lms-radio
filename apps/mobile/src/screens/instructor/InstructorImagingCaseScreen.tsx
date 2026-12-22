@@ -11,6 +11,7 @@ import { instructorApi } from '../../api/instructor-endpoints';
 import { AppButton, AppInput, Badge, Banner, Card, LoadingView, Screen } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
 import { usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'InstructorImagingCase'>;
 
@@ -24,7 +25,6 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -49,7 +49,6 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
 
   const addTerm = async () => {
     setError(null);
-    setNotice(null);
     const parsed = AnnotationTermSchema.safeParse({
       abbr: abbr.trim(),
       name: termName.trim(),
@@ -69,7 +68,7 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
       setDictionary(updated);
       setAbbr('');
       setTermName('');
-      setNotice('Annotation shorthand dictionary saved.');
+      toast.success('Annotation shorthand dictionary saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save dictionary.');
     } finally {
@@ -97,7 +96,6 @@ export function InstructorImagingCaseScreen({ route, navigation }: Props) {
   return (
     <Screen refreshing={false} onRefresh={() => void load()}>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <Card tone="wash">
         <View style={styles.rowIcon}>

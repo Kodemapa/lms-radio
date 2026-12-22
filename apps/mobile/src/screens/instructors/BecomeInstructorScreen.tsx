@@ -23,6 +23,7 @@ import {
 import { type AppStackParamList } from '../../navigation/types';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 const STANDARD_DEFAULTS: Record<StandardApplicationFieldKey, { label: string; helpText?: string }> = {
   headline: { label: 'Clinical / academic title', helpText: 'e.g. Lead Fetal Medicine Consultant' },
@@ -50,7 +51,6 @@ export function BecomeInstructorScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -88,7 +88,6 @@ export function BecomeInstructorScreen({ navigation }: Props) {
 
   const submit = async () => {
     setError(null);
-    setNotice(null);
     const parsedExp = experienceYears.trim() === '' ? null : Number(experienceYears.trim());
     if (parsedExp !== null && Number.isNaN(parsedExp)) {
       setError('Enter a valid number for years of experience.');
@@ -144,7 +143,7 @@ export function BecomeInstructorScreen({ navigation }: Props) {
     try {
       const saved = await applicationsApi.apply(parsed.data);
       setExisting(saved);
-      setNotice('Your instructor application was submitted for academic review.');
+      toast.success('Your instructor application was submitted for academic review.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to submit application.');
     } finally {
@@ -159,7 +158,6 @@ export function BecomeInstructorScreen({ navigation }: Props) {
   return (
     <Screen>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {existing ? (
         <Card tone="wash">

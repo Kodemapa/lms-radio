@@ -5,8 +5,8 @@ import {
   type AdminExport,
 } from '@obgyn/types';
 import { Download, Search } from 'lucide-react-native';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Share, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { adminApi } from '../../api/admin-endpoints';
 import {
   AppButton,
@@ -20,6 +20,23 @@ import {
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
+import { SelectField, type SelectOption } from '../../components/SelectField';
+import { saveCsvFile } from '../../utils/save-csv';
+
+/** Sentinel for "no course filter"; course ids are UUIDs, so it cannot collide. */
+const ALL_COURSES = '__all__';
+
+/** `quiz-attempts` → `Quiz attempts`. Derived from the shared ids, so new datasets need no UI change. */
+function datasetLabel(kind: AdminExport): string {
+  const words = kind.replace(/-/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const datasetOptions: SelectOption<AdminExport>[] = ADMIN_EXPORTS.map((kind) => ({
+  value: kind,
+  label: datasetLabel(kind),
+}));
 
 export function AdminAuditScreen() {
   const palette = usePalette();
@@ -41,7 +58,14 @@ export function AdminAuditScreen() {
   const [exporting, setExporting] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+
+  const courseSelectOptions = useMemo<SelectOption<string>[]>(
+    () => [
+      { value: ALL_COURSES, label: 'All courses' },
+      ...courseOptions.map((c) => ({ value: c.id, label: c.title })),
+    ],
+    [courseOptions],
+  );
 
   const loadAudit = useCallback(
     async (cursor?: string, isRefresh = false) => {
@@ -77,7 +101,6 @@ export function AdminAuditScreen() {
   const exportCsv = async (mode: 'report' | 'audit') => {
     setExporting(true);
     setError(null);
-    setNotice(null);
     try {
       const csv =
         mode === 'audit'
@@ -89,13 +112,12 @@ export function AdminAuditScreen() {
               courseId,
               includeContacts,
             });
-      await Share.share({
-        title: mode === 'audit' ? 'audit-log.csv' : `${exportKind}.csv`,
-        message: csv,
-      });
-      setNotice('CSV generated and opened for export.');
+      const saved = await saveCsvFile(mode === 'audit' ? 'audit-log' : exportKind, csv);
+      toast.success(`CSV downloaded successfully. Saved to ${saved.location} as ${saved.fileName}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'CSV export failed.');
+      const message = err instanceof Error ? err.message : 'CSV download failed.';
+      setError(message);
+      toast.error(`CSV download failed: ${message}`);
     } finally {
       setExporting(false);
     }
@@ -137,7 +159,6 @@ export function AdminAuditScreen() {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {tab === 'audit' ? (
         <>
@@ -207,73 +228,19 @@ export function AdminAuditScreen() {
             Every download is audit-logged.
           </Text>
 
-          <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>Dataset</Text>
-          <View style={styles.wrapChips}>
-            {ADMIN_EXPORTS.map((kind) => {
-              const active = exportKind === kind;
-              return (
-                <TouchableOpacity
-                  key={kind}
-                  onPress={() => setExportKind(kind)}
-                  style={[
-                    styles.tabChip,
-                    {
-                      backgroundColor: active ? palette.primary : palette.muted,
-                      borderColor: active ? palette.primary : palette.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
-                    {kind}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <SelectField
+            label="Dataset"
+            value={exportKind}
+            options={datasetOptions}
+            onSelect={setExportKind}
+          />
 
-          {courseOptions.length > 0 ? (
-            <>
-              <Text style={{ color: palette.foreground, fontSize: 13, fontFamily: 'Inter_600SemiBold' }}>
-                Course filter (optional)
-              </Text>
-              <View style={styles.wrapChips}>
-                <TouchableOpacity
-                  onPress={() => setCourseId(undefined)}
-                  style={[
-                    styles.tabChip,
-                    {
-                      backgroundColor: !courseId ? palette.primary : palette.muted,
-                      borderColor: !courseId ? palette.primary : palette.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: !courseId ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
-                    All courses
-                  </Text>
-                </TouchableOpacity>
-                {courseOptions.map((c) => {
-                  const active = courseId === c.id;
-                  return (
-                    <TouchableOpacity
-                      key={c.id}
-                      onPress={() => setCourseId(active ? undefined : c.id)}
-                      style={[
-                        styles.tabChip,
-                        {
-                          backgroundColor: active ? palette.primary : palette.muted,
-                          borderColor: active ? palette.primary : palette.border,
-                        },
-                      ]}
-                    >
-                      <Text style={{ color: active ? palette.primaryForeground : palette.foreground, fontSize: 12, fontFamily: 'Inter_600SemiBold' }}>
-                        {c.title}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </>
-          ) : null}
+          <SelectField
+            label="Course filter (optional)"
+            value={courseId ?? ALL_COURSES}
+            options={courseSelectOptions}
+            onSelect={(next) => setCourseId(next === ALL_COURSES ? undefined : next)}
+          />
 
           {EXPORTS_WITH_CONTACTS.includes(exportKind) ? (
             <View style={styles.switchRow}>
@@ -285,7 +252,7 @@ export function AdminAuditScreen() {
           ) : null}
 
           <AppButton
-            title={`Download ${exportKind} CSV`}
+            title={`Download ${datasetLabel(exportKind).toLowerCase()} CSV`}
             icon={<Download size={15} color={palette.primaryForeground} />}
             loading={exporting}
             onPress={() => void exportCsv('report')}
@@ -298,7 +265,6 @@ export function AdminAuditScreen() {
 
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', gap: 8 },
-  wrapChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tabChip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 8 },
   sectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },

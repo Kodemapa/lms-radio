@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type AppStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -27,7 +28,6 @@ export function AdminApplicationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -58,11 +58,10 @@ export function AdminApplicationsScreen() {
     }
     setBusyId(app.id);
     setError(null);
-    setNotice(null);
     try {
       if (approve) await adminApi.approveApplication(app.id, note);
       else await adminApi.rejectApplication(app.id, note);
-      setNotice(
+      toast.success(
         approve
           ? `Approved ${app.applicant.displayName} as faculty.`
           : `Rejected ${app.applicant.displayName}'s application.`,
@@ -109,7 +108,6 @@ export function AdminApplicationsScreen() {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {items.length === 0 ? (
         <EmptyState title={`No ${status.toLowerCase()} applications`} />

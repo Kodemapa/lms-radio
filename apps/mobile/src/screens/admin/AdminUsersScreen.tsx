@@ -1,7 +1,5 @@
 import {
-  ADMIN_USER_STATUSES,
   AdminCreateInstructorSchema,
-  ROLES,
   type AdminUserListItem,
   type AdminUserStatus,
   type Role,
@@ -14,6 +12,7 @@ import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { adminApi } from '../../api/admin-endpoints';
 import { AppScrollView } from '../../components/AppScrollView';
+import { SelectField, type SelectOption } from '../../components/SelectField';
 import {
   AppButton,
   AppInput,
@@ -26,8 +25,24 @@ import {
 } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
 import { radii, usePalette } from '../../theme/tokens';
+import { toast } from '../../components/Toast';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'AdminUsers'>;
+
+// Filters only: picking one never changes anyone's role or status.
+// "ALL" stands for "no role filter"; the API values are unchanged.
+const ROLE_FILTER_OPTIONS: SelectOption<Role | 'ALL'>[] = [
+  { value: 'ALL', label: 'All roles' },
+  { value: 'LEARNER', label: 'Learner' },
+  { value: 'FACULTY', label: 'Faculty' },
+  { value: 'ADMIN', label: 'Admin' },
+];
+
+const STATUS_FILTER_OPTIONS: SelectOption<AdminUserStatus>[] = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'BLOCKED', label: 'Blocked' },
+  { value: 'DELETED', label: 'Deleted' },
+];
 
 export function AdminUsersScreen({ navigation }: Props) {
   const palette = usePalette();
@@ -43,7 +58,6 @@ export function AdminUsersScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Add Instructor modal state
   const [addOpen, setAddOpen] = useState(false);
@@ -128,7 +142,7 @@ export function AdminUsersScreen({ navigation }: Props) {
       await adminApi.createInstructor(parsed.data);
       setAddOpen(false);
       resetCreateForm();
-      setNotice(`Instructor account created for ${parsed.data.displayName}.`);
+      toast.success(`Instructor account created for ${parsed.data.displayName}.`);
       setPage(1);
       await load(true);
     } catch (err) {
@@ -157,7 +171,6 @@ export function AdminUsersScreen({ navigation }: Props) {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       <View style={[styles.searchBox, { backgroundColor: palette.card, borderColor: palette.border }]}>
         <Search size={17} color={palette.mutedForeground} />
@@ -175,51 +188,28 @@ export function AdminUsersScreen({ navigation }: Props) {
         ) : null}
       </View>
 
-      <AppScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroll}
-        contentContainerStyle={styles.chipsRow}
-      >
-        <Chip
-          label="All roles"
-          active={!role}
-          onPress={() => {
+      <View style={styles.filtersRow}>
+        <SelectField
+          label="Role"
+          value={role ?? 'ALL'}
+          options={ROLE_FILTER_OPTIONS}
+          style={styles.filterField}
+          onSelect={(next) => {
             setPage(1);
-            setRole(undefined);
+            setRole(next === 'ALL' ? undefined : next);
           }}
         />
-        {ROLES.map((r) => (
-          <Chip
-            key={r}
-            label={r}
-            active={role === r}
-            onPress={() => {
-              setPage(1);
-              setRole(role === r ? undefined : r);
-            }}
-          />
-        ))}
-      </AppScrollView>
-
-      <AppScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chipsScroll}
-        contentContainerStyle={styles.chipsRow}
-      >
-        {ADMIN_USER_STATUSES.map((s) => (
-          <Chip
-            key={s}
-            label={`Status: ${s}`}
-            active={status === s}
-            onPress={() => {
-              setPage(1);
-              setStatus(s);
-            }}
-          />
-        ))}
-      </AppScrollView>
+        <SelectField
+          label="Status"
+          value={status}
+          options={STATUS_FILTER_OPTIONS}
+          style={styles.filterField}
+          onSelect={(next) => {
+            setPage(1);
+            setStatus(next);
+          }}
+        />
+      </View>
 
       {items.length === 0 ? (
         <EmptyState title="No users match your filters" />
@@ -346,40 +336,6 @@ export function AdminUsersScreen({ navigation }: Props) {
   );
 }
 
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const palette = usePalette();
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[
-        styles.chip,
-        {
-          backgroundColor: active ? palette.primary : palette.card,
-          borderColor: active ? palette.primary : palette.border,
-        },
-      ]}
-    >
-      <Text
-        style={{
-          color: active ? palette.primaryForeground : palette.foreground,
-          fontSize: 12,
-          fontFamily: 'Inter_600SemiBold',
-        }}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
-}
-
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   searchBox: {
@@ -392,9 +348,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   searchInput: { flex: 1, minWidth: 0, fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 4 },
-  chipsScroll: { flexGrow: 0, flexShrink: 0 },
-  chipsRow: { gap: 8, paddingVertical: 2 },
-  chip: { borderWidth: 1, borderRadius: radii.md, paddingHorizontal: 12, paddingVertical: 7 },
+  // Side by side when there's room; each needs ~150 px, so they stack on narrow screens.
+  filtersRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  filterField: { flexGrow: 1, flexBasis: 150, minWidth: 0 },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   badgesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   pagerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },

@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 type Filter = 'all' | 'unanswered' | 'reported';
 
@@ -28,7 +29,6 @@ export function InstructorReviewsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -66,10 +66,9 @@ export function InstructorReviewsScreen() {
     }
     setBusyKey(key);
     setError(null);
-    setNotice(null);
     try {
       await instructorApi.replyToReview(rev.courseId, rev.userId, reply);
-      setNotice(remove ? 'Reply removed.' : 'Reply posted.');
+      toast.success(remove ? 'Reply removed.' : 'Reply posted.');
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save reply.');
@@ -82,11 +81,10 @@ export function InstructorReviewsScreen() {
     const key = `${rev.courseId}:${rev.userId}`;
     setBusyKey(key);
     setError(null);
-    setNotice(null);
     try {
       await instructorApi.reportReview(rev.courseId, rev.userId, reason);
       setReportingKey(null);
-      setNotice('Review reported to admins.');
+      toast.success('Review reported to admins.');
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Report failed.');
@@ -123,7 +121,6 @@ export function InstructorReviewsScreen() {
       </View>
 
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {reviews.length === 0 ? (
         <EmptyState title="No learner reviews match this filter" />

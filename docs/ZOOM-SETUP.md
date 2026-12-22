@@ -384,6 +384,9 @@ and publish them as ordinary DRM-protected video lessons.
   - The app is authorised with the join signature the API signs with the class's own account's SDK app.
   - The instructor who starts the class starts it as host with the ZAK; everyone else joins with `customerKey` = their user id.
   - The config plugin `apps/mobile/plugins/with-live-classes.js` raises Android `minSdkVersion` to 28, which the SDK requires, and sets FLAG_SECURE on **every** Android activity. Zoom's meeting screen is its own activity, which `expo-screen-capture` alone wouldn't cover (CLAUDE.md rule 4).
+  - Debug builds only: the same plugin replaces the Zoom SDK's `networkSecurityConfig`, which otherwise blocks cleartext HTTP to Metro and the local API. Release builds keep Zoom's.
+  - **Watermark over Zoom's screen (decision, 2026-12-21):** Zoom's meeting screen covers our React Native view, so the RN watermark under it can't be seen. The local Expo module `apps/mobile/modules/live-watermark` draws the same sliding watermark (name, `u:` user ref, `s:` session ref; moves every 7 s) natively over it for as long as the class is open: on Android over every `com.zipow.*` / `us.zoom.*` activity, on iOS in a touch-transparent window above everything. `NativeZoomSession` shows it on join and hides it on leave (CLAUDE.md rule 3). The iOS half has not yet been built on a Mac.
+  - The schedule form's **Check link** button calls the same `zoom-link` endpoint as the web and fills in title, start time, duration and meeting/webinar format.
   - Build with `pnpm --filter @obgyn/mobile prebuild`, then `android` / `ios`, on a machine with Android Studio / Xcode.
   - iOS cannot block screenshots; there, as elsewhere in the app, the watermark and recording detection are the protection.
 

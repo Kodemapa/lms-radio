@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GIFS: app-level override of expo-video's surface_player_view.xml (identical except player_layout_id and
+     controller_layout_id), so its Media3 PlayerView inflates our uniquely named Media3 layouts instead of
+     exo_player_view / exo_player_control_view, which the Zoom SDK's ExoPlayer 2.17 UI overrides.
+     Written by plugins/with-media3-player-layouts.js. -->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:id="@+id/surface_player_view"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  app:surface_type="surface_view"
+  app:player_layout_id="@layout/gifs_media3_player_view"
+  app:controller_layout_id="@layout/gifs_media3_player_control_view" />

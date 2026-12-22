@@ -39,7 +39,7 @@ export function DetailsTab({
   course: InstructorCourse;
   locked: boolean;
   onSaved: (next: InstructorCourse) => void;
-  onNotice: (msg: string | null) => void;
+  onNotice: (msg: string) => void;
   onError: (msg: string | null) => void;
 }) {
   const palette = usePalette();
@@ -130,7 +130,6 @@ export function DetailsTab({
 
   const save = async () => {
     onError(null);
-    onNotice(null);
     const parsed = CourseDetailsInputSchema.safeParse({
       title: title.trim(),
       shortDescription: shortDesc.trim(),

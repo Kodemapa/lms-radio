@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { radii, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
+import { toast } from '../../components/Toast';
 
 export function AdminMediaScreen() {
   const palette = usePalette();
@@ -25,7 +26,6 @@ export function AdminMediaScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(
     async (isRefresh = false) => {
@@ -51,10 +51,9 @@ export function AdminMediaScreen() {
   const retry = async (assetId: string, force: boolean) => {
     setBusyId(assetId);
     setError(null);
-    setNotice(null);
     try {
       await adminApi.retryDrm(assetId, force);
-      setNotice(force ? 'Re-packaging queued.' : 'Retry queued.');
+      toast.success(force ? 'Re-packaging queued.' : 'Retry queued.');
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to queue retry.');
@@ -68,7 +67,6 @@ export function AdminMediaScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
       {error ? <Banner message={error} /> : null}
-      {notice ? <Banner message={notice} tone="success" /> : null}
 
       {data && !data.enabled ? (
         <Banner

@@ -1,7 +1,8 @@
 import { INDIAN_MOBILE_REGEX, PasswordSchema } from '@obgyn/types';
 import { type NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Switch, Text, View, type TextInput } from 'react-native';
+import { z } from 'zod';
 import { ApiError } from '../../api/client';
 import { authApi } from '../../api/endpoints';
 import { AppButton, AppInput, Banner, Card, Screen } from '../../components/ui';
@@ -10,6 +11,17 @@ import { type AuthStackParamList } from '../../navigation/types';
 import { typography, usePalette } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Signup'>;
+
+/**
+ * Email is required on mobile sign-up (product decision for the app). The shared API
+ * schema still treats it as optional, so web/desktop registration is unchanged.
+ */
+const EmailSchema = z.string().trim().email().max(254);
+
+function emailProblem(value: string): string | null {
+  if (!value.trim()) return 'Email is required.';
+  return EmailSchema.safeParse(value).success ? null : 'Enter a valid email address.';
+}
 
 export function SignupScreen({ navigation }: Props) {
   const palette = usePalette();
@@ -25,6 +37,10 @@ export function SignupScreen({ navigation }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -58,6 +74,14 @@ export function SignupScreen({ navigation }: Props) {
     }
     if (!INDIAN_MOBILE_REGEX.test(phone.trim())) {
       setError('Enter a valid +91 mobile number.');
+      return;
+    }
+    const emailIssue = emailProblem(email);
+    if (emailIssue) {
+      setEmailTouched(true);
+      setEmailError(emailIssue);
+      setError(emailIssue);
+      emailRef.current?.focus();
       return;
     }
     const pw = PasswordSchema.safeParse(password);
@@ -107,6 +131,8 @@ export function SignupScreen({ navigation }: Props) {
           onChangeText={setDisplayName}
           placeholder="Dr. Ananya Sharma"
           autoCapitalize="words"
+          autoComplete="name"
+          textContentType="name"
         />
         <AppInput
           label="Mobile number (+91)"
@@ -138,11 +164,26 @@ export function SignupScreen({ navigation }: Props) {
         ) : null}
 
         <AppInput
-          label="Email (optional)"
+          label="Email *"
           value={email}
-          onChangeText={setEmail}
-          placeholder="you@hospital.org"
+          onChangeText={(text) => {
+            setEmail(text);
+            setError(null);
+            // Re-check as they type once the field has been left or submitted.
+            if (emailTouched) setEmailError(emailProblem(text));
+          }}
+          onBlur={() => {
+            setEmailTouched(true);
+            setEmailError(emailProblem(email));
+          }}
+          placeholder="Enter your email"
           keyboardType="email-address"
+          autoComplete="email"
+          textContentType="emailAddress"
+          error={emailError}
+          inputRef={emailRef}
+          returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
         <AppInput
           label="Password"
@@ -156,6 +197,9 @@ export function SignupScreen({ navigation }: Props) {
           helper="At least 8 characters with 1 letter and 1 number."
           error={passwordError}
           secureTextEntry
+          inputRef={passwordRef}
+          autoComplete="new-password"
+          textContentType="newPassword"
         />
 
         <View style={styles.consentRow}>
