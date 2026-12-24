@@ -62,6 +62,7 @@ import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { SecurityDevicesScreen } from '../screens/profile/SecurityDevicesScreen';
 import { CourseProgressReportScreen } from '../screens/progress/CourseProgressReportScreen';
 import { fonts, usePalette } from '../theme/tokens';
+import { LiveAlertsWatcher } from '../notifications/LiveAlertsWatcher';
 import { AppDrawerProvider } from './AppDrawer';
 import {
   type AppStackParamList,
@@ -140,7 +141,7 @@ function MainTabsNavigator() {
 }
 
 export function RootNavigator() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const palette = usePalette();
   const [currentRoute, setCurrentRoute] = useState<string | undefined>(undefined);
   const trackRoute = useCallback(() => {
@@ -435,6 +436,16 @@ export function RootNavigator() {
               options={{ title: 'Student Progress' }}
             />
           </AppStack.Navigator>
+          {user ? (
+            <LiveAlertsWatcher
+              userId={user.id}
+              onOpen={({ liveClassId, classTitle }) => {
+                if (navigationRef.isReady()) {
+                  navigationRef.navigate('LiveClassroom', { liveClassId, title: classTitle });
+                }
+              }}
+            />
+          ) : null}
         </AppDrawerProvider>
       )}
     </NavigationContainer>

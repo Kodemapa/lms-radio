@@ -19,6 +19,7 @@ import { ThemeProvider } from '../../context/ThemeContext';
 import { fonts, radii, spacing, usePalette, type Palette } from '../../theme/tokens';
 import { formatClock, formatDateTime } from '../../utils/format';
 import { updateClassActivities, useClassActivities } from './classActivitiesStore';
+import { LiveMessageText } from './LiveMessageText';
 import { LiveQuizPanel } from './LiveQuizPanel';
 import { liveErrorMessage } from './liveText';
 
@@ -192,7 +193,7 @@ function QaTab({
                 </Text>
                 <Text style={[styles.small, { color: palette.mutedForeground }]}>{formatDateTime(q.createdAt)}</Text>
               </View>
-              <Text style={[styles.qText, { color: palette.foreground }]}>{q.text}</Text>
+              <LiveMessageText question={q} canEdit />
               {q.answer ? (
                 <View style={[styles.answerBox, { backgroundColor: palette.dark ? '#1f3616' : '#e9f6e2' }]}>
                   <Text style={[styles.qAuthor, { color: palette.success }]}>{T.answerBy(q.answeredBy)}</Text>

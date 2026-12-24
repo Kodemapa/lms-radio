@@ -13,13 +13,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFullscreenVideo } from '../context/FullscreenVideoContext';
+import { holdLandscape } from '../utils/videoOrientation';
 import { ProtectedSurface } from './ProtectedSurface';
 
 const DOUBLE_TAP_MS = 320;
 const MAX_TAP_DRIFT_PX = 24;
 const MAX_DOUBLE_TAP_DIST_PX = 56;
 const BOTTOM_CONTROLS_GUARD_PX = 68;
-const TOP_RIGHT_GUARD_PX = 60;
+/** Centres our 40px button on Media3's own 48dp full-screen button. */
+const BTN_RIGHT_PX = 6;
+const BTN_BOTTOM_PX = 8;
 
 interface Props {
   player: VideoPlayer;
@@ -40,7 +43,9 @@ interface Props {
 /**
  * Reusable protected video player stage with:
  * - Double-tap anywhere on the video area to toggle full-screen
- * - Dedicated full-screen toggle icon (replacing un-watermarked native Activity fullscreen)
+ * - One full-screen button, bottom right, where the native player puts its own. It covers the
+ *   native button, which opens an un-watermarked Activity and is disabled here
+ * - Full screen turns to landscape for landscape videos, so the video fills the screen
  * - Forensic watermark & CaptureShield active in both inline and full-screen modes
  * - Preserved playback position and play/pause state across transitions
  * - `contentFit="contain"` aspect-ratio preservation in portrait and landscape
@@ -121,20 +126,16 @@ export function ProtectedVideoStage({
           if (!start) return;
 
           const now = Date.now();
-          const { pageX, pageY, locationX, locationY } = e.nativeEvent;
+          const { pageX, pageY, locationY } = e.nativeEvent;
           const dx = Math.abs(pageX - start.x);
           const dy = Math.abs(pageY - start.y);
           if (dx > MAX_TAP_DRIFT_PX || dy > MAX_TAP_DRIFT_PX || now - start.time > 350) {
             return;
           }
 
-          const { width, height } = layoutSizeRef.current;
-          // Ignore taps on ExoPlayer's bottom scrubber/controls or top-right fullscreen button
+          const { height } = layoutSizeRef.current;
+          // Ignore taps on ExoPlayer's bottom scrubber/controls
           if (height > 0 && locationY > height - BOTTOM_CONTROLS_GUARD_PX) {
-            lastTapRef.current = null;
-            return;
-          }
-          if (width > 0 && locationX > width - TOP_RIGHT_GUARD_PX && locationY < TOP_RIGHT_GUARD_PX) {
             lastTapRef.current = null;
             return;
           }
@@ -160,7 +161,14 @@ export function ProtectedVideoStage({
         >
           <VideoView
             player={player}
-            style={styles.video}
+            style={
+              fullscreen
+                ? [
+                    styles.fullscreenVideo,
+                    { left: insets.left, right: insets.right, bottom: insets.bottom },
+                  ]
+                : styles.video
+            }
             contentFit="contain"
             nativeControls
             fullscreenOptions={{ enable: false }}
@@ -168,34 +176,38 @@ export function ProtectedVideoStage({
             surfaceType={surfaceType}
             onFirstFrameRender={restoreTransitionState}
           />
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={fullscreen ? 'Exit full screen' : 'Enter full screen'}
-            hitSlop={10}
-            onPress={onToggle}
+          <View
+            // Taps on the button must not count towards the video's double tap.
+            onTouchStart={(e) => e.stopPropagation()}
             style={[
-              styles.fullscreenBtn,
+              styles.fullscreenBtnSlot,
               fullscreen
-                ? {
-                    top: Math.max(insets.top, 14),
-                    right: Math.max(insets.right, 16),
-                  }
-                : { top: 10, right: 10 },
+                ? { bottom: insets.bottom + BTN_BOTTOM_PX, right: insets.right + BTN_RIGHT_PX }
+                : { bottom: BTN_BOTTOM_PX, right: BTN_RIGHT_PX },
             ]}
           >
-            {fullscreen ? (
-              <Minimize2 size={18} color="#ffffff" />
-            ) : (
-              <Maximize2 size={16} color="#ffffff" />
-            )}
-          </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={fullscreen ? 'Exit full screen' : 'Enter full screen'}
+              hitSlop={6}
+              onPress={onToggle}
+              style={styles.fullscreenBtn}
+            >
+              {fullscreen ? (
+                <Minimize2 size={20} color="#ffffff" />
+              ) : (
+                <Maximize2 size={20} color="#ffffff" />
+              )}
+            </TouchableOpacity>
+          </View>
         </ProtectedSurface>
       </View>
     ),
     [
       handleLayout,
+      insets.bottom,
+      insets.left,
       insets.right,
-      insets.top,
       onShielded,
       player,
       requiresLinearPlayback,
@@ -258,6 +270,19 @@ export function ProtectedVideoStage({
     }
   }, [fullscreenNode, stageId, updateFullscreen]);
 
+  // Fill the screen: landscape videos turn it sideways; portrait ones already fit upright.
+  useEffect(() => {
+    if (!isFullscreen) return;
+    let portraitVideo = false;
+    try {
+      const size = player.videoTrack?.size;
+      portraitVideo = !!size && size.height > size.width;
+    } catch {
+      // Player already released
+    }
+    return portraitVideo ? undefined : holdLandscape();
+  }, [isFullscreen, player]);
+
   // Restore position/play state reliably after inline <-> fullscreen mount switch
   useEffect(() => {
     if (!pendingStateRef.current) return;
@@ -315,15 +340,14 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  fullscreenVideo: { position: 'absolute', top: 0 },
+  fullscreenBtnSlot: { position: 'absolute', zIndex: 30 },
+  // Opaque: older builds still draw the native button underneath.
   fullscreenBtn: {
-    position: 'absolute',
-    zIndex: 30,
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
     borderRadius: 10,
-    backgroundColor: 'rgba(15, 11, 19, 0.7)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.24)',
+    backgroundColor: '#0f0b13',
     alignItems: 'center',
     justifyContent: 'center',
   },

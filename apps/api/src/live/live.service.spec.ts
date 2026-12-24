@@ -163,8 +163,13 @@ function makeDb() {
     },
     liveQuestion: {
       count: jest.fn(async () => 0),
-      create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => questions.push(data)),
-      findMany: jest.fn(async () => []),
+      create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        questions.push(data);
+        return { id: `question-${++seq}`, ...data };
+      }),
+      findUnique: jest.fn(async ({ where }: { where: { id: string } }) => questions.find((q) => q.id === where.id) ?? null),
+      update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => Object.assign(questions.find((q) => q.id === where.id)!, data)),
+      findMany: jest.fn(async (): Promise<Record<string, unknown>[]> => []),
     },
     liveQuizLaunch: {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) => launches.find((l) => l.id === where.id) ?? null),
@@ -346,6 +351,72 @@ describe('LiveService: Q&A', () => {
     await expect(service.ask(learner, CLASS_ID, 'Late question')).rejects.toThrow(ConflictException);
   });
 
+  it('lets people edit their own message, and wakes the classroom', async () => {
+    const { db, service, bus } = setup();
+    db.questions.push({ id: 'q-learner', liveClassId: CLASS_ID, userId: learner.userId, text: 'Tpyo' }, { id: 'q-teacher', liveClassId: CLASS_ID, userId: teacher.userId, text: 'Old' });
+    const waiting = bus.wait(CLASS_ID, 5000);
+    await service.editQuestion(learner, 'q-learner', '  Typo  ');
+    await waiting;
+    await service.editQuestion(teacher, 'q-teacher', 'New');
+    expect(db.questions.map((q) => q.text)).toEqual(['Typo', 'New']);
+  });
+
+  it("refuses to edit someone else's message, even for the instructor", async () => {
+    const { db, service } = setup();
+    db.questions.push({ id: 'q-learner', liveClassId: CLASS_ID, userId: learner.userId, text: 'Mine' }, { id: 'q-teacher', liveClassId: CLASS_ID, userId: teacher.userId, text: 'Theirs' });
+    await expect(service.editQuestion(teacher, 'q-learner', 'Changed')).rejects.toThrow(ForbiddenException);
+    await expect(service.editQuestion(learner, 'q-teacher', 'Changed')).rejects.toThrow(ForbiddenException);
+    expect(db.questions.map((q) => q.text)).toEqual(['Mine', 'Theirs']);
+  });
+
+  it('screens edits for PC-PNDT and refuses them after the class ends', async () => {
+    const { db, service } = setup();
+    db.questions.push({ id: 'q-learner', liveClassId: CLASS_ID, userId: learner.userId, text: 'Mine' });
+    await expect(service.editQuestion(learner, 'q-learner', 'How can I tell if the baby is a boy or a girl on the scan?')).rejects.toThrow(BadRequestException);
+    db.cls.status = 'ENDED';
+    await expect(service.editQuestion(learner, 'q-learner', 'Late')).rejects.toThrow(ConflictException);
+    expect(db.questions[0]!.text).toBe('Mine');
+  });
+
+  it("notifies learners of the instructor's question, but not of a learner's", async () => {
+    const { service, notifications } = setup();
+    await service.ask(learner, CLASS_ID, 'What is variability?');
+    expect(notifications.notify).not.toHaveBeenCalled();
+    await service.ask(teacher, CLASS_ID, 'What does this trace show?');
+    expect(notifications.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: learner.userId,
+        kind: 'LIVE_CLASS_STARTED',
+        link: `/live/${CLASS_ID}`,
+        data: expect.objectContaining({ event: 'QUESTION_ASKED', liveClassId: CLASS_ID, text: 'What does this trace show?' }),
+      }),
+    );
+  });
+
+  it('does not notify before the class is live, and a failed notification does not lose the question', async () => {
+    const { db, service, notifications } = setup();
+    db.cls.status = 'SCHEDULED';
+    await service.ask(teacher, CLASS_ID, 'Read chapter 2 first');
+    expect(notifications.notify).not.toHaveBeenCalled();
+    db.cls.status = 'LIVE';
+    db.raw.enrollment.findMany.mockRejectedValueOnce(new Error('db down'));
+    await service.ask(teacher, CLASS_ID, 'Second');
+    expect(db.questions).toHaveLength(2);
+  });
+
+  it('marks which messages came from the course team', async () => {
+    const { db, service } = setup();
+    const row = (id: string, userId: string, user: Record<string, unknown>) => ({ id, userId, text: id, createdAt: new Date(), answer: null, answeredAt: null, answeredBy: null, hiddenAt: null, user: { displayName: id, collaborations: [], ...user } });
+    db.raw.liveQuestion.findMany.mockResolvedValueOnce([
+      row('owner', teacher.userId, { role: 'FACULTY' }),
+      row('co-instructor', 'u2', { role: 'FACULTY', collaborations: [{ id: 'c1' }] }),
+      row('other-faculty', 'u3', { role: 'FACULTY' }),
+      row('learner', learner.userId, { role: 'LEARNER' }),
+    ]);
+    const state = await service.state(learner, CLASS_ID, null, 0);
+    expect(state.questions.map((q) => q.fromHost)).toEqual([true, true, false, false]);
+  });
+
   it('long poll returns at once when the version is already newer', async () => {
     const { service } = setup();
     const started = Date.now();
@@ -359,6 +430,17 @@ describe('LiveService: live quiz', () => {
   it('refuses to launch an exam-mode quiz', async () => {
     const { service } = setup();
     await expect(service.launchQuiz(teacher, CLASS_ID, { lessonId: 'exam', durationSec: 120 })).rejects.toThrow(BadRequestException);
+  });
+
+  it('notifies learners when a quiz is launched', async () => {
+    const { service, notifications } = setup();
+    const launch = await service.launchQuiz(teacher, CLASS_ID, { lessonId: QUIZ_ID, durationSec: 120 });
+    expect(notifications.notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: learner.userId,
+        data: expect.objectContaining({ event: 'QUIZ_LAUNCHED', refId: launch.launchId, text: 'Quick check', closesAt: launch.closesAt }),
+      }),
+    );
   });
 
   it('launches, accepts one submission per learner, and completes a passed quiz lesson', async () => {

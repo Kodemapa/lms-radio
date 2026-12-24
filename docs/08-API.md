@@ -107,3 +107,24 @@ keeps the 100 KB default.
 
 Bulk-imported courses that are still drafts, whoever owns them, most recently updated first:
 `AdminImportedCourses` in `packages/types/src/instructor.ts`. A page past the end returns the last page.
+
+## Live class messages and learner notifications
+
+- `PATCH /learn/live-questions/:id` `{ text }` → 204. Edits the caller's own Q&A message until the
+  class ends. 403 for someone else's message, 409 `CLASS_CLOSED`, 400 `PCPNDT_BLOCKED`. Audited as
+  `live.question.edit`.
+- `questions[].fromHost` in the classroom state is true for messages from the course team.
+- While a class is live, a course-team question or a quiz launch sends each learner an in-app
+  notification: kind `LIVE_CLASS_STARTED` with `data.event` = `QUESTION_ASKED` or `QUIZ_LAUNCHED`,
+  plus `liveClassId`, `refId`, `text` and, for a quiz, `closesAt`.
+
+## Certificates (learner)
+
+- `POST /learn/courses/:slug/certificate` → `{ serial }`. A certificate already issued is returned as is.
+  Refusals: 400 `NO_CERTIFICATE` (certificates are off for the course), 403 `NOT_ENROLLED`,
+  409 `COURSE_INCOMPLETE`, 409 `SCORE_TOO_LOW` with `percent` and `abovePercent`, 402 `CERTIFICATE_FEE`.
+- **Course score.** The average of the learner's best score in every quiz and imaging case; one that was
+  skipped or not attempted counts as 0. It must be above 50% (`CERTIFICATE_SCORE_ABOVE_PERCENT` in
+  `packages/types/src/learning.ts`; exactly 50% isn't enough). A course with nothing scored needs no score.
+- `GET /learn/courses/:slug` returns it as `certificateScore` `{ percent, abovePercent, met }` when
+  certificates are on.

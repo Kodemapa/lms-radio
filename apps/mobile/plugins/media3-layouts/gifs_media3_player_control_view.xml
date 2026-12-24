@@ -13,7 +13,10 @@
      See the License for the specific language governing permissions and
      limitations under the License.
 -->
-<!-- GIFS: verbatim copy of androidx.media3:media3-ui:1.8.0 res/layout/exo_player_control_view.xml under a unique name.
+<!-- GIFS: copy of androidx.media3:media3-ui:1.8.0 res/layout/exo_player_control_view.xml under a unique name.
+     Two changes: exo_minimal_fullscreen is removed (expo-video cannot hide it, and it did nothing), and the
+     bottom-right controls leave 48dp free for the app's own watermarked full-screen button
+     (src/components/ProtectedVideoStage.tsx).
      The Zoom SDK bundles com.google.android.exoplayer:exoplayer-ui:2.17.1, whose same-named layout
      wins the resource merge and breaks Media3 (ClassCastException). Copied in by
      plugins/with-media3-player-layouts.js; keep in step with the media3 version expo-video uses. -->
@@ -62,6 +65,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical|end"
+        android:layout_marginRight="48dp"
         android:layoutDirection="ltr">
 
       <ImageButton android:id="@id/exo_vr"
@@ -91,6 +95,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical|end"
+        android:layout_marginRight="48dp"
         android:visibility="invisible">
 
       <LinearLayout android:id="@id/exo_extra_controls"
@@ -120,12 +125,7 @@
       android:layout_marginBottom="@dimen/exo_styled_minimal_controls_margin_bottom"
       android:orientation="horizontal"
       android:gravity="center_vertical"
-      android:layoutDirection="ltr">
-
-    <ImageButton android:id="@id/exo_minimal_fullscreen"
-        style="@style/ExoStyledControls.Button.Bottom.FullScreen"/>
-
-  </LinearLayout>
+      android:layoutDirection="ltr"/>
 
   <LinearLayout
       android:id="@id/exo_center_controls"

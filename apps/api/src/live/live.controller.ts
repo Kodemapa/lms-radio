@@ -394,6 +394,14 @@ export class LiveController {
     return this.live.ask(user, id, dto.text);
   }
 
+  @Patch('learn/live-questions/:id')
+  @HttpCode(204)
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @ApiOperation({ summary: 'Edit my own question or message (until the class ends)' })
+  editQuestion(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string, @Body() dto: QuestionDto): Promise<void> {
+    return this.live.editQuestion(user, id, dto.text);
+  }
+
   @Get('learn/quiz-launches/:id')
   @ApiOperation({ summary: 'A live quiz (the quiz tab): questions without answers, my result' })
   paper(@CurrentUser() user: AuthUser, @Param('id', uuid) id: string): Promise<LiveQuizPaper> {

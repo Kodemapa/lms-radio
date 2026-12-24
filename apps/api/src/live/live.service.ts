@@ -38,6 +38,7 @@ import {
   type LiveQuizLaunchInput,
   type LiveQuizPaper,
   type LiveQuizResults,
+  type LiveNotificationEvent,
   type NotificationKind,
   type QuizResult,
   type ZoomLinkInfo,
@@ -65,6 +66,8 @@ import { type LinkedMeetingStatus, type LinkedZoomMeeting, type OwnedZoomMeeting
 const RECHECK_MS = 3_000;
 /** One question per learner per this many ms (keeps the panel readable). */
 const QUESTION_COOLDOWN_MS = 5_000;
+/** Longest question or quiz title quoted in a notification. */
+const NOTIFICATION_TEXT_MAX = 140;
 /** Learner list: classes that ended up to this long ago. */
 const PAST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 /** Zoom's meeting.started opens a scheduled class only if it starts within this of now. */
@@ -781,6 +784,32 @@ export class LiveService {
     );
   }
 
+  /**
+   * The instructor posted a question or launched a quiz: tell the learners (in-app only, no
+   * email). Never breaks the action itself.
+   */
+  private async tellLiveEvent(cls: ClassRow, actorId: string, event: LiveNotificationEvent, detail: { refId: string; text: string; closesAt?: Date }): Promise<void> {
+    if (cls.status !== 'LIVE' || cls.course.status !== 'PUBLISHED') return;
+    try {
+      const learners = await this.audience(cls, 'LIVE_CLASS_STARTED');
+      const data: Record<string, string> = {
+        event,
+        liveClassId: cls.id,
+        courseTitle: cls.course.title,
+        classTitle: cls.title,
+        startsAt: cls.startsAt.toISOString(),
+        refId: detail.refId,
+        text: detail.text.length > NOTIFICATION_TEXT_MAX ? `${detail.text.slice(0, NOTIFICATION_TEXT_MAX - 1)}…` : detail.text,
+        ...(detail.closesAt ? { closesAt: detail.closesAt.toISOString() } : {}),
+      };
+      await this.notifications.notify(
+        ...learners.filter(({ user }) => user.id !== actorId).map(({ user }) => ({ userId: user.id, kind: 'LIVE_CLASS_STARTED' as const, data, link: `/live/${cls.id}` })),
+      );
+    } catch (error) {
+      this.logger.error(`Could not notify learners of ${event} in class ${cls.id}`, error as Error);
+    }
+  }
+
   // ---- Learner lists ----------------------------------------------------------------------
 
   async listForLearner(user: AuthUser): Promise<LiveClassList> {
@@ -1060,7 +1089,16 @@ export class LiveService {
     const [questions, launch, presentCount] = await Promise.all([
       this.prisma.liveQuestion.findMany({
         where: { liveClassId: cls.id, ...(staff ? {} : { OR: [{ hiddenAt: null }, { userId: user.userId }] }) },
-        include: { user: { select: { displayName: true } }, answeredBy: { select: { displayName: true } } },
+        include: {
+          user: {
+            select: {
+              displayName: true,
+              role: true,
+              collaborations: { where: { courseId: cls.courseId, status: 'ACCEPTED' }, select: { id: true }, take: 1 },
+            },
+          },
+          answeredBy: { select: { displayName: true } },
+        },
         orderBy: { createdAt: 'asc' },
         take: 500,
       }),
@@ -1101,6 +1139,8 @@ export class LiveService {
           text: q.text,
           askedBy: q.user.displayName,
           mine: q.userId === user.userId,
+          // Same rule as CoursePermissions.role: owner, admin, or an accepted co-instructor.
+          fromHost: q.userId === cls.course.instructorId || q.user.role === 'ADMIN' || (q.user.role === 'FACULTY' && q.user.collaborations.length > 0),
           createdAt: q.createdAt.toISOString(),
           answer: q.answer,
           answeredBy: q.answeredBy?.displayName ?? null,
@@ -1141,7 +1181,7 @@ export class LiveService {
   // ---- Q&A ----------------------------------------------------------------------------------
 
   async ask(user: AuthUser, id: string, text: string): Promise<void> {
-    const { cls } = await this.asMember(user, id);
+    const { cls, role } = await this.asMember(user, id);
     if (cls.status === 'ENDED' || cls.status === 'CANCELLED') throw new ConflictException({ code: 'CLASS_CLOSED' });
     const clean = text.trim();
     if (!clean) throw new BadRequestException();
@@ -1150,8 +1190,24 @@ export class LiveService {
       where: { liveClassId: id, userId: user.userId, createdAt: { gt: new Date(Date.now() - QUESTION_COOLDOWN_MS) } },
     });
     if (recent > 0) throw new ConflictException({ code: 'TOO_FAST' });
-    await this.prisma.liveQuestion.create({ data: { liveClassId: id, userId: user.userId, text: clean } });
+    const question = await this.prisma.liveQuestion.create({ data: { liveClassId: id, userId: user.userId, text: clean } });
     await this.bump(id);
+    if (role) await this.tellLiveEvent(cls, user.userId, 'QUESTION_ASKED', { refId: question.id, text: clean });
+  }
+
+  /** Anyone in the class (learner or course team) may correct their own message until the class ends. */
+  async editQuestion(user: AuthUser, questionId: string, text: string): Promise<void> {
+    const question = await this.prisma.liveQuestion.findUnique({ where: { id: questionId }, select: { liveClassId: true, userId: true } });
+    if (!question) throw new NotFoundException();
+    const { cls } = await this.asMember(user, question.liveClassId);
+    if (question.userId !== user.userId) throw new ForbiddenException();
+    if (cls.status === 'ENDED' || cls.status === 'CANCELLED') throw new ConflictException({ code: 'CLASS_CLOSED' });
+    const clean = text.trim();
+    if (!clean) throw new BadRequestException();
+    this.screen(clean);
+    await this.prisma.liveQuestion.update({ where: { id: questionId }, data: { text: clean } });
+    await this.audit.log({ actorId: user.userId, action: 'live.question.edit', resource: 'live_question', resourceId: questionId });
+    await this.bump(question.liveClassId);
   }
 
   async answer(user: AuthUser, questionId: string, answer: string): Promise<void> {
@@ -1219,6 +1275,7 @@ export class LiveService {
     });
     await this.audit.log({ actorId: user.userId, action: 'live.quiz.launch', resource: 'live_class', resourceId: id, metadata: { lessonId: lesson.id, launchId: launch.id } });
     await this.bump(id);
+    await this.tellLiveEvent(cls, user.userId, 'QUIZ_LAUNCHED', { refId: launch.id, text: lesson.title, closesAt: launch.closesAt });
     return {
       launchId: launch.id,
       lessonId: lesson.id,

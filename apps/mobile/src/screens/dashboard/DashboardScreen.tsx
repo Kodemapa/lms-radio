@@ -275,7 +275,9 @@ export function DashboardScreen() {
               }
             />
           ) : (
-            courses.map((item) => (
+            courses.map((item) => {
+              const done = item.progress.total > 0 && item.progress.completed === item.progress.total;
+              return (
               <Card key={item.course.id}>
                 <CourseThumbnail
                   slug={item.course.slug}
@@ -300,12 +302,13 @@ export function DashboardScreen() {
                 ) : null}
                 <View style={styles.actionsRow}>
                   <AppButton
-                    title={item.resumeLessonId ? 'Continue' : 'Start'}
+                    title={done ? 'Completed' : item.resumeLessonId ? 'Continue' : 'Start'}
                     icon={<Play size={15} color={palette.primaryForeground} />}
                     style={{ flex: 1, minWidth: 110 }}
                     disabled={item.paymentRequired}
                     onPress={() => {
-                      if (item.resumeLessonId) {
+                      // A finished course opens on its outline, where the certificate is.
+                      if (item.resumeLessonId && !done) {
                         navigation.navigate('LessonPlayer', {
                           lessonId: item.resumeLessonId,
                           courseSlug: item.course.slug,
@@ -363,7 +366,8 @@ export function DashboardScreen() {
                   </TouchableOpacity>
                 </View>
               </Card>
-            ))
+              );
+            })
           )}
         </View>
       )}

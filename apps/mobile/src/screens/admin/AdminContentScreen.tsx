@@ -204,6 +204,22 @@ export function AdminContentScreen() {
     }
   };
 
+  const saveOverride = async (key: string, value: string | null) => {
+    setError(null);
+    setSaving(true);
+    try {
+      await adminApi.saveMessageOverride({ locale: 'en', key: key.trim(), value });
+      setOvrKey('');
+      setOvrVal('');
+      toast.success(value ? `Saved override for ${key}.` : `Restored default text for ${key}.`);
+      await load(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save text override.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const sendTestMail = async () => {
     setError(null);
     setSaving(true);

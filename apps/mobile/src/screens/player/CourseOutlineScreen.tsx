@@ -1,7 +1,6 @@
 import { type PlayerLesson, type PlayerOutline } from '@obgyn/types';
 import { type NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
-  Award,
   BarChart2,
   CheckCircle2,
   ChevronRight,
@@ -17,6 +16,7 @@ import {
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { learningApi } from '../../api/endpoints';
+import { CertificateCard } from '../../components/certificate/CertificateCard';
 import {
   AppButton,
   Badge,
@@ -56,7 +56,6 @@ export function CourseOutlineScreen({ route, navigation }: Props) {
   const [outline, setOutline] = useState<PlayerOutline | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [claiming, setClaiming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (isRefresh = false) => {
@@ -82,21 +81,6 @@ export function CourseOutlineScreen({ route, navigation }: Props) {
     return unsub;
   }, [load, navigation]);
 
-  const handleClaimCert = async () => {
-    if (!outline) return;
-    setClaiming(true);
-    setError(null);
-    try {
-      const { serial } = await learningApi.claimCertificate(outline.course.slug);
-      await load();
-      navigation.navigate('Certificate', { serial });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to claim certificate.');
-    } finally {
-      setClaiming(false);
-    }
-  };
-
   if (loading) {
     return <LoadingView label="Loading curriculum..." />;
   }
@@ -109,8 +93,6 @@ export function CourseOutlineScreen({ route, navigation }: Props) {
       </Screen>
     );
   }
-
-  const allCompleted = outline.progress.percent >= 100 && outline.progress.total > 0;
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
@@ -160,25 +142,12 @@ export function CourseOutlineScreen({ route, navigation }: Props) {
             />
           ) : null}
         </View>
-
-        {outline.certificateSerial ? (
-          <AppButton
-            title="View Certificate"
-            variant="secondary"
-            onPress={() =>
-              navigation.navigate('Certificate', { serial: outline.certificateSerial! })
-            }
-            icon={<Award size={16} color={palette.primary} />}
-          />
-        ) : allCompleted && outline.enrolled ? (
-          <AppButton
-            title="Claim Certificate"
-            loading={claiming}
-            onPress={() => void handleClaimCert()}
-            icon={<Award size={16} color={palette.primaryForeground} />}
-          />
-        ) : null}
       </Card>
+
+      <CertificateCard
+        outline={outline}
+        onOpen={(serial) => navigation.navigate('Certificate', { serial })}
+      />
 
       {outline.entrance && !outline.entrance.passed ? (
         <Card>

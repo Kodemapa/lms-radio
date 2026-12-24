@@ -42,6 +42,10 @@ function withZoomArchitectures(config) {
     // cleanly on x86_64 emulators running libndk_translation (DirectApkSoSource otherwise
     // looks in base.apk!/lib/x86_64). Also keeps APK size manageable with the Zoom SDK.
     upsert('expo.useLegacyPackaging', 'true');
+    // The default 2 GB runs out of memory while merging dex files with the Zoom SDK included;
+    // two workers keep the build within an 8 GB computer.
+    upsert('org.gradle.jvmargs', '-Xmx3072m -XX:MaxMetaspaceSize=512m');
+    upsert('org.gradle.workers.max', '2');
     return mod;
   });
 }

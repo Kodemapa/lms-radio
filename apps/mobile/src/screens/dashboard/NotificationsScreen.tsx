@@ -1,14 +1,21 @@
-import { type AppNotification } from '@obgyn/types';
+import { liveNotificationEvent, type AppNotification } from '@obgyn/types';
 import { useFocusEffect } from '@react-navigation/native';
+import { type NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { notificationsApi } from '../../api/endpoints';
 import { AppButton, Badge, Banner, Card, EmptyState, LoadingView, Screen } from '../../components/ui';
+import { type AppStackParamList } from '../../navigation/types';
+import { liveAlertTitle } from '../../notifications/liveAlerts';
 import { typography, usePalette } from '../../theme/tokens';
 import { formatDateTime } from '../../utils/format';
 
 function describeNotification(item: AppNotification): { title: string; body: string } {
   const course = item.data.courseTitle ?? 'your course';
+  const liveEvent = liveNotificationEvent(item);
+  if (liveEvent) {
+    return { title: liveAlertTitle(liveEvent), body: `${item.data.classTitle ?? course}: ${item.data.text ?? ''}` };
+  }
   switch (item.kind) {
     case 'LIVE_CLASS_SCHEDULED':
       return { title: 'Live class scheduled', body: `New live class in ${course}.` };
@@ -39,7 +46,14 @@ function describeNotification(item: AppNotification): { title: string; body: str
   }
 }
 
-export function NotificationsScreen() {
+/** The live class a question or quiz notification belongs to. */
+function liveClassOf(item: AppNotification): { liveClassId: string; title: string } | null {
+  return liveNotificationEvent(item) && item.data.liveClassId
+    ? { liveClassId: item.data.liveClassId, title: item.data.classTitle ?? 'Live class' }
+    : null;
+}
+
+export function NotificationsScreen({ navigation }: NativeStackScreenProps<AppStackParamList, 'Notifications'>) {
   const palette = usePalette();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -71,6 +85,12 @@ export function NotificationsScreen() {
     setUnreadCount((c) => Math.max(0, c - 1));
   };
 
+  const open = (item: AppNotification) => {
+    if (!item.readAt) void markRead(item.id);
+    const live = liveClassOf(item);
+    if (live) navigation.navigate('LiveClassroom', live);
+  };
+
   const markAllRead = async () => {
     await notificationsApi.markAllRead().catch(() => undefined);
     const now = new Date().toISOString();
@@ -94,7 +114,7 @@ export function NotificationsScreen() {
           const desc = describeNotification(item);
           const unread = !item.readAt;
           return (
-            <TouchableOpacity key={item.id} activeOpacity={0.85} onPress={() => unread && void markRead(item.id)}>
+            <TouchableOpacity key={item.id} activeOpacity={0.85} onPress={() => open(item)}>
               <Card muted={!unread}>
                 <View style={styles.rowBetween}>
                   <Text style={[styles.title, { color: palette.foreground }]}>{desc.title}</Text>

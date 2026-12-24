@@ -384,6 +384,13 @@ export const liveApi = {
       body: { text },
     }),
 
+  /** Edit my own message (the API refuses anyone else's). */
+  editQuestion: (questionId: string, text: string): Promise<void> =>
+    apiRequest(`/learn/live-questions/${encodeURIComponent(questionId)}`, {
+      method: 'PATCH',
+      body: { text },
+    }),
+
   quizPaper: (launchId: string): Promise<LiveQuizPaper> =>
     apiRequest(`/learn/quiz-launches/${encodeURIComponent(launchId)}`, {
       schema: LiveQuizPaperSchema,

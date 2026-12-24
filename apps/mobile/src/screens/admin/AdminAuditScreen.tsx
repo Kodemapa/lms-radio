@@ -105,13 +105,18 @@ export function AdminAuditScreen() {
       const csv =
         mode === 'audit'
           ? await adminApi.downloadAuditCsv({
-              action: actionFilter.trim() || undefined,
-              resource: resourceFilter.trim() || undefined,
-            })
+            action: actionFilter.trim() || undefined,
+            resource: resourceFilter.trim() || undefined,
+          })
           : await adminApi.downloadExportCsv(exportKind, {
-              courseId,
-              includeContacts,
-            });
+            courseId,
+            includeContacts,
+          });
+      await Share.share({
+        title: mode === 'audit' ? 'audit-log.csv' : `${exportKind}.csv`,
+        message: csv,
+      });
+      toast.success('CSV generated and opened for export.');
       const saved = await saveCsvFile(mode === 'audit' ? 'audit-log' : exportKind, csv);
       toast.success(`CSV downloaded successfully. Saved to ${saved.location} as ${saved.fileName}.`);
     } catch (err) {

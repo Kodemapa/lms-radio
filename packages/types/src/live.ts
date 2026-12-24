@@ -344,6 +344,8 @@ export const LiveQuestionSchema = z.object({
   text: z.string(),
   askedBy: z.string(),
   mine: z.boolean(),
+  /** Posted by the course team (an instructor's question or announcement), not a learner. */
+  fromHost: z.boolean().optional(),
   createdAt: z.string().datetime(),
   answer: z.string().nullable(),
   answeredBy: z.string().nullable(),

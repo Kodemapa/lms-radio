@@ -1,30 +1,36 @@
-import { fillCertificateText, type CertificatePublic } from '@obgyn/types';
+import { type CertificatePublic } from '@obgyn/types';
 import { type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Award } from 'lucide-react-native';
+import { BadgeCheck, Printer, Share2 } from 'lucide-react-native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { learningApi } from '../../api/endpoints';
-import { AppButton, Badge, Banner, Card, LoadingView, Screen } from '../../components/ui';
-import { optionalFileUrl } from '../../config/env';
+import { CertificateView } from '../../components/certificate/CertificateView';
+import { CERTIFICATE, certificateVerifyUrl } from '../../components/certificate/certificateText';
+import { printCertificate } from '../../components/certificate/printCertificate';
+import { AppButton, Banner, LoadingView, Screen } from '../../components/ui';
 import { type AppStackParamList } from '../../navigation/types';
-import { spacing, usePalette } from '../../theme/tokens';
-import { formatDateOnly } from '../../utils/format';
+import { fonts, spacing, usePalette } from '../../theme/tokens';
 
 type Props = NativeStackScreenProps<AppStackParamList, 'Certificate'>;
 
+/** Below this width the small print is unreadable, so narrow phones scroll sideways instead. */
+const MIN_CERTIFICATE_WIDTH = 680;
+
+/** A certificate in the course's own design, as on desktop (/certificates/[serial]). */
 export function CertificateScreen({ route }: Props) {
   const { serial } = route.params;
   const palette = usePalette();
   const [cert, setCert] = useState<CertificatePublic | null>(null);
   const [loading, setLoading] = useState(true);
+  const [printing, setPrinting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [available, setAvailable] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await learningApi.certificatePublic(serial);
-      setCert(data);
+      setCert(await learningApi.certificatePublic(serial));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load certificate.');
     } finally {
@@ -36,9 +42,7 @@ export function CertificateScreen({ route }: Props) {
     void load();
   }, [load]);
 
-  if (loading) {
-    return <LoadingView label="Loading certificate..." />;
-  }
+  if (loading) return <LoadingView label="Loading certificate..." />;
 
   if (!cert) {
     return (
@@ -49,161 +53,62 @@ export function CertificateScreen({ route }: Props) {
     );
   }
 
-  const vars = {
-    learnerName: cert.learnerName,
-    courseTitle: cert.courseTitle,
-    issuedDate: formatDateOnly(cert.issuedAt),
-    serial: cert.serial,
+  const print = async () => {
+    setPrinting(true);
+    setError(null);
+    try {
+      await printCertificate(cert);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      // iOS reports closing the print screen as an error; that isn't a failure.
+      if (!/did not complete/i.test(message)) {
+        setError(message === CERTIFICATE.printUnavailable ? message : CERTIFICATE.printFailed);
+      }
+    } finally {
+      setPrinting(false);
+    }
   };
-  const accent = cert.template.accentColor || palette.primary;
-  const logoUri = optionalFileUrl(cert.template.logoAssetId);
+
+  const share = () => {
+    const url = certificateVerifyUrl(cert.serial);
+    void Share.share({ message: `${cert.courseTitle}\n${CERTIFICATE.serial(cert.serial)}\n${url}` }).catch(
+      () => undefined,
+    );
+  };
 
   return (
     <Screen>
-      <Card style={[styles.certCard, { borderColor: accent, borderWidth: 2 }]}>
-        <View style={styles.topRow}>
-          {logoUri ? (
-            <Image source={{ uri: logoUri }} style={styles.logo} resizeMode="contain" />
-          ) : (
-            <View style={[styles.emblem, { backgroundColor: palette.primaryLight }]}>
-              <Award size={28} color={accent} />
-            </View>
-          )}
-          <Badge label={`Serial: ${cert.serial}`} tone="primary" />
-        </View>
+      {error ? <Banner message={error} tone="destructive" /> : null}
+      <View style={styles.verified}>
+        <BadgeCheck size={20} color={palette.success} />
+        <Text style={[styles.verifiedText, { color: palette.success }]}>{CERTIFICATE.verified}</Text>
+      </View>
 
-        {cert.template.issuerName ? (
-          <Text style={[styles.issuer, { color: accent }]}>{cert.template.issuerName}</Text>
+      <View onLayout={(e) => setAvailable(e.nativeEvent.layout.width)}>
+        {available > 0 ? (
+          <ScrollView horizontal>
+            <CertificateView cert={cert} width={Math.max(available, MIN_CERTIFICATE_WIDTH)} />
+          </ScrollView>
         ) : null}
-        {cert.template.issuerTagline ? (
-          <Text style={[styles.tagline, { color: palette.mutedForeground }]}>
-            {cert.template.issuerTagline}
-          </Text>
-        ) : null}
+      </View>
 
-        <Text style={[styles.heading, { color: palette.foreground }]}>{cert.template.heading}</Text>
-        <Text style={[styles.preamble, { color: palette.mutedForeground }]}>
-          {fillCertificateText(cert.template.preamble, vars)}
-        </Text>
-        <Text style={[styles.learnerName, { color: accent }]}>{cert.learnerName}</Text>
-        <Text style={[styles.body, { color: palette.foreground }]}>
-          {fillCertificateText(cert.template.body, vars)}
-        </Text>
-        <Text style={[styles.courseTitle, { color: palette.foreground }]}>{cert.courseTitle}</Text>
-
-        <View style={styles.metaRow}>
-          <Text style={[styles.meta, { color: palette.mutedForeground }]}>
-            Issued on {formatDateOnly(cert.issuedAt)}
-          </Text>
-          {cert.instructorName ? (
-            <Text style={[styles.meta, { color: palette.mutedForeground }]}>
-              Faculty: {cert.instructorName}
-            </Text>
-          ) : null}
-        </View>
-
-        {cert.template.signatories.length > 0 ? (
-          <View style={[styles.signatories, { borderTopColor: palette.border }]}>
-            {cert.template.signatories.map((sig, idx) => (
-              <View key={`${sig.name}-${idx}`} style={styles.sigBox}>
-                <Text style={[styles.sigName, { color: palette.foreground }]}>{sig.name}</Text>
-                <Text style={[styles.sigRole, { color: palette.mutedForeground }]}>
-                  {sig.designation}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {cert.template.footerNote ? (
-          <Text style={[styles.footerNote, { color: palette.mutedForeground }]}>
-            {cert.template.footerNote}
-          </Text>
-        ) : null}
-      </Card>
+      <AppButton
+        title={CERTIFICATE.print}
+        loading={printing}
+        onPress={() => void print()}
+        icon={<Printer size={16} color={palette.primaryForeground} />}
+      />
+      <AppButton
+        title={CERTIFICATE.share}
+        variant="outline"
+        onPress={share}
+        icon={<Share2 size={16} color={palette.primary} />}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  certCard: {
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  logo: {
-    width: 64,
-    height: 44,
-  },
-  emblem: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  issuer: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  tagline: {
-    fontFamily: 'Inter_400Regular', fontSize: 12,
-  },
-  heading: {
-    fontSize: 22,
-    fontFamily: 'Inter_700Bold',
-    marginTop: 6,
-  },
-  preamble: {
-    fontFamily: 'Inter_400Regular', fontSize: 14,
-  },
-  learnerName: {
-    fontSize: 24,
-    fontFamily: 'Inter_700Bold',
-  },
-  body: {
-    fontFamily: 'Inter_400Regular', fontSize: 15,
-    lineHeight: 22,
-  },
-  courseTitle: {
-    fontSize: 17,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: 4,
-  },
-  meta: {
-    fontFamily: 'Inter_400Regular', fontSize: 12,
-  },
-  signatories: {
-    borderTopWidth: 1,
-    paddingTop: spacing.md,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.lg,
-  },
-  sigBox: {
-    minWidth: 120,
-  },
-  sigName: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  sigRole: {
-    fontFamily: 'Inter_400Regular', fontSize: 12,
-  },
-  footerNote: {
-    fontFamily: 'Inter_400Regular', fontSize: 12,
-    lineHeight: 16,
-  },
+  verified: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  verifiedText: { flex: 1, fontFamily: fonts.medium, fontSize: 14 },
 });

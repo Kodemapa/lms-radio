@@ -48,6 +48,7 @@ import {
   returnToMeeting,
   setClassActivities,
   setClassActivitiesBadge,
+  setClassActivitiesOpen,
   showMeetingQuizPrompt,
 } from '../../../modules/live-watermark';
 import {
@@ -58,8 +59,10 @@ import {
   updateClassActivities,
   useClassActivities,
 } from './classActivitiesStore';
+import { LiveMessageText } from './LiveMessageText';
 import { LiveQuizPanel, LiveQuizPrompt } from './LiveQuizPanel';
 import { toast } from '../../components/Toast';
+import { markLiveAlertSeen, setClassroomTapHandler, showLiveAlert } from '../../notifications/liveAlerts';
 import { LivePill, LiveStatusBadge } from './LiveStatusBadge';
 import { LIVE, liveErrorMessage } from './liveText';
 import { checkZoomCompatibility, validateZoomJoinParams } from './NativeZoomSession';
@@ -499,6 +502,43 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
     [],
   );
 
+  // ---- Learner alerts: the instructor asked a question or launched a quiz ----------------------
+  const alertsBaselined = useRef(false);
+  useEffect(() => {
+    if (!classroom || !state || classroom.role === 'HOST') return;
+    // What was already there when the learner opened the classroom isn't news.
+    const first = !alertsBaselined.current;
+    alertsBaselined.current = true;
+    const announce = (event: 'QUIZ_LAUNCHED' | 'QUESTION_ASKED', refId: string, text: string) => {
+      if (first) markLiveAlertSeen(event, refId);
+      else void showLiveAlert({ event, refId, liveClassId, classTitle: classroom.liveClass.title, text });
+    };
+    for (const q of state.questions) {
+      if (q.fromHost && !q.mine) announce('QUESTION_ASKED', q.id, q.text);
+    }
+    if (state.activeQuiz && !state.activeQuiz.submitted) {
+      announce('QUIZ_LAUNCHED', state.activeQuiz.launchId, state.activeQuiz.title);
+    }
+  }, [classroom, state, liveClassId]);
+
+  // Tapped an alert for this class: back to the meeting's panel, or the quiz on this screen.
+  useEffect(
+    () =>
+      setClassroomTapHandler((alert) => {
+        if (alert.liveClassId !== liveClassId || !navigation.isFocused()) return false;
+        const quizRunning = alert.event === 'QUIZ_LAUNCHED' && activeQuizIdRef.current === alert.refId;
+        if (panelActive) {
+          returnToMeeting();
+          setClassActivitiesOpen(true);
+          updateClassActivities({ open: true, tab: quizRunning ? 'quiz' : 'qa' });
+        } else if (quizRunning) {
+          setQuizLaunchId(alert.refId);
+        }
+        return true;
+      }),
+    [liveClassId, navigation, panelActive],
+  );
+
   const closeQuiz = useCallback(() => {
     setQuizLaunchId(null);
     // Back from the quiz: bring Zoom's meeting screen back if the learner is in one.
@@ -745,7 +785,10 @@ export function LiveClassroomScreen({ route, navigation }: Props) {
                     {formatDateTime(q.createdAt)}
                   </Text>
                 </View>
-                <Text style={[styles.qText, { color: palette.foreground }]}>{q.text}</Text>
+                <LiveMessageText
+                  question={q}
+                  canEdit={state.status !== 'ENDED' && state.status !== 'CANCELLED'}
+                />
                 {q.answer ? (
                   <View
                     style={[

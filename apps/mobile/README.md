@@ -24,6 +24,17 @@ for a non-local URL nothing is forwarded.
 Bundle ids are placeholders (`com.example.obgynelms`). The starter code for native
 capture blocking that CLAUDE.md mentions (`reference/`) isn't in the repo yet.
 
+## Certificates
+
+Same rules and API as desktop. The course outline shows the certificate card
+(`src/components/certificate/CertificateCard.tsx`): locked until every lesson is complete
+and the course score is above 50% (see `docs/08-API.md`), then
+**Get my certificate**, then **View certificate**. The certificate uses the course's own design,
+and **Print / save as PDF** opens the phone's print screen through `expo-print` (a native module:
+rebuild the dev client with `pnpm --filter @obgyn/mobile android` after pulling).
+`EXPO_PUBLIC_WEB_URL` (default `http://localhost:3000`) is the web address printed on the
+certificate for verification; set it for any build that leaves your computer.
+
 ## Live classes (Zoom)
 
 Real Zoom meetings and webinars open in Zoom's native meeting screen inside the app, using
@@ -39,3 +50,12 @@ allows cleartext HTTP (the Zoom SDK's network security config would otherwise bl
 watermark natively over Zoom's meeting screen while a class is open; the React Native
 watermark sits underneath Zoom's screen and can't be seen there. Changing it needs a native
 rebuild (`pnpm android`). Setup: `docs/ZOOM-SETUP.md`.
+
+### Q&A editing and learner alerts
+
+- Anyone can edit their own Q&A message until the class ends (`LiveMessageText`, API
+  `PATCH /learn/live-questions/:id`). Instructors edit their answers with **Update answer**.
+- When the instructor posts a question or launches a quiz, learners get a phone notification
+  (`src/notifications/`), also over Zoom's meeting screen, and an entry under Notifications.
+  It uses `expo-notifications` on the device only: the app must be running. Alerts while the
+  app is closed would need push notifications (Firebase / APNs), which isn't set up.

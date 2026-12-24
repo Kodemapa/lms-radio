@@ -8,10 +8,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  certificateScore,
   progressPercent,
   readResources,
   unlockedUntilSec,
   watchedDelta,
+  type CertificateScore,
   type CheckpointResult,
   type MyCourse,
   type MySubmission,
@@ -88,6 +90,7 @@ export class LearningService {
       this.prisma.wishlistItem.count({ where: { userId: user.userId, courseId: course.id } }),
       course.entranceTestEnabled ? this.access.passedEntrance(user.userId, course.id) : Promise.resolve(false),
     ]);
+    const score = course.certificateEnabled ? await this.courseScore(user.userId, course.id) : undefined;
     const entranceOpen = course.entranceTestEnabled && !manager && !enrolled && !entrancePassed;
     const byLesson = new Map(progress.map((p) => [p.lessonId, p]));
     const lessons = course.chapters.flatMap((c) => c.lessons);
@@ -137,6 +140,7 @@ export class LearningService {
         : null,
       resumeLessonId,
       certificateSerial: certificate?.serial ?? null,
+      certificateScore: score,
     };
   }
 
@@ -463,6 +467,8 @@ export class LearningService {
       this.prisma.lessonProgress.count({ where: { userId: user.userId, courseId: course.id, completedAt: { not: null }, lesson: LIVE_LESSON } }),
     ]);
     if (total === 0 || done < total) throw new ConflictException({ code: 'COURSE_INCOMPLETE', done, total });
+    const score = await this.courseScore(user.userId, course.id);
+    if (!score.met) throw new ConflictException({ code: 'SCORE_TOO_LOW', ...score });
     if (course.isFree && (course.certificateFeePaise ?? 0) > 0) {
       // Paying the certificate fee arrives with checkout (Phase 3).
       throw new HttpException({ code: 'CERTIFICATE_FEE' }, HttpStatus.PAYMENT_REQUIRED);
@@ -526,6 +532,25 @@ export class LearningService {
   }
 
   // ---- Helpers ----------------------------------------------------------------
+
+  /** Average of the best score in every quiz and imaging case; skipped or unattempted ones count as 0. */
+  private async courseScore(userId: string, courseId: string): Promise<CertificateScore> {
+    const scored = await this.prisma.lesson.findMany({
+      where: { courseId, kind: { in: ['QUIZ', 'IMAGING'] }, ...LIVE_LESSON },
+      select: { id: true },
+    });
+    const query = {
+      by: ['lessonId' as const],
+      where: { userId, lessonId: { in: scored.map((l) => l.id) } },
+      _max: { scorePercent: true as const },
+    };
+    const [quizzes, cases] = await Promise.all([
+      this.prisma.quizAttempt.groupBy(query),
+      this.prisma.imagingAttempt.groupBy(query),
+    ]);
+    const best = new Map([...quizzes, ...cases].map((a) => [a.lessonId, a._max.scorePercent ?? 0]));
+    return certificateScore(scored.map((l) => best.get(l.id) ?? 0));
+  }
 
   private async markComplete(userId: string, lessonId: string, courseId: string, skipped: boolean) {
     await this.prisma.lessonProgress.upsert({

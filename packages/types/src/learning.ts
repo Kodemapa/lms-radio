@@ -28,6 +28,29 @@ export const PlayerLessonSchema = z.object({
 });
 export type PlayerLesson = z.infer<typeof PlayerLessonSchema>;
 
+/** A certificate needs a course score above this (exactly this much isn't enough). */
+export const CERTIFICATE_SCORE_ABOVE_PERCENT = 50;
+
+export const CertificateScoreSchema = z.object({
+  /**
+   * Average of the learner's best score in each quiz and imaging case; one not attempted counts
+   * as 0. null = the course has nothing that is scored, so no score is needed.
+   */
+  percent: z.number().int().min(0).max(100).nullable(),
+  /** The score must be above this. */
+  abovePercent: z.number().int(),
+  met: z.boolean(),
+});
+export type CertificateScore = z.infer<typeof CertificateScoreSchema>;
+
+/** Works out the course score from the best score per scored lesson (0 = not attempted). */
+export function certificateScore(bestScores: number[]): CertificateScore {
+  const abovePercent = CERTIFICATE_SCORE_ABOVE_PERCENT;
+  if (bestScores.length === 0) return { percent: null, abovePercent, met: true };
+  const percent = Math.round(bestScores.reduce((sum, s) => sum + s, 0) / bestScores.length);
+  return { percent, abovePercent, met: percent > abovePercent };
+}
+
 export const PlayerOutlineSchema = z.object({
   course: z.object({
     id: z.string().uuid(),
@@ -60,6 +83,8 @@ export const PlayerOutlineSchema = z.object({
   /** Where "Continue learning" should go. */
   resumeLessonId: z.string().uuid().nullable(),
   certificateSerial: z.string().nullable(),
+  /** Left out when the course gives no certificate. */
+  certificateScore: CertificateScoreSchema.optional(),
 });
 export type PlayerOutline = z.infer<typeof PlayerOutlineSchema>;
 

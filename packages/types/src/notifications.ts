@@ -37,5 +37,19 @@ export const NotificationListSchema = z.object({
 });
 export type NotificationList = z.infer<typeof NotificationListSchema>;
 
+/**
+ * Something happened in a running live class. Sent as LIVE_CLASS_STARTED with `data.event`, so
+ * apps that don't know these events still show "the class is live". The rest of `data`:
+ * liveClassId, classTitle, courseTitle, refId (launch or question id), text (quiz title or the
+ * question) and, for a quiz, closesAt.
+ */
+export const LIVE_NOTIFICATION_EVENTS = ['QUIZ_LAUNCHED', 'QUESTION_ASKED'] as const;
+export type LiveNotificationEvent = (typeof LIVE_NOTIFICATION_EVENTS)[number];
+
+export function liveNotificationEvent(item: Pick<AppNotification, 'kind' | 'data'>): LiveNotificationEvent | null {
+  if (item.kind !== 'LIVE_CLASS_STARTED') return null;
+  return LIVE_NOTIFICATION_EVENTS.find((event) => event === item.data.event) ?? null;
+}
+
 /** How many notifications the bell shows. */
 export const NOTIFICATION_LIST_LIMIT = 20;
